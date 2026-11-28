@@ -25,6 +25,7 @@ import {
   type BudgetLevel,
 } from "@/lib/budget";
 
+import { statValue } from "@/lib/statistics";
 import {
   GET_AGENT_SESSIONS,
   GET_AGENT_SESSIONS_STATISTICS,
@@ -163,11 +164,11 @@ export interface StatPair {
   error: boolean;
 }
 
-type StatisticsResult = Record<string, Array<{ group?: string | null; count?: number | null }> | undefined>;
+type StatisticsResult = Record<string, Array<{ group?: string | null; value?: string | null }> | undefined>;
 
-function totalOf(rows: Array<{ count?: number | null }> | undefined): number {
+export function totalOf(rows: Array<{ value?: string | null }> | undefined): number {
   if (!Array.isArray(rows)) return 0;
-  return rows.reduce((sum, row) => sum + (row.count ?? 0), 0);
+  return rows.reduce((sum, row) => sum + statValue(row), 0);
 }
 
 /**

@@ -100,7 +100,7 @@ export const GET_AGENT_SESSIONS_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -112,7 +112,7 @@ export const GET_WORKFLOW_RUNS_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -125,7 +125,7 @@ export const GET_AGENT_RUN_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -138,7 +138,7 @@ export const GET_TOKEN_USAGE_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;

@@ -14,6 +14,7 @@ import * as React from "react";
 import { useQuery } from "@apollo/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { statValue } from "@/lib/statistics";
 import { GET_TIME_SERIES_STATISTICS } from "@/queries/queries";
 import { STATISTICS_TYPE } from "@/lib/enums/statistics";
 import { XAxis, YAxis, CartesianGrid, Area, AreaChart } from 'recharts';
@@ -65,7 +66,7 @@ export function TimeSeriesChart({ dataTypes, dateRange, selectedType, onTypeChan
     data.trackingStatistics.forEach((item: any) => {
       const dateObj = new Date(typeof item.group === 'number' ? item.group : Number(item.group));
       const dateKey = format(startOfDay(dateObj), 'yyyy-MM-dd');
-      dataMap.set(dateKey, item.count);
+      dataMap.set(dateKey, statValue(item));
     });
 
     // Generate all dates in the range
