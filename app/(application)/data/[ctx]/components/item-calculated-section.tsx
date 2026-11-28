@@ -9,12 +9,13 @@
  * default).
  */
 
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { DetailSection } from "@/components/primitives/detail-section";
 import { RelativeTime } from "@/components/primitives/relative-time";
 import { Badge } from "@/components/ui/badge";
+import { formatDecimal } from "@/lib/decimal";
 import type { Item } from "@EXULU_SHARED/models/item";
 import type { Context } from "@/types/models/context";
 
@@ -28,6 +29,7 @@ export function ItemCalculatedSection({
   item,
 }: ItemCalculatedSectionProps) {
   const t = useTranslations("knowledge");
+  const locale = useLocale();
 
   const calculated = (context.fields ?? []).filter((f) => f.calculated);
   if (!context.processor && calculated.length === 0) return null;
@@ -69,6 +71,10 @@ export function ItemCalculatedSection({
                   <span className="text-muted-foreground">—</span>
                 ) : field.type === "enum" ? (
                   <Badge variant="secondary">{String(value)}</Badge>
+                ) : field.type === "decimal" ? (
+                  <span className="tabular-nums">
+                    {formatDecimal(String(value), locale)}
+                  </span>
                 ) : (
                   <span className="whitespace-pre-wrap">{String(value)}</span>
                 )}

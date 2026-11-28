@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDecimal, isValidDecimalInput } from "./decimal";
+import { canonicalizeDecimalInput, formatDecimal, isValidDecimalInput } from "./decimal";
 
 describe("formatDecimal", () => {
   it("groups thousands and keeps every decimal", () => {
@@ -32,5 +32,32 @@ describe("isValidDecimalInput", () => {
         isValidDecimalInput,
       ),
     ).toBe(false);
+  });
+});
+
+describe("formatDecimal robustness", () => {
+  it("returns a non-canonical string raw instead of throwing", () => {
+    expect(formatDecimal("-", "en")).toBe("-");
+    expect(formatDecimal("abc", "en")).toBe("abc");
+  });
+});
+
+describe("canonicalizeDecimalInput", () => {
+  it.each([
+    ["", null],
+    ["-", null],
+    [".", null],
+    ["-.", null],
+    ["12.", "12"],
+    [".5", "0.5"],
+    ["007", "7"],
+    ["-0", "0"],
+    ["-0.0", "0"],
+    ["1.50", "1.5"],
+    ["-4500", "-4500"],
+    ["-0.1234", "-0.1234"],
+    ["1234567890123456.1234", "1234567890123456.1234"],
+  ])("%j -> %j", (raw, expected) => {
+    expect(canonicalizeDecimalInput(raw)).toBe(expected);
   });
 });

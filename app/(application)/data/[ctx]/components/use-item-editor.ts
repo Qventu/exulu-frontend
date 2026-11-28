@@ -33,6 +33,7 @@ import {
   PROCESS_ITEM,
   UPDATE_ITEM,
 } from "../../queries";
+import { buildFieldInput } from "./field-input";
 
 export type ItemConfirmKind =
   | "delete-item"
@@ -308,10 +309,7 @@ export function useItemEditor({
           archived: draft.archived,
           rights_mode: rbac.rights_mode,
           RBAC: { users: rbac.users ?? [], roles: rbac.roles ?? [] },
-          ...(context.fields ?? []).reduce(
-            (acc, f) => ({ ...acc, [f.name]: (draft as Record<string, unknown>)[f.name] }),
-            {} as Record<string, unknown>,
-          ),
+          ...buildFieldInput(context.fields ?? [], draft as Record<string, unknown>),
         },
       },
     });
