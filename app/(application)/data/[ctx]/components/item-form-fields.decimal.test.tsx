@@ -65,4 +65,13 @@ describe("decimal field editor", () => {
     });
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it("trims pasted surrounding whitespace", () => {
+    const onChange = vi.fn();
+    render(<Harness onChange={onChange} />);
+    fireEvent.change(screen.getByDisplayValue("89.9"), {
+      target: { value: " 12.50" },
+    });
+    expect(onChange).toHaveBeenLastCalledWith({ amount: "12.50" });
+  });
 });

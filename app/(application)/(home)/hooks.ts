@@ -166,7 +166,9 @@ export interface StatPair {
 
 type StatisticsResult = Record<string, Array<{ group?: string | null; value?: string | null }> | undefined>;
 
-export function totalOf(rows: Array<{ value?: string | null }> | undefined): number {
+export function totalOf(
+  rows: Array<{ group?: string | null; value?: string | null }> | undefined,
+): number {
   if (!Array.isArray(rows)) return 0;
   return rows.reduce((sum, row) => sum + statValue(row), 0);
 }

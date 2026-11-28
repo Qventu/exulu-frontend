@@ -13,6 +13,8 @@ function exampleValueFor(field: ImportField): string {
   switch (field.type) {
     case "number":
       return "1.5";
+    case "decimal":
+      return "1234.56";
     case "boolean":
       return "true";
     case "enum":

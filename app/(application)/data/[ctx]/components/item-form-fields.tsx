@@ -541,7 +541,8 @@ function FieldControl({
         // Read mode shows grouped digits; editing shows the raw canonical string.
         value={disabled ? formatDecimal(raw, locale) : raw}
         onChange={(e) => {
-          if (isValidDecimalInput(e.target.value)) onChange(e.target.value);
+          const next = e.target.value.trim();
+          if (isValidDecimalInput(next)) onChange(next);
         }}
         className="text-right tabular-nums"
       />

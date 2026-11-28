@@ -27,6 +27,7 @@ import type { Item } from "@/types/models/item";
 
 import { CREATE_ITEM, CREATE_ONE_POSTFIX } from "../../queries";
 
+import { buildCreateFieldInput } from "./field-input";
 import { ItemFormFields } from "./item-form-fields";
 
 export interface NewItemDialogProps {
@@ -89,12 +90,10 @@ export function NewItemDialog({
         : 0,
       // Custom fields. defaultRightsMode is applied silently server-side
       // when not specified (#84 fallback behavior).
-      ...(context.fields ?? []).reduce((acc, f) => {
-        if (f.editable === false || f.calculated) return acc;
-        const v = (draft as Record<string, unknown>)[f.name];
-        if (v !== undefined) acc[f.name] = v;
-        return acc;
-      }, {} as Record<string, unknown>),
+      ...buildCreateFieldInput(
+        context.fields ?? [],
+        draft as Record<string, unknown>,
+      ),
     };
 
     void createItem({ variables: { input } });
