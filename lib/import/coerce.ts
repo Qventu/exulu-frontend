@@ -20,7 +20,8 @@ export function coerceValue(field: ImportField, raw: string): ImportCell {
     return { raw, value: TEXTUAL.has(field.type) ? "" : null };
   }
   switch (field.type) {
-    case "number": {
+    case "number":
+    case "decimal": {
       const hasComma = trimmed.includes(",");
       const hasDot = trimmed.includes(".");
       if (hasComma && hasDot) return err(raw, "number");
@@ -33,6 +34,19 @@ export function coerceValue(field: ImportField, raw: string): ImportCell {
         if (parts.length !== 2 || parts[1].length === 3)
           return err(raw, "numberAmbiguous");
         candidate = parts.join(".");
+      }
+      if (field.type === "decimal") {
+        // Exact: validate and canonicalise as a string, never via Number.
+        const m = /^(-?)(\d{1,16})(?:\.(\d{1,4}))?$/.exec(candidate);
+        if (!m) return err(raw, "number");
+        const intDigits = m[2].replace(/^0+(?=\d)/, "");
+        const frac = (m[3] ?? "").replace(/0+$/, "");
+        const isZero = /^0*$/.test(intDigits + frac);
+        const sign = m[1] && !isZero ? "-" : "";
+        return {
+          raw,
+          value: `${sign}${intDigits}${frac ? `.${frac}` : ""}`,
+        };
       }
       const n = Number(candidate);
       if (!Number.isFinite(n)) return err(raw, "number");
