@@ -33,7 +33,7 @@ export interface ChannelState {
 export interface ChannelLink {
   id: string;
   identityMasked: string;
-  userId: string;
+  userId: number;
   userEmail: string | null;
   linked_at: string;
   expires_at: string;

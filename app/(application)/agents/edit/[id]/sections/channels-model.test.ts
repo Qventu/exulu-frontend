@@ -5,6 +5,7 @@ import type { ChannelView } from "@/lib/api/whatsapp-channel";
 import {
   enableRefusalKey,
   formFrom,
+  hasUsableSecrets,
   lockReason,
   saveBody,
   validate,
@@ -112,6 +113,24 @@ describe("validate", () => {
     expect(e.accessToken).toBeUndefined();
     expect(e.appSecret).toBeUndefined();
   });
+
+  it("requires both secrets when the stored ones can no longer be read", () => {
+    const e = validate(
+      valid({ accessToken: "", appSecret: "  " }),
+      channel({ hasSecrets: true, needsCredentials: true }),
+    );
+    expect(e.accessToken).toBe("required");
+    expect(e.appSecret).toBe("required");
+  });
+});
+
+describe("hasUsableSecrets", () => {
+  it("is true only for stored secrets that can be read", () => {
+    expect(hasUsableSecrets(null)).toBe(false);
+    expect(hasUsableSecrets(channel({ hasSecrets: false }))).toBe(false);
+    expect(hasUsableSecrets(channel({ hasSecrets: true, needsCredentials: true }))).toBe(false);
+    expect(hasUsableSecrets(channel())).toBe(true);
+  });
 });
 
 describe("saveBody", () => {
@@ -134,6 +153,19 @@ describe("saveBody", () => {
     expect(saveBody(valid({ appSecret: "" }), {}).secrets).toEqual({ accessToken: "tok" });
     expect(saveBody(valid({ accessToken: "" }), {}).secrets).toEqual({ appSecret: "sec" });
     expect(saveBody(valid(), {}).secrets).toEqual({ accessToken: "tok", appSecret: "sec" });
+  });
+
+  it("trims both secrets", () => {
+    expect(saveBody(valid({ accessToken: " abc \n", appSecret: "\tdef " }), {}).secrets).toEqual({
+      accessToken: "abc",
+      appSecret: "def",
+    });
+  });
+
+  it("omits a secret that is empty after trimming", () => {
+    const body = saveBody(valid({ accessToken: "   ", appSecret: "\n" }), {});
+    expect("secrets" in body).toBe(false);
+    expect(saveBody(valid({ accessToken: "   " }), {}).secrets).toEqual({ appSecret: "sec" });
   });
 
   it("sends the loaded reply texts back unchanged so a save does not reset them", () => {

@@ -49,6 +49,7 @@ import { ChannelLinks } from "./channels-links";
 import {
   enableRefusalKey,
   formFrom,
+  hasUsableSecrets,
   lockReason,
   saveBody,
   validate,
@@ -81,15 +82,23 @@ export function ChannelsSection({ agent, editor }: EditorSectionProps) {
   // Hooks of the real section live below, so an unentitled editor mounts
   // nothing and calls nothing.
   if (!entitled) return null;
-  return <ChannelsBody agentId={agent.id} agentDirty={editor.dirty} />;
+  return (
+    <ChannelsBody
+      agentId={agent.id}
+      agentDirty={editor.dirty}
+      workersRunning={config?.workers?.enabled === true}
+    />
+  );
 }
 
 function ChannelsBody({
   agentId,
   agentDirty,
+  workersRunning,
 }: {
   agentId: string;
   agentDirty: boolean;
+  workersRunning: boolean;
 }) {
   const t = useTranslations("agents.editor.channels");
   const tSection = useTranslations("agents.editor.sections");
@@ -128,18 +137,26 @@ function ChannelsBody({
     }
   }, [agentId]);
 
-  /** Reads the saved state; `resetForm` replaces the field values with it. */
+  const loadSeq = React.useRef(0);
+
+  /**
+   * Reads the saved state; `resetForm` replaces the field values with it.
+   * Only the latest load applies. A failed `background` load keeps the
+   * section as it is instead of showing the load error.
+   */
   const load = React.useCallback(
-    async (resetForm: boolean) => {
+    async (resetForm: boolean, background = false) => {
+      const seq = ++loadSeq.current;
       try {
         const next = await whatsappChannelApi.get(agentId);
+        if (seq !== loadSeq.current) return;
         setState(next);
         setLoadFailed(false);
         if (resetForm) setForm(formFrom(next.channel));
         if (next.channel) await loadLinks();
         else setLinks([]);
       } catch {
-        setLoadFailed(true);
+        if (!background && seq === loadSeq.current) setLoadFailed(true);
       }
     },
     [agentId, loadLinks],
@@ -150,12 +167,18 @@ function ChannelsBody({
   }, [load]);
 
   // `canEnable` describes the SAVED agent: when the agent goes from unsaved to
-  // saved, read it again. The typed field values stay as they are.
+  // saved, read it again, in the background and only once no channel save,
+  // toggle, rotate or revoke runs. The typed field values stay as they are.
   const wasAgentDirty = React.useRef(agentDirty);
+  const refreshPending = React.useRef(false);
   React.useEffect(() => {
-    if (wasAgentDirty.current && !agentDirty) void load(false);
+    if (wasAgentDirty.current && !agentDirty) refreshPending.current = true;
     wasAgentDirty.current = agentDirty;
-  }, [agentDirty, load]);
+    if (refreshPending.current && !saving && !busy) {
+      refreshPending.current = false;
+      void load(false, true);
+    }
+  }, [agentDirty, saving, busy, load]);
 
   const lock = lockReason({ entitled: true, canEnable: state?.canEnable ?? null });
   const locked = lock !== null;
@@ -183,6 +206,7 @@ function ChannelsBody({
       setForm((f) => ({ ...f, accessToken: "", appSecret: "" }));
       if (res.verifyToken) setVerifyToken(res.verifyToken);
       setTestResult(null);
+      setEnableError(null);
       await load(true);
       toast.success(t("saved"));
     } catch (err) {
@@ -200,7 +224,11 @@ function ChannelsBody({
     setEnableError(null);
     try {
       const res = await whatsappChannelApi.save(agentId, { enabled });
-      setState((s) => (s ? { ...s, channel: res.channel } : s));
+      // Only `enabled` belongs to the toggle; the rest of a late answer could
+      // be older than the config now loaded.
+      setState((s) =>
+        s?.channel ? { ...s, channel: { ...s.channel, enabled: res.channel.enabled } } : s,
+      );
     } catch (err) {
       if (err instanceof ChannelApiError && err.status === 409) {
         setEnableError(`cannotEnable.${enableRefusalKey(err.reason)}`);
@@ -283,15 +311,22 @@ function ChannelsBody({
     </div>
   );
 
+  const secretsUsable = hasUsableSecrets(channel);
+  const secretsUnreadable = !!channel?.hasSecrets && channel.needsCredentials;
+
+  // "new-password" and the password-manager opt-outs keep a saved login
+  // password out of these fields ("off" is ignored on password inputs).
   const secretField = (key: "accessToken" | "appSecret") => (
     <div className="space-y-2">
       <Label htmlFor={`channel-${key}`}>{t(`fields.${key}`)}</Label>
       <Input
         id={`channel-${key}`}
         type="password"
-        autoComplete="off"
+        autoComplete="new-password"
+        data-1p-ignore
+        data-lpignore="true"
         value={form[key]}
-        placeholder={channel?.hasSecrets ? t("fields.secretStored") : undefined}
+        placeholder={secretsUsable ? t("fields.secretStored") : undefined}
         disabled={fieldsDisabled}
         aria-invalid={errors[key] ? true : undefined}
         onChange={(e) => setField(key, e.target.value)}
@@ -301,6 +336,9 @@ function ChannelsBody({
       ) : (
         <p className="text-xs text-muted-foreground">{t("fields.secretHint")}</p>
       )}
+      {key === "accessToken" && (
+        <p className="text-xs text-muted-foreground">{t("fields.accessTokenHint")}</p>
+      )}
     </div>
   );
 
@@ -309,6 +347,7 @@ function ChannelsBody({
       <div className="space-y-1">
         <h2 className="text-lg font-medium">{tSection("channels")}</h2>
         <p className="text-sm text-muted-foreground">{t("description")}</p>
+        <p className="text-sm text-muted-foreground">{t("privacy")}</p>
       </div>
 
       <div className="space-y-6 rounded-lg border p-4">
@@ -334,6 +373,18 @@ function ChannelsBody({
               </Alert>
             )}
 
+            {!workersRunning && (
+              <Alert variant="warning">
+                <AlertDescription>{t("workersOff")}</AlertDescription>
+              </Alert>
+            )}
+
+            {secretsUnreadable && (
+              <Alert variant="warning">
+                <AlertDescription>{t("fields.secretsUnreadable")}</AlertDescription>
+              </Alert>
+            )}
+
             <div className="grid gap-4 sm:grid-cols-2">
               {textField("phoneNumberId", true, "numeric")}
               {textField("displayNumber", true)}
@@ -356,17 +407,22 @@ function ChannelsBody({
                     <SelectItem value="en">{t("fields.localeEn")}</SelectItem>
                   </SelectContent>
                 </Select>
+                {errors.locale && (
+                  <p className="text-xs text-destructive">{t(`errors.${errors.locale}`)}</p>
+                )}
               </div>
             </div>
 
-            <Button type="button" disabled={fieldsDisabled} onClick={() => void onSave()}>
+            <Button type="button" disabled={fieldsDisabled || busy} onClick={() => void onSave()}>
               {saving && <Loader2 className="size-4 animate-spin" />}
               {saving ? t("saving") : t("save")}
             </Button>
 
             <div className="space-y-3 border-t pt-4">
               <h3 className="text-sm font-medium">{t("webhook.title")}</h3>
-              {state.webhookUrl ? (
+              {!channel ? (
+                <p className="text-sm text-muted-foreground">{t("webhook.afterSave")}</p>
+              ) : state.webhookUrl ? (
                 <div className="space-y-2">
                   <Label htmlFor="channel-webhook-url">{t("webhook.urlLabel")}</Label>
                   <div className="flex items-center gap-2">
@@ -414,18 +470,22 @@ function ChannelsBody({
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={!channel || testing || saving}
+                  disabled={!channel || fieldsDirty || testing || saving}
                   onClick={() => void onTest()}
                 >
                   {testing && <Loader2 className="size-4 animate-spin" />}
                   {testing ? t("test.testing") : t("test.button")}
                 </Button>
-                {!channel && (
+                {!channel ? (
                   <span className="text-xs text-muted-foreground">{t("test.hint")}</span>
-                )}
+                ) : fieldsDirty ? (
+                  // The test uses the stored credentials, not the typed ones.
+                  <span className="text-xs text-muted-foreground">{t("enable.saveFirst")}</span>
+                ) : null}
               </div>
               {testResult && (
                 <p
+                  role="status"
                   data-result={testResult.ok ? "ok" : "error"}
                   className={`flex items-center gap-2 text-sm ${
                     testResult.ok ? "text-success" : "text-destructive"
@@ -442,7 +502,7 @@ function ChannelsBody({
                 <div className="space-y-1">
                   <Label htmlFor="channel-enabled">{t("enable.label")}</Label>
                   <p className="text-xs text-muted-foreground">
-                    {fieldsDirty && channel ? t("enable.saveFirst") : t("enable.hint")}
+                    {!channel || fieldsDirty ? t("enable.saveFirst") : t("enable.hint")}
                   </p>
                 </div>
                 <Switch
@@ -469,7 +529,17 @@ function ChannelsBody({
               <div className="space-y-3 border-t pt-4">
                 <h3 className="text-sm font-medium">{t("links.title")}</h3>
                 {linksFailed ? (
-                  <p className="text-sm text-destructive">{t("links.loadError")}</p>
+                  <div className="flex items-center gap-3">
+                    <p className="text-sm text-destructive">{t("links.loadError")}</p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void loadLinks()}
+                    >
+                      {t("retry")}
+                    </Button>
+                  </div>
                 ) : (
                   <ChannelLinks links={links} disabled={busy} onRevoke={onRevoke} />
                 )}

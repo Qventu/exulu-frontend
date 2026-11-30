@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -51,17 +51,19 @@ const view = (over: Partial<ChannelView> = {}): ChannelView => ({
   ...over,
 });
 
+const HOOK = "https://api.example.com/hook";
+// Like the backend: no channel row means no callback URL.
 const state = (over: Partial<ChannelState> = {}): ChannelState => ({
   channel: null,
-  webhookUrl: "https://api.example.com/hook",
   canEnable: { ok: true },
   ...over,
+  webhookUrl: "webhookUrl" in over ? over.webhookUrl! : over.channel ? HOOK : null,
 });
 
 const link = (over: Partial<ChannelLink> = {}): ChannelLink => ({
   id: "l1",
   identityMasked: "+49 *** 4567",
-  userId: "u1",
+  userId: 1,
   userEmail: "kunde@example.com",
   linked_at: "2026-11-01T10:00:00Z",
   expires_at: "2026-12-01T10:00:00Z",
@@ -72,19 +74,34 @@ const link = (over: Partial<ChannelLink> = {}): ChannelLink => ({
 
 const editor = (dirty = false) => ({ guest: { enabled: true }, dirty }) as any;
 
-const tree = (entitled: boolean, dirty: boolean) => (
+const tree = (entitled: boolean, dirty: boolean, workers = true) => (
   <NextIntlClientProvider locale="en" messages={en}>
-    <ConfigContext.Provider value={{ entitlements: { channels: entitled } } as any}>
+    <ConfigContext.Provider
+      value={{ entitlements: { channels: entitled }, workers: { enabled: workers } } as any}
+    >
       <ChannelsSection agent={{ id: "a1" } as any} editor={editor(dirty)} refs={{} as any} />
     </ConfigContext.Provider>
   </NextIntlClientProvider>
 );
 
-function mount(opts: { entitled?: boolean; dirty?: boolean } = {}) {
-  const { entitled = true, dirty = false } = opts;
-  const utils = render(tree(entitled, dirty));
-  return { ...utils, setDirty: (d: boolean) => utils.rerender(tree(entitled, d)) };
+function mount(opts: { entitled?: boolean; dirty?: boolean; workers?: boolean } = {}) {
+  const { entitled = true, dirty = false, workers = true } = opts;
+  const utils = render(tree(entitled, dirty, workers));
+  return { ...utils, setDirty: (d: boolean) => utils.rerender(tree(entitled, d, workers)) };
 }
+
+/** A promise the test settles by hand. */
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  let reject!: (e: unknown) => void;
+  const promise = new Promise<T>((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
+  return { promise, resolve, reject };
+}
+
+const saveButton = () => screen.getByRole("button", { name: "Save channel" }) as HTMLButtonElement;
 
 const field = (name: RegExp | string) => screen.getByLabelText(name) as HTMLInputElement;
 
@@ -153,8 +170,12 @@ describe("ChannelsSection", () => {
     expect(document.body.innerHTML).not.toContain(TOKEN);
     expect(field("Access token").value).toBe("");
     expect(field("App secret").value).toBe("");
-    expect(field("Access token").type).toBe("password");
-    expect(field("Access token").autocomplete).toBe("off");
+    for (const name of ["Access token", "App secret"]) {
+      expect(field(name).type).toBe("password");
+      expect(field(name).getAttribute("autocomplete")).toBe("new-password");
+      expect(field(name).hasAttribute("data-1p-ignore")).toBe(true);
+      expect(field(name).getAttribute("data-lpignore")).toBe("true");
+    }
   });
 
   it("sends no secrets key when the stored secrets are kept, and sends the loaded reply texts back", async () => {
@@ -163,6 +184,8 @@ describe("ChannelsSection", () => {
     await ready();
     expect(field("Access token").placeholder).toBe("Stored — leave empty to keep");
     fireEvent.change(field("Display number"), { target: { value: "+49 170 2" } });
+    // Whitespace only never overwrites a stored secret.
+    fireEvent.change(field("Access token"), { target: { value: "   " } });
     api.save.mockResolvedValueOnce({ channel: view() });
     fireEvent.click(screen.getByRole("button", { name: "Save channel" }));
     await waitFor(() => expect(api.save).toHaveBeenCalledTimes(1));
@@ -215,7 +238,9 @@ describe("ChannelsSection", () => {
     await ready();
     fireEvent.change(field("Display number"), { target: { value: "+49 999" } });
     // dirty fields disable the switch, so this is the hint, not a refusal
-    expect(screen.getByText("Save the channel first.")).toBeTruthy();
+    expect(
+      within(screen.getByRole("switch").parentElement!).getByText("Save the channel first."),
+    ).toBeTruthy();
     expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
     expect(field("Display number").value).toBe("+49 999");
   });
@@ -294,6 +319,18 @@ describe("ChannelsSection", () => {
     fireEvent.click(screen.getByRole("button", { name: "Test connection" }));
     const msg = await screen.findByText("Invalid OAuth access token");
     expect(msg.closest("[data-result]")?.getAttribute("data-result")).toBe("error");
+    expect(screen.getByRole("status").textContent).toContain("Invalid OAuth access token");
+  });
+
+  it("disables the connection test while the fields have unsaved changes", async () => {
+    api.get.mockResolvedValue(state({ channel: view() }));
+    mount();
+    await ready();
+    const button = screen.getByRole("button", { name: "Test connection" }) as HTMLButtonElement;
+    expect(button.disabled).toBe(false);
+    fireEvent.change(field("Access token"), { target: { value: "NEW" } });
+    expect(button.disabled).toBe(true);
+    expect(within(button.parentElement!).getByText("Save the channel first.")).toBeTruthy();
   });
 
   it("disables the connection test without a saved channel", async () => {
@@ -304,7 +341,7 @@ describe("ChannelsSection", () => {
   });
 
   it("explains a missing public address", async () => {
-    api.get.mockResolvedValue(state({ webhookUrl: null }));
+    api.get.mockResolvedValue(state({ channel: view(), webhookUrl: null }));
     mount();
     await ready();
     expect(
@@ -312,13 +349,145 @@ describe("ChannelsSection", () => {
     ).toBeTruthy();
   });
 
+  it("tells a new channel that the callback URL comes with the first save", async () => {
+    api.get.mockResolvedValue(state());
+    mount();
+    await ready();
+    expect(screen.getByText("The callback URL appears after you save the channel.")).toBeTruthy();
+    expect(screen.queryByText(/no public address/)).toBeNull();
+    expect(screen.queryByLabelText("Callback URL")).toBeNull();
+  });
+
+  it("shows the callback URL of a saved channel", async () => {
+    api.get.mockResolvedValue(state({ channel: view() }));
+    mount();
+    await ready();
+    expect(field("Callback URL").value).toBe(HOOK);
+    expect(screen.queryByText(/after you save the channel/)).toBeNull();
+  });
+
+  it("disables Save while a toggle runs and keeps the newer config afterwards", async () => {
+    api.get.mockResolvedValue(state({ channel: view() }));
+    mount();
+    await ready();
+    const toggle = deferred<{ channel: ChannelView }>();
+    api.save.mockReturnValueOnce(toggle.promise);
+    fireEvent.click(screen.getByRole("switch"));
+    expect(saveButton().disabled).toBe(true);
+    // A late answer carrying an older config only switches the channel on.
+    toggle.resolve({
+      channel: view({
+        enabled: true,
+        config: { ...view().config, displayNumber: "+49 OLD", texts: { old: "x" } },
+      }),
+    });
+    await waitFor(() => expect(screen.getByRole("switch").getAttribute("aria-checked")).toBe("true"));
+    expect(saveButton().disabled).toBe(false);
+    expect(field("Display number").value).toBe("+49 170 1");
+    expect(screen.queryByText("Save the channel first.")).toBeNull();
+    api.save.mockResolvedValueOnce({ channel: view({ enabled: true }) });
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(api.save).toHaveBeenCalledTimes(2));
+    expect(api.save.mock.calls[1][1].config.texts).toEqual({ welcome: "Hallo" });
+  });
+
+  it("disables Save while a token rotation runs", async () => {
+    api.get.mockResolvedValue(state({ channel: view() }));
+    mount();
+    await ready();
+    const rotate = deferred<{ verifyToken: string }>();
+    api.rotateVerifyToken.mockReturnValueOnce(rotate.promise);
+    fireEvent.click(screen.getByRole("button", { name: "Generate a new token" }));
+    const confirm = await screen.findByRole("alertdialog");
+    fireEvent.click(within(confirm).getByRole("button", { name: "Generate new token" }));
+    await waitFor(() => expect(saveButton().disabled).toBe(true));
+    rotate.resolve({ verifyToken: "vt_X" });
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(within(dialog).getByRole("button", { name: "I have copied it" }));
+    await waitFor(() => expect(saveButton().disabled).toBe(false));
+  });
+
+  it("asks for both secrets again when the stored ones can no longer be read", async () => {
+    api.get.mockResolvedValue(state({ channel: view({ hasSecrets: true, needsCredentials: true }) }));
+    mount();
+    await ready();
+    expect(field("Access token").placeholder).not.toBe("Stored — leave empty to keep");
+    expect(field("App secret").placeholder).not.toBe("Stored — leave empty to keep");
+    expect(
+      screen.getByText(
+        "The stored credentials can no longer be read. Enter the access token and the app secret again.",
+      ),
+    ).toBeTruthy();
+    fireEvent.click(saveButton());
+    expect(await screen.findAllByText("This field is required.")).toHaveLength(2);
+    expect(api.save).not.toHaveBeenCalled();
+  });
+
+  it("keeps the section when the refresh after the agent save fails", async () => {
+    api.get.mockResolvedValueOnce(state({ channel: view() }));
+    const { setDirty } = mount({ dirty: true });
+    await ready();
+    fireEvent.change(field("Display number"), { target: { value: "+49 777" } });
+    api.get.mockRejectedValueOnce(new ChannelApiError("boom", 500));
+    setDirty(false);
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    await act(async () => {});
+    expect(screen.queryByText("The channel could not be loaded.")).toBeNull();
+    expect(field("Display number").value).toBe("+49 777");
+  });
+
+  it("refreshes after the agent save only once a running toggle has finished", async () => {
+    api.get.mockResolvedValue(state({ channel: view() }));
+    const { setDirty } = mount({ dirty: true });
+    await ready();
+    const toggle = deferred<{ channel: ChannelView }>();
+    api.save.mockReturnValueOnce(toggle.promise);
+    fireEvent.click(screen.getByRole("switch"));
+    setDirty(false);
+    await act(async () => {});
+    expect(api.get).toHaveBeenCalledTimes(1);
+    toggle.resolve({ channel: view({ enabled: true }) });
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+  });
+
+  it("offers a retry when the linked numbers cannot be loaded", async () => {
+    api.get.mockResolvedValue(state({ channel: view() }));
+    api.links.mockReset();
+    api.links.mockRejectedValueOnce(new ChannelApiError("boom", 500));
+    mount();
+    await ready();
+    expect(await screen.findByText("The linked numbers could not be loaded.")).toBeTruthy();
+    api.links.mockResolvedValueOnce([
+      link({ userEmail: null, last_seen_at: "2026-11-20T10:00:00Z" }),
+    ]);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    const number = await screen.findByText("+49 *** 4567");
+    const cells = number.closest("tr")!.querySelectorAll("td");
+    expect(cells[1].textContent).toBe("—");
+    expect(screen.queryByText("The linked numbers could not be loaded.")).toBeNull();
+  });
+
+  it("warns that the channel will not answer without workers", async () => {
+    api.get.mockResolvedValue(state({ channel: view() }));
+    mount({ workers: false });
+    await ready();
+    expect(screen.getByText(/will not answer until background workers run/)).toBeTruthy();
+  });
+
+  it("does not warn about workers when they run", async () => {
+    api.get.mockResolvedValue(state({ channel: view() }));
+    mount();
+    await ready();
+    expect(screen.queryByText(/background workers/)).toBeNull();
+  });
+
   it("revokes a link after confirmation and reloads the list", async () => {
     api.get.mockResolvedValue(state({ channel: view() }));
     api.links.mockResolvedValueOnce([link()]);
     mount();
     await ready();
-    expect(await screen.findByText("+49 *** 4567")).toBeTruthy();
-    expect(screen.getByText("kunde@example.com")).toBeTruthy();
+    const number = await screen.findByText("+49 *** 4567");
+    expect(number.closest("tr")!.querySelectorAll("td")[1].textContent).toBe("kunde@example.com");
     fireEvent.click(screen.getByRole("button", { name: "Revoke" }));
     const confirm = await screen.findByRole("alertdialog");
     api.revokeLink.mockResolvedValueOnce(undefined);

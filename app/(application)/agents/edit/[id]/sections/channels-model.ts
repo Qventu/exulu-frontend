@@ -35,7 +35,15 @@ export function formFrom(channel: ChannelView | null): ChannelForm {
   };
 }
 
-const wholeNumberIn = (value: string, min: number, max: number) =>
+/**
+ * Stored secrets the server can still read. Stored but undecryptable ones
+ * (`needsCredentials`) count as none: both have to be entered again.
+ */
+export function hasUsableSecrets(channel: ChannelView | null): boolean {
+  return !!channel?.hasSecrets && !channel.needsCredentials;
+}
+
+const wholeNumberIn =(value: string, min: number, max: number) =>
   /^\d+$/.test(value.trim()) && Number(value) >= min && Number(value) <= max;
 
 /** Field -> message key (under `channels.errors`) for every invalid field. */
@@ -53,7 +61,7 @@ export function validate(
   if (!wholeNumberIn(form.linkTtlDays, 1, 365)) errors.linkTtlDays = "linkTtlDays";
   if (!wholeNumberIn(form.sessionIdleHours, 1, 168))
     errors.sessionIdleHours = "sessionIdleHours";
-  if (!channel?.hasSecrets) {
+  if (!hasUsableSecrets(channel)) {
     if (!form.accessToken.trim()) errors.accessToken = "required";
     if (!form.appSecret.trim()) errors.appSecret = "required";
   }
@@ -72,9 +80,13 @@ export function saveBody(
   config: Partial<ChannelConfig>;
   secrets?: { accessToken?: string; appSecret?: string };
 } {
+  // Trimmed; a secret that is empty after trimming is left out, so it never
+  // overwrites a stored one.
   const secrets: { accessToken?: string; appSecret?: string } = {};
-  if (form.accessToken) secrets.accessToken = form.accessToken;
-  if (form.appSecret) secrets.appSecret = form.appSecret;
+  const accessToken = form.accessToken.trim();
+  const appSecret = form.appSecret.trim();
+  if (accessToken) secrets.accessToken = accessToken;
+  if (appSecret) secrets.appSecret = appSecret;
   return {
     config: {
       phoneNumberId: form.phoneNumberId.trim(),
