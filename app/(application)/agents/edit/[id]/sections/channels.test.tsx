@@ -72,15 +72,18 @@ const link = (over: Partial<ChannelLink> = {}): ChannelLink => ({
 
 const editor = (dirty = false) => ({ guest: { enabled: true }, dirty }) as any;
 
+const tree = (entitled: boolean, dirty: boolean) => (
+  <NextIntlClientProvider locale="en" messages={en}>
+    <ConfigContext.Provider value={{ entitlements: { channels: entitled } } as any}>
+      <ChannelsSection agent={{ id: "a1" } as any} editor={editor(dirty)} refs={{} as any} />
+    </ConfigContext.Provider>
+  </NextIntlClientProvider>
+);
+
 function mount(opts: { entitled?: boolean; dirty?: boolean } = {}) {
   const { entitled = true, dirty = false } = opts;
-  return render(
-    <NextIntlClientProvider locale="en" messages={en}>
-      <ConfigContext.Provider value={{ entitlements: { channels: entitled } } as any}>
-        <ChannelsSection agent={{ id: "a1" } as any} editor={editor(dirty)} refs={{} as any} />
-      </ConfigContext.Provider>
-    </NextIntlClientProvider>,
-  );
+  const utils = render(tree(entitled, dirty));
+  return { ...utils, setDirty: (d: boolean) => utils.rerender(tree(entitled, d)) };
 }
 
 const field = (name: RegExp | string) => screen.getByLabelText(name) as HTMLInputElement;
@@ -241,11 +244,37 @@ describe("ChannelsSection", () => {
     expect(field("Phone number ID").disabled).toBe(true);
     expect(field("Access token").disabled).toBe(true);
     expect(
-      screen.getByText(/Set the guest access sign-in mode to "Sign in" in the section above first\./),
+      screen.getByText(/Set "Access mode" to "Login" in the guest access section above first\./),
     ).toBeTruthy();
     expect(
       screen.getByText("Save the agent first; this reflects the saved settings."),
     ).toBeTruthy();
+  });
+
+  it("refreshes the lock when the agent is saved, without touching typed values", async () => {
+    api.get.mockResolvedValueOnce(
+      state({ channel: view(), canEnable: { ok: false, reason: "guest_access_off" } }),
+    );
+    const { setDirty } = mount({ dirty: true });
+    await ready();
+    expect(field("Display number").disabled).toBe(true);
+    expect(api.get).toHaveBeenCalledTimes(1);
+
+    api.get.mockResolvedValueOnce(state({ channel: view(), canEnable: { ok: true } }));
+    setDirty(false);
+    await waitFor(() => expect(field("Display number").disabled).toBe(false));
+    expect(api.get).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps a typed value across the refresh after the agent is saved", async () => {
+    api.get.mockResolvedValueOnce(state({ channel: view() }));
+    const { setDirty } = mount({ dirty: true });
+    await ready();
+    fireEvent.change(field("Display number"), { target: { value: "+49 777" } });
+    api.get.mockResolvedValueOnce(state({ channel: view() }));
+    setDirty(false);
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+    expect(field("Display number").value).toBe("+49 777");
   });
 
   it("omits the save-agent hint when the agent is clean", async () => {

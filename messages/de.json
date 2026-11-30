@@ -362,8 +362,8 @@
         "retry": "Erneut versuchen",
         "lock": {
           "notEntitled": "Deine Lizenz enthält keine Kanäle.",
-          "guest_access_off": "Schalte zuerst im Abschnitt darüber den Gastzugriff für diesen Agenten ein.",
-          "guest_mode_not_regular": "Stelle zuerst im Abschnitt darüber den Anmeldemodus des Gastzugriffs auf „Anmeldung“.",
+          "guest_access_off": "Schalte zuerst im Abschnitt darüber „{enableLabel}“ für diesen Agenten ein.",
+          "guest_mode_not_regular": "Stelle zuerst im Abschnitt darüber „{modeLabel}“ auf „{modeOption}“.",
           "saveAgentFirst": "Speichere zuerst den Agenten; das hier zeigt die gespeicherten Einstellungen."
         },
         "fields": {
@@ -435,11 +435,11 @@
         },
         "cannotEnable": {
           "not_entitled": "Deine Lizenz enthält die Kanal-Funktion nicht.",
-          "guest_access_off": "Schalte zuerst den Gastzugriff für diesen Agenten ein und speichere den Agenten.",
-          "guest_mode_not_regular": "Stelle zuerst den Anmeldemodus des Gastzugriffs auf „Anmeldung“ und speichere den Agenten.",
+          "guest_access_off": "Schalte zuerst „{enableLabel}“ für diesen Agenten ein und speichere den Agenten.",
+          "guest_mode_not_regular": "Stelle zuerst „{modeLabel}“ im Gastzugriff auf „{modeOption}“ und speichere den Agenten.",
           "needs_credentials": "Speichere zuerst Zugriffstoken und App-Secret.",
           "invalid_config": "Die gespeicherten Einstellungen sind ungültig. Korrigiere sie und speichere den Kanal.",
-          "link_url_not_configured": "Auf dem Server ist keine öffentliche Adresse konfiguriert, daher lassen sich keine Verknüpfungsadressen bilden.",
+          "link_url_not_configured": "Der Server kennt die Adresse der Verknüpfungsseite nicht. Bitte deine Administration, FRONTEND (oder CHANNEL_LINK_BASE_URL) zu setzen.",
           "unknown": "Der Kanal konnte nicht eingeschaltet werden."
         },
         "links": {

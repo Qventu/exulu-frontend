@@ -93,6 +93,14 @@ function ChannelsBody({
 }) {
   const t = useTranslations("agents.editor.channels");
   const tSection = useTranslations("agents.editor.sections");
+  const tGuest = useTranslations("agents.editor.guestAccess");
+  // Labels of the guest access section, so the instructions cannot drift.
+  const guestLabels = {
+    sectionLabel: tSection("guestAccess"),
+    enableLabel: tGuest("enableLabel"),
+    modeLabel: tGuest("modeLabel"),
+    modeOption: tGuest("modeLogin"),
+  };
 
   const [state, setState] = React.useState<ChannelState | null>(null);
   const [loadFailed, setLoadFailed] = React.useState(false);
@@ -140,6 +148,14 @@ function ChannelsBody({
   React.useEffect(() => {
     void load(true);
   }, [load]);
+
+  // `canEnable` describes the SAVED agent: when the agent goes from unsaved to
+  // saved, read it again. The typed field values stay as they are.
+  const wasAgentDirty = React.useRef(agentDirty);
+  React.useEffect(() => {
+    if (wasAgentDirty.current && !agentDirty) void load(false);
+    wasAgentDirty.current = agentDirty;
+  }, [agentDirty, load]);
 
   const lock = lockReason({ entitled: true, canEnable: state?.canEnable ?? null });
   const locked = lock !== null;
@@ -312,7 +328,7 @@ function ChannelsBody({
             {locked && (
               <Alert variant="warning">
                 <AlertDescription className="space-y-1">
-                  <p>{t(`lock.${lock}`)}</p>
+                  <p>{t(`lock.${lock}`, guestLabels)}</p>
                   {agentDirty && <p>{t("lock.saveAgentFirst")}</p>}
                 </AlertDescription>
               </Alert>
@@ -444,7 +460,7 @@ function ChannelsBody({
               </div>
               {enableError && (
                 <Alert variant="destructive">
-                  <AlertDescription>{t(enableError as never)}</AlertDescription>
+                  <AlertDescription>{(t as (key: string, values?: Record<string, string>) => string)(enableError, guestLabels)}</AlertDescription>
                 </Alert>
               )}
             </div>

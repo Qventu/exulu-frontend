@@ -362,8 +362,8 @@
         "retry": "Try again",
         "lock": {
           "notEntitled": "Your licence does not include channels.",
-          "guest_access_off": "Switch on guest access for this agent in the section above first.",
-          "guest_mode_not_regular": "Set the guest access sign-in mode to \"Sign in\" in the section above first.",
+          "guest_access_off": "Switch on \"{enableLabel}\" for this agent in the \"{sectionLabel}\" section above first.",
+          "guest_mode_not_regular": "Set \"{modeLabel}\" to \"{modeOption}\" in the guest access section above first.",
           "saveAgentFirst": "Save the agent first; this reflects the saved settings."
         },
         "fields": {
@@ -435,11 +435,11 @@
         },
         "cannotEnable": {
           "not_entitled": "Your licence does not include the channels feature.",
-          "guest_access_off": "Switch on guest access for this agent first, and save the agent.",
-          "guest_mode_not_regular": "Set the guest access sign-in mode to \"Sign in\" first, and save the agent.",
+          "guest_access_off": "Switch on \"{enableLabel}\" for this agent first, and save the agent.",
+          "guest_mode_not_regular": "Set \"{modeLabel}\" to \"{modeOption}\" in the guest access section first, and save the agent.",
           "needs_credentials": "Save the access token and the app secret first.",
           "invalid_config": "The saved settings are invalid. Correct them and save the channel.",
-          "link_url_not_configured": "The server has no public address configured, so link addresses cannot be built.",
+          "link_url_not_configured": "The server does not know the address of the link page. Ask your administrator to set FRONTEND (or CHANNEL_LINK_BASE_URL).",
           "unknown": "The channel could not be switched on."
         },
         "links": {
