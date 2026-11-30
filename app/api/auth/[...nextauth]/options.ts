@@ -9,7 +9,7 @@ import bcrypt from "bcryptjs";
 import { SignJWT, importJWK } from "jose"
 import GoogleProvider from "next-auth/providers/google";
 import AzureADProvider from "next-auth/providers/azure-ad";
-import { Provider } from "next-auth/providers";
+import { Provider } from "next-auth/providers/index";
 import { isEmailDomainAllowed } from "@/lib/auth/domain-allowlist";
 import { isOAuthProvider, microsoftSettings, oauthDisplayName, oauthEmail } from "@/lib/auth/oauth-providers";
 
