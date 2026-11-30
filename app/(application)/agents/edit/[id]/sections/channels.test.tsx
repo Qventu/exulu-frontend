@@ -436,6 +436,51 @@ describe("ChannelsSection", () => {
     expect(field("Display number").value).toBe("+49 777");
   });
 
+  describe("an agent save during the first load", () => {
+    it("keeps the first load's values", async () => {
+      const first = deferred<ChannelState>();
+      api.get.mockReturnValueOnce(first.promise);
+      api.get.mockResolvedValue(state({ channel: view() }));
+      const { setDirty } = mount({ dirty: true });
+      setDirty(false);
+      await act(async () => {});
+      first.resolve(state({ channel: view() }));
+      await ready();
+      await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+      expect(field("Phone number ID").value).toBe("555");
+      expect(field("Display number").value).toBe("+49 170 1");
+    });
+
+    it("shows the load error with retry when the first load fails and the refresh fails too", async () => {
+      const first = deferred<ChannelState>();
+      api.get.mockReturnValueOnce(first.promise);
+      api.get.mockRejectedValueOnce(new ChannelApiError("boom", 500));
+      const { setDirty } = mount({ dirty: true });
+      setDirty(false);
+      await act(async () => {});
+      first.reject(new ChannelApiError("boom", 500));
+      expect(await screen.findByText("The channel could not be loaded.")).toBeTruthy();
+      await act(async () => {});
+      expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+      expect(screen.queryByText("Loading channel…")).toBeNull();
+    });
+
+    it("shows the loaded values when the first load succeeds and the refresh fails", async () => {
+      const first = deferred<ChannelState>();
+      api.get.mockReturnValueOnce(first.promise);
+      api.get.mockRejectedValueOnce(new ChannelApiError("boom", 500));
+      const { setDirty } = mount({ dirty: true });
+      setDirty(false);
+      await act(async () => {});
+      first.resolve(state({ channel: view() }));
+      await ready();
+      await waitFor(() => expect(api.get).toHaveBeenCalledTimes(2));
+      await act(async () => {});
+      expect(field("Phone number ID").value).toBe("555");
+      expect(screen.queryByText("The channel could not be loaded.")).toBeNull();
+    });
+  });
+
   it("refreshes after the agent save only once a running toggle has finished", async () => {
     api.get.mockResolvedValue(state({ channel: view() }));
     const { setDirty } = mount({ dirty: true });

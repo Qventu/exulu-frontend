@@ -138,25 +138,34 @@ function ChannelsBody({
   }, [agentId]);
 
   const loadSeq = React.useRef(0);
+  const loaded = React.useRef(false);
+  // Foreground loads in flight; the background refresh waits for them.
+  const [foregroundLoads, setForegroundLoads] = React.useState(0);
 
   /**
    * Reads the saved state; `resetForm` replaces the field values with it.
-   * Only the latest load applies. A failed `background` load keeps the
-   * section as it is instead of showing the load error.
+   * Only the latest load applies. A background load never starts while a
+   * foreground one runs, so it never makes a foreground result stale. A failed
+   * background load keeps a loaded section as it is; with nothing loaded yet
+   * it ends in the load error with retry.
    */
   const load = React.useCallback(
     async (resetForm: boolean, background = false) => {
       const seq = ++loadSeq.current;
+      if (!background) setForegroundLoads((n) => n + 1);
       try {
         const next = await whatsappChannelApi.get(agentId);
         if (seq !== loadSeq.current) return;
+        loaded.current = true;
         setState(next);
         setLoadFailed(false);
         if (resetForm) setForm(formFrom(next.channel));
         if (next.channel) await loadLinks();
         else setLinks([]);
       } catch {
-        if (!background && seq === loadSeq.current) setLoadFailed(true);
+        if (seq === loadSeq.current && (!background || !loaded.current)) setLoadFailed(true);
+      } finally {
+        if (!background) setForegroundLoads((n) => n - 1);
       }
     },
     [agentId, loadLinks],
@@ -167,18 +176,18 @@ function ChannelsBody({
   }, [load]);
 
   // `canEnable` describes the SAVED agent: when the agent goes from unsaved to
-  // saved, read it again, in the background and only once no channel save,
-  // toggle, rotate or revoke runs. The typed field values stay as they are.
+  // saved, read it again, in the background and only once no channel load,
+  // save, toggle, rotate or revoke runs. The typed field values stay as they are.
   const wasAgentDirty = React.useRef(agentDirty);
   const refreshPending = React.useRef(false);
   React.useEffect(() => {
     if (wasAgentDirty.current && !agentDirty) refreshPending.current = true;
     wasAgentDirty.current = agentDirty;
-    if (refreshPending.current && !saving && !busy) {
+    if (refreshPending.current && foregroundLoads === 0 && !saving && !busy) {
       refreshPending.current = false;
       void load(false, true);
     }
-  }, [agentDirty, saving, busy, load]);
+  }, [agentDirty, foregroundLoads, saving, busy, load]);
 
   const lock = lockReason({ entitled: true, canEnable: state?.canEnable ?? null });
   const locked = lock !== null;
