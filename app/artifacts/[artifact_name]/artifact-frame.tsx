@@ -522,7 +522,14 @@ export function ArtifactFrame({
   // a page that cannot read its own session. The popup is a separate top-level
   // browsing context; it gains nothing over the embedding page, and
   // `allow-same-origin` stays deliberately absent (see the test).
-  const ARTIFACT_SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms";
+  //
+  // `allow-downloads` and `allow-modals`: an artifact's own "download as
+  // JSON/CSV/Markdown" (a blob: link with `download`) and "save as PDF"
+  // (`window.print()`) are otherwise dropped by the browser without an error —
+  // the button is there and nothing happens. Neither flag gives the frame an
+  // origin, cookies or access to the embedding page.
+  const ARTIFACT_SANDBOX =
+    "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads allow-modals";
 
   return (
     <iframe
