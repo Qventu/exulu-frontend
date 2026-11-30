@@ -48,6 +48,37 @@ describe("buildCsp media-src", () => {
 });
 
 /**
+ * Regression for the Metzler & Vater report of 2026-11-27: attaching a Word
+ * file showed "This content is blocked" in the files panel. The Office
+ * preview frames a PDF rendered by the backend
+ * (/sessions/:id/file/preview-pdf), and frame-src did not list the backend
+ * origin. The origin comes from BACKEND at request time, so one image serves
+ * every deployment.
+ */
+describe("buildCsp frame-src", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  const frameSrc = (csp: string): string[] => {
+    const directive = csp.split("; ").find((d) => d.startsWith("frame-src "));
+    if (!directive) throw new Error("frame-src directive missing");
+    return directive.slice("frame-src ".length).split(" ");
+  };
+
+  it("allows the backend origin so the Office preview PDF can be framed", () => {
+    vi.stubEnv("BACKEND", "https://api.imp.example.com/some/path");
+    expect(frameSrc(buildCsp())).toContain("https://api.imp.example.com");
+  });
+
+  it("emits no empty token when BACKEND is unset", () => {
+    vi.stubEnv("BACKEND", "");
+    vi.stubEnv("COMPANION_S3_ENDPOINT", "");
+    expect(frameSrc(buildCsp())).toEqual(["'self'", "blob:", "https://accounts.google.com"]);
+  });
+});
+
+/**
  * One deployment under several hostnames (lib/host-routing.ts holds the rules
  * and their unit tests). These run the proxy itself, because the parts that
  * went wrong on paper are the ones the rules cannot see: whether the query

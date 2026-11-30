@@ -85,10 +85,15 @@ export function buildCsp(): string {
     // blob: — the in-shell artifact viewer (/artifacts/open/<name>) shows a
     // PDF from URL.createObjectURL(); the content route itself cannot be
     // framed (X-Frame-Options: DENY), and a blob: URL carries no headers.
+    // backend — the files panel previews an Office file (docx/xlsx/pptx) by
+    // framing the PDF the backend renders on demand
+    // (/sessions/:id/file/preview-pdf). Without the backend origin here the
+    // browser replaces that preview with "This content is blocked".
     const frameSrc = [
         "'self'",
         'blob:',
         'https://accounts.google.com',
+        backend,
         s3,
     ].filter(Boolean).join(' ');
     const fontSrc = "'self' data: https://fonts.gstatic.com";

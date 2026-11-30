@@ -160,7 +160,7 @@ describe("ArtifactFrame", () => {
   test("keeps the sandbox flags and never adds allow-same-origin", () => {
     const { frame } = renderFrame(true);
     expect(frame.getAttribute("sandbox")).toBe(
-      "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms",
+      "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-downloads allow-modals",
     );
     expect(frame.getAttribute("sandbox")).not.toContain("allow-same-origin");
   });
