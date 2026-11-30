@@ -326,3 +326,21 @@ describe("suppress_duplicate_passages", () => {
     expect(names).toContain("suppress_duplicate_passages");
   });
 });
+
+describe("defaults are not shared between parses", () => {
+  it("gives every parse its own nested default objects", () => {
+    const first = parseWizardConfig([]);
+    first.routing.rules.push({ id: "x", label: "", description: "", main: [], fallback: [] });
+    first.vocabulary.glossary.push({ term: "x", meaning: "" });
+    first.claimCheck.thresholds.warn = 0.99;
+    first.claimCheck.caps.maxClaims = 999;
+    first.tuning.topK = 999;
+
+    expect(parseWizardConfig([])).toEqual(defaultWizardConfig());
+
+    const kbs = parseWizardConfig([{ name: "knowledge_bases", variable: '{"a":{}}' } as ToolConfigEntry]);
+    kbs.knowledgeBases.a.overrides.limit = 7;
+    const again = parseWizardConfig([{ name: "knowledge_bases", variable: '{"a":{},"b":{}}' } as ToolConfigEntry]);
+    expect(again.knowledgeBases.b.overrides).toEqual({});
+  });
+});
