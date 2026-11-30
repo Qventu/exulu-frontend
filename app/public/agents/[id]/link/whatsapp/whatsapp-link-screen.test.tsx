@@ -75,6 +75,24 @@ describe("WhatsAppLinkScreen", () => {
     expect(screen.queryByRole("button", { name: "Show my code" })).toBeNull();
   });
 
+  it("shows a load failure with retry instead of an empty list", async () => {
+    api.customerLinks.mockRejectedValueOnce(new ChannelApiError("boom", 500));
+    await mount();
+    expect(screen.getByText("Your linked numbers could not be loaded.")).toBeTruthy();
+    expect(screen.queryByText("No number linked yet.")).toBeNull();
+    api.customerLinks.mockResolvedValueOnce({ available: true, links: [link] });
+    await click(screen.getByRole("button", { name: "Try again" }));
+    expect(api.customerLinks).toHaveBeenCalledTimes(2);
+    expect(screen.getByText("+49 *** 123")).toBeTruthy();
+    expect(screen.queryByText("Your linked numbers could not be loaded.")).toBeNull();
+  });
+
+  it("puts the agent name in the heading", async () => {
+    api.customerLinks.mockResolvedValue({ available: true, links: [] });
+    await mount();
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Newton");
+  });
+
   it("keeps the list but drops the code button when unavailable with links", async () => {
     api.customerLinks.mockResolvedValue({ available: false, links: [link] });
     await mount();

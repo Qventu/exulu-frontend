@@ -53,6 +53,8 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
   const [qr, setQr] = React.useState<string | null>(null);
   const [now, setNow] = React.useState(() => Date.now());
   const [target, setTarget] = React.useState<CustomerLink | null>(null);
+  const [linksFailed, setLinksFailed] = React.useState(false);
+  const [reload, setReload] = React.useState(0);
   const issuing = React.useRef(false);
 
   React.useEffect(() => {
@@ -61,6 +63,7 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
       .customerLinks(agentId)
       .then((res) => {
         if (cancelled) return;
+        setLinksFailed(false);
         setLinks(res.links);
         setAvailable(res.available);
         setView(
@@ -70,12 +73,14 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
         );
       })
       .catch((error) => {
-        if (!cancelled) setView(viewForError(error, []));
+        if (cancelled) return;
+        setLinksFailed(true);
+        setView(viewForError(error, []));
       });
     return () => {
       cancelled = true;
     };
-  }, [agentId]);
+  }, [agentId, reload]);
 
   const expiresAt = view.kind === "code" ? view.expiresAt : null;
   const waUrl = view.kind === "code" ? view.waUrl : null;
@@ -121,6 +126,7 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
     try {
       const res = await whatsappChannelApi.issueCode(agentId);
       setLinks(res.links);
+      setLinksFailed(false);
       setNow(Date.now());
       setView({
         kind: "code",
@@ -160,7 +166,12 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
     <main className="flex min-h-dvh justify-center p-4 sm:p-8">
       <div className="w-full max-w-md space-y-4">
         <header className="space-y-1">
-          <h1 className="text-xl font-semibold">{t("title")}</h1>
+          <h1 className="text-xl font-semibold">
+            {t("title")}
+            <span className="block break-words text-base font-normal text-muted-foreground">
+              {agentName}
+            </span>
+          </h1>
           <p className="text-sm text-muted-foreground">{t("intro", { agent: agentName })}</p>
         </header>
 
@@ -248,7 +259,16 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
                 <CardTitle className="text-base">{t("linkedTitle")}</CardTitle>
               </CardHeader>
               <CardContent>
-                {links.length === 0 ? (
+                {linksFailed ? (
+                  <div className="space-y-2">
+                    <p role="alert" className="text-sm text-destructive">
+                      {t("loadFailed")}
+                    </p>
+                    <Button variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>
+                      {t("retry")}
+                    </Button>
+                  </div>
+                ) : links.length === 0 ? (
                   <p className="text-sm text-muted-foreground">{t("linkedEmpty")}</p>
                 ) : (
                   <ul className="divide-y">

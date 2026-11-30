@@ -4443,6 +4443,8 @@
       "tryLater": "Linking is temporarily unavailable. Try again shortly.",
       "failed": "That did not work. Try again.",
       "backToChat": "Back to the chat",
+      "loadFailed": "Your linked numbers could not be loaded.",
+      "retry": "Try again",
       "copy": "Copy",
       "copied": "Copied",
       "cancel": "Cancel",

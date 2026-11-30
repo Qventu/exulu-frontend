@@ -4443,6 +4443,8 @@
       "tryLater": "Die Verknüpfung ist vorübergehend nicht verfügbar. Versuche es gleich noch einmal.",
       "failed": "Das hat nicht geklappt. Versuche es erneut.",
       "backToChat": "Zurück zum Chat",
+      "loadFailed": "Deine verknüpften Nummern konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
       "copy": "Kopieren",
       "copied": "Kopiert",
       "cancel": "Abbrechen",
