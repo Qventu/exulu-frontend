@@ -4303,6 +4303,37 @@
       "registrationUnavailable": "Registration is currently unavailable.",
       "genericError": "Something went wrong. Try again."
     },
+    "whatsappLink": {
+      "title": "Connect WhatsApp",
+      "intro": "Link your WhatsApp number to chat with {agent} on WhatsApp.",
+      "getCode": "Show my code",
+      "newCode": "Get a new code",
+      "step1": "Send this code to {agent} on WhatsApp:",
+      "openWhatsapp": "Open WhatsApp",
+      "scanHint": "On a computer? Scan this with your phone.",
+      "manualHint": "Send the code as a WhatsApp message to the number of {agent}.",
+      "expiresIn": "Valid for {time}",
+      "expired": "This code has expired.",
+      "linkedTitle": "Linked numbers",
+      "linkedEmpty": "No number linked yet.",
+      "validUntil": "valid until {date}",
+      "unlink": "Unlink",
+      "unlinkConfirm": "Unlink {number}?",
+      "unlinked": "Number unlinked.",
+      "unavailable": {
+        "title": "WhatsApp is not available",
+        "description": "WhatsApp is not available for this assistant."
+      },
+      "noAccess": {
+        "title": "No access",
+        "description": "Your account has no access to this assistant."
+      },
+      "rateLimited": "Too many codes requested. Try again in a few minutes.",
+      "tryLater": "Linking is temporarily unavailable. Try again shortly.",
+      "failed": "That did not work. Try again.",
+      "backToChat": "Back to the chat",
+      "safety": "Only send the code yourself. Whoever sends it is linked to your account."
+    },
     "chat": {
       "newChat": "New chat",
       "clear": "Clear conversation",

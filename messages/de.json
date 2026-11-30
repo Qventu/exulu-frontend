@@ -4303,6 +4303,37 @@
       "registrationUnavailable": "Die Registrierung ist derzeit nicht verfügbar.",
       "genericError": "Etwas ist schiefgelaufen. Versuche es erneut."
     },
+    "whatsappLink": {
+      "title": "WhatsApp verbinden",
+      "intro": "Verknüpfe deine WhatsApp-Nummer, um auf WhatsApp mit {agent} zu chatten.",
+      "getCode": "Meinen Code anzeigen",
+      "newCode": "Neuen Code holen",
+      "step1": "Sende diesen Code auf WhatsApp an {agent}:",
+      "openWhatsapp": "WhatsApp öffnen",
+      "scanHint": "Am Computer? Scanne das mit deinem Handy.",
+      "manualHint": "Sende den Code als WhatsApp-Nachricht an die Nummer von {agent}.",
+      "expiresIn": "Gültig für {time}",
+      "expired": "Dieser Code ist abgelaufen.",
+      "linkedTitle": "Verknüpfte Nummern",
+      "linkedEmpty": "Noch keine Nummer verknüpft.",
+      "validUntil": "gültig bis {date}",
+      "unlink": "Trennen",
+      "unlinkConfirm": "{number} trennen?",
+      "unlinked": "Nummer getrennt.",
+      "unavailable": {
+        "title": "WhatsApp ist nicht verfügbar",
+        "description": "WhatsApp ist für diesen Assistenten nicht verfügbar."
+      },
+      "noAccess": {
+        "title": "Kein Zugriff",
+        "description": "Dein Konto hat keinen Zugriff auf diesen Assistenten."
+      },
+      "rateLimited": "Zu viele Codes angefordert. Versuche es in ein paar Minuten erneut.",
+      "tryLater": "Die Verknüpfung ist vorübergehend nicht verfügbar. Versuche es gleich noch einmal.",
+      "failed": "Das hat nicht geklappt. Versuche es erneut.",
+      "backToChat": "Zurück zum Chat",
+      "safety": "Sende den Code nur selbst. Wer ihn sendet, wird mit deinem Konto verknüpft."
+    },
     "chat": {
       "newChat": "Neuer Chat",
       "clear": "Unterhaltung löschen",
