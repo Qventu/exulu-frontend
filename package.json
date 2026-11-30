@@ -133,8 +133,8 @@
   "devDependencies": {
     "@commitlint/cli": "^19.8.1",
     "@commitlint/config-conventional": "^19.8.1",
-    "@graphql-codegen/cli": "^5.0.7",
-    "@graphql-codegen/client-preset": "^4.8.3",
+    "@graphql-codegen/cli": "^8.0.0",
+    "@graphql-codegen/client-preset": "^7.0.1",
     "@parcel/watcher": "^2.4.1",
     "@semantic-release/changelog": "^6.0.3",
     "@semantic-release/github": "^9.2.6",
@@ -161,8 +161,8 @@
     "husky": "^9.1.7",
     "jsdom": "^26.0.0",
     "prettier": "^3.10.1",
-    "semantic-release": "^24.2.7",
-    "vitest": "^4.1.8"
+    "semantic-release": "25.0.9",
+    "vitest": "^4.1.12"
   },
   "overrides": {
     "@types/react": "19.2.7",
