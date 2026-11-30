@@ -16,12 +16,12 @@ describe("the routine row's last run", () => {
       { chapter: "email", step: 0 },
     );
     const items = (data.job_resultsPagination as { items: { state: string; createdAt: string }[] }).items;
-    const newest = [...ALGI_RUNS].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
+    const newest = [...ALGI_RUNS].sort((a, b) => b.createdAt!.localeCompare(a.createdAt!))[0];
     expect(items).toHaveLength(1);
     expect(items[0].state).toBe(newest.state);
     // The link shifts every timestamp to stay recent (date-shift.ts), so the
     // row's createdAt is the run's createdAt plus today's offset.
-    const expected = Date.parse(shiftTimestamp(newest.createdAt, 0)) + demoDateOffsetMs();
+    const expected = Date.parse(shiftTimestamp(newest.createdAt!, 0)) + demoDateOffsetMs();
     expect(Math.abs(Date.parse(items[0].createdAt) - expected)).toBeLessThan(5_000);
   });
 });

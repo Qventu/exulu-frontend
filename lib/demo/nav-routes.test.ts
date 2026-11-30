@@ -5,6 +5,7 @@ import { demoConfig } from "./config";
 import { DEMO_NAV_ROUTES } from "./nav-routes";
 import { CHAPTERS } from "./tour";
 import { getDemoUser } from "./user";
+import type { RightsUser } from "@/lib/rights";
 
 const topLevel = (route: string) => "/" + (route.split("?")[0].split("/")[1] ?? "");
 
@@ -28,7 +29,7 @@ describe("DEMO_NAV_ROUTES", () => {
   it("filters the shell's entries down to the allowlist", () => {
     // The demo's own /config: /transcriptions is behind a config flag, and
     // the demo enables it (lib/demo/config.ts), as the Transkripte entry shows.
-    const user = getDemoUser();
+    const user = getDemoUser() as RightsUser;
     const config = demoConfig();
     const entries = visibleEntries(user, config, DEMO_NAV_ROUTES);
     expect(entries.map((e) => e.route).sort()).toEqual([...DEMO_NAV_ROUTES].sort());

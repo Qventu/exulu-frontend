@@ -152,6 +152,11 @@ export const KIND_PRESETS: Record<KbKind, { limit: number; expand: number }> = {
 // 2026-10-06 (the flag had been set directly in the DB during v2-engine
 // development) and reverted retrieval to the slow v1 orchestration. Note that
 // .passthrough() must precede .default(), which wraps the object schema.
+//
+// A default that holds a nested object or array is given as a function: zod 4
+// hands out a shallow copy of a plain default value, so the nested parts would
+// be one shared object across every parse (zod 3 re-parsed the default and
+// built a fresh one each time).
 const kbOverridesSchema = z
   .object({
     limit: z.number().optional(),
@@ -170,7 +175,7 @@ const kbProfileSchema = z
     overrides: kbOverridesSchema,
   })
   .passthrough()
-  .default({ enabled: true, kind: "documents", instructions: "", overrides: {} });
+  .default(() => ({ enabled: true, kind: "documents" as const, instructions: "", overrides: {} }));
 
 const routingRuleSchema = z
   .object({
@@ -187,7 +192,7 @@ const routingSchema = z
     rules: z.array(routingRuleSchema).default([]),
   })
   .passthrough()
-  .default({ rules: [] });
+  .default(() => ({ rules: [] }));
 
 const glossaryEntrySchema = z
   .object({
@@ -221,7 +226,7 @@ const vocabularySchema = z
     styleHint: z.string().default(""),
   })
   .passthrough()
-  .default({ glossary: [], identifiers: [], rewrites: [], styleHint: "" });
+  .default(() => ({ glossary: [], identifiers: [], rewrites: [], styleHint: "" }));
 
 const memorySchema = z
   .object({
@@ -287,7 +292,7 @@ const claimCheckSchema = z
     caps: claimCheckCapsSchema,
   })
   .passthrough()
-  .default(CLAIM_CHECK_DEFAULTS);
+  .default(() => structuredClone(CLAIM_CHECK_DEFAULTS));
 
 // ---------------------------------------------------------------------------
 // Internal helpers

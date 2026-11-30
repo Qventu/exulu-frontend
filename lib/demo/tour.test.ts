@@ -23,6 +23,7 @@ const FIXTURE: DemoChapter[] = [
   {
     id: "techdoc",
     title: "A",
+    goal: "g",
     steps: [
       {
         id: "a1",
@@ -43,6 +44,7 @@ const FIXTURE: DemoChapter[] = [
   {
     id: "ingestion",
     title: "B",
+    goal: "g",
     steps: [
       {
         id: "b1",

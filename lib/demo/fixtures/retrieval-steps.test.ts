@@ -13,7 +13,7 @@ describe("the retrieval trace", () => {
   });
 
   it("is what the tool output carries", () => {
-    const result = JSON.parse(TECHDOC_TURNS[0].toolCalls[0].output.result as string);
+    const result = JSON.parse((TECHDOC_TURNS[0].toolCalls[0].output as { result: string }).result);
     expect(result.reasoning.map((r: { text: string }) => r.text)).toEqual(RETRIEVAL_STEPS.map((s) => s.text));
   });
 });

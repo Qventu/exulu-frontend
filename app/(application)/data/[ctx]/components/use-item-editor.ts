@@ -17,7 +17,7 @@ import { useMutation } from "@apollo/client";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { useForm } from "react-hook-form";
+import { useForm, type Resolver } from "react-hook-form";
 import { toast } from "sonner";
 import * as z from "zod";
 
@@ -139,7 +139,11 @@ export function useItemEditor({
     [context.fields, t],
   );
 
-  const form = useForm({ resolver: zodResolver(itemFormSchema) });
+  // The schema is built from the context's fields at runtime, so the form is
+  // typed by the loose record its consumers expect, not by the schema.
+  const form = useForm<Record<string, unknown>>({
+    resolver: zodResolver(itemFormSchema) as unknown as Resolver<Record<string, unknown>>,
+  });
 
   // ---- Mutations -----------------------------------------------------
 
