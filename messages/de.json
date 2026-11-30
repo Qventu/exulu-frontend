@@ -4332,6 +4332,9 @@
       "tryLater": "Die Verknüpfung ist vorübergehend nicht verfügbar. Versuche es gleich noch einmal.",
       "failed": "Das hat nicht geklappt. Versuche es erneut.",
       "backToChat": "Zurück zum Chat",
+      "copy": "Kopieren",
+      "copied": "Kopiert",
+      "cancel": "Abbrechen",
       "safety": "Sende den Code nur selbst. Wer ihn sendet, wird mit deinem Konto verknüpft."
     },
     "chat": {

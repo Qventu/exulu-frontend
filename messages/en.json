@@ -4332,6 +4332,9 @@
       "tryLater": "Linking is temporarily unavailable. Try again shortly.",
       "failed": "That did not work. Try again.",
       "backToChat": "Back to the chat",
+      "copy": "Copy",
+      "copied": "Copied",
+      "cancel": "Cancel",
       "safety": "Only send the code yourself. Whoever sends it is linked to your account."
     },
     "chat": {
