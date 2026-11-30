@@ -195,6 +195,192 @@ describe("WhatsAppLinkScreen", () => {
     expect(toast.error).toHaveBeenCalledWith("That did not work. Try again.");
   });
 
+  describe("while a code is shown", () => {
+    const added = { id: "l2", identityMasked: "+49 *** 999", expires_at: "2027-02-01T00:00:00Z" };
+
+    it("drops the code and confirms when a new link appears", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [] });
+      api.issueCode.mockResolvedValue(issued());
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      api.customerLinks.mockResolvedValue({ available: true, links: [added] });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(screen.queryByText("AB12-CD34")).toBeNull();
+      expect(screen.queryByRole("img")).toBeNull();
+      expect(screen.getByText("Your number +49 *** 999 is now linked.")).toBeTruthy();
+      expect(screen.getByText("+49 *** 999", { selector: "p.font-mono" })).toBeTruthy();
+    });
+
+    it("keeps the code after several polls without a change", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [link] });
+      api.issueCode.mockResolvedValue(issued({ links: [link] }));
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(16_000);
+      });
+      expect(api.customerLinks).toHaveBeenCalledTimes(4);
+      expect(screen.getByText("AB12-CD34")).toBeTruthy();
+      expect(screen.queryByText(/is now linked/)).toBeNull();
+    });
+
+    it("re-reads the links when the page becomes visible or gets focus", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [] });
+      api.issueCode.mockResolvedValue(issued());
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      api.customerLinks.mockResolvedValue({ available: true, links: [added] });
+      await act(async () => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await flush();
+      expect(api.customerLinks).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("Your number +49 *** 999 is now linked.")).toBeTruthy();
+    });
+
+    it("stops polling on unmount", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [] });
+      api.issueCode.mockResolvedValue(issued());
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      cleanup();
+      expect(vi.getTimerCount()).toBe(0);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(api.customerLinks).toHaveBeenCalledTimes(1);
+    });
+
+    it("stops polling when the code expires", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [] });
+      api.issueCode.mockResolvedValue(issued({ expiresInSeconds: 3 }));
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(3_000);
+      });
+      expect(screen.queryByText("AB12-CD34")).toBeNull();
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(20_000);
+      });
+      expect(api.customerLinks).toHaveBeenCalledTimes(1);
+    });
+
+    it("keeps the code when a manual retry of the list finishes afterwards", async () => {
+      api.customerLinks.mockRejectedValueOnce(new ChannelApiError("boom", 500));
+      api.issueCode.mockResolvedValue(issued());
+      await mount();
+      let resolveRetry: (v: unknown) => void = () => {};
+      api.customerLinks.mockImplementationOnce(() => new Promise((r) => (resolveRetry = r)));
+      await click(screen.getByRole("button", { name: "Try again" }));
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      await act(async () => {
+        resolveRetry({ available: true, links: [] });
+      });
+      await flush();
+      expect(screen.getByText("AB12-CD34")).toBeTruthy();
+    });
+
+    it("drops an expired code when the page becomes visible again", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [] });
+      api.issueCode.mockResolvedValue(issued());
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      vi.setSystemTime(Date.now() + 601_000);
+      await act(async () => {
+        document.dispatchEvent(new Event("visibilitychange"));
+      });
+      await flush();
+      expect(screen.queryByText("AB12-CD34")).toBeNull();
+      expect(screen.getByRole("button", { name: "Get a new code" })).toBeTruthy();
+    });
+  });
+
+  it("still offers a code when an older backend has no links route (404)", async () => {
+    api.customerLinks.mockRejectedValue(new ChannelApiError("Not found", 404));
+    api.issueCode.mockResolvedValue(issued());
+    await mount();
+    expect(screen.queryByText("WhatsApp is not available for this assistant.")).toBeNull();
+    expect(screen.queryByText("No number linked yet.")).toBeNull();
+    expect(screen.getByText("Your linked numbers could not be loaded.")).toBeTruthy();
+    await click(screen.getByRole("button", { name: "Show my code" }));
+    expect(api.issueCode).toHaveBeenCalledWith("agent-1");
+    expect(screen.getByText("AB12-CD34")).toBeTruthy();
+  });
+
+  describe("an expired session", () => {
+    const assign = vi.fn();
+    const original = window.location;
+    beforeEach(() => {
+      assign.mockClear();
+      Object.defineProperty(window, "location", {
+        configurable: true,
+        value: { ...original, href: original.href, assign },
+      });
+    });
+    afterEach(() => {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    });
+    const signIn = "/public/agents/agent-1/auth?next=whatsapp-link";
+
+    it("sends the user to sign in when loading the links answers 401", async () => {
+      api.customerLinks.mockRejectedValue(new ChannelApiError("expired", 401));
+      await mount();
+      expect(assign).toHaveBeenCalledWith(signIn);
+    });
+
+    it("sends the user to sign in when issuing a code answers 401", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [] });
+      api.issueCode.mockRejectedValue(new ChannelApiError("expired", 401));
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      expect(assign).toHaveBeenCalledWith(signIn);
+      expect(screen.queryByText("That did not work. Try again.")).toBeNull();
+    });
+
+    it("sends the user to sign in when unlinking answers 401", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [link] });
+      api.unlink.mockRejectedValue(new ChannelApiError("expired", 401));
+      await mount();
+      await click(screen.getByRole("button", { name: "Unlink" }));
+      await click(screen.getAllByRole("button", { name: "Unlink" }).at(-1)!);
+      expect(assign).toHaveBeenCalledWith(signIn);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("sends the user to sign in when a poll answers 401", async () => {
+      api.customerLinks.mockResolvedValueOnce({ available: true, links: [] });
+      api.issueCode.mockResolvedValue(issued());
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      api.customerLinks.mockRejectedValue(new ChannelApiError("expired", 401));
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(assign).toHaveBeenCalledWith(signIn);
+    });
+  });
+
+  it("keeps the linked numbers reachable in the no-access view", async () => {
+    api.customerLinks.mockResolvedValue({ available: true, links: [link] });
+    api.issueCode.mockRejectedValue(new ChannelApiError("no", 403));
+    await mount();
+    await click(screen.getByRole("button", { name: "Show my code" }));
+    expect(screen.getByText("Your account has no access to this assistant.")).toBeTruthy();
+    expect(screen.getByText("+49 *** 123")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Unlink" })).toBeTruthy();
+  });
+
+  it("marks a link whose validity has passed as expired", async () => {
+    const old = { id: "l3", identityMasked: "+49 *** 555", expires_at: "2020-01-01T00:00:00Z" };
+    api.customerLinks.mockResolvedValue({ available: true, links: [old, link] });
+    await mount();
+    expect(screen.getByText("expired")).toBeTruthy();
+    expect(screen.getAllByText(/^valid until/)).toHaveLength(1);
+  });
+
   it("never puts the code in an href other than wa.me, nor in the page URL", async () => {
     const before = window.location.href;
     api.customerLinks.mockResolvedValue({ available: true, links: [] });

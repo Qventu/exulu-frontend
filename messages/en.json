@@ -4428,6 +4428,8 @@
       "linkedTitle": "Linked numbers",
       "linkedEmpty": "No number linked yet.",
       "validUntil": "valid until {date}",
+      "linkExpired": "expired",
+      "linkedNow": "Your number {number} is now linked.",
       "unlink": "Unlink",
       "unlinkConfirm": "Unlink {number}?",
       "unlinked": "Number unlinked.",

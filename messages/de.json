@@ -4428,6 +4428,8 @@
       "linkedTitle": "Verknüpfte Nummern",
       "linkedEmpty": "Noch keine Nummer verknüpft.",
       "validUntil": "gültig bis {date}",
+      "linkExpired": "abgelaufen",
+      "linkedNow": "Deine Nummer {number} ist jetzt verknüpft.",
       "unlink": "Trennen",
       "unlinkConfirm": "{number} trennen?",
       "unlinked": "Nummer getrennt.",

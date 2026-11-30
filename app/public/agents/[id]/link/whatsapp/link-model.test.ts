@@ -3,6 +3,7 @@ import { ChannelApiError, type CustomerLink } from "@/lib/api/whatsapp-channel";
 import {
   expiryFrom,
   formatCountdown,
+  isSessionExpired,
   secondsLeft,
   spacedCode,
   viewForError,
@@ -28,6 +29,14 @@ describe("secondsLeft", () => {
   it("rounds a partial second down", () => {
     expect(secondsLeft(1999, 1000)).toBe(0);
   });
+  it("counts a non-finite expiry or clock as 0", () => {
+    expect(secondsLeft(NaN, 1000)).toBe(0);
+    expect(secondsLeft(Infinity, 1000)).toBe(0);
+    expect(secondsLeft(-Infinity, 1000)).toBe(0);
+    expect(secondsLeft(601000, NaN)).toBe(0);
+    expect(secondsLeft(expiryFrom(1000, NaN), 1000)).toBe(0);
+    expect(secondsLeft(expiryFrom(1000, Infinity), 1000)).toBe(0);
+  });
 });
 
 describe("formatCountdown", () => {
@@ -35,6 +44,11 @@ describe("formatCountdown", () => {
     expect(formatCountdown(545)).toBe("9:05");
     expect(formatCountdown(0)).toBe("0:00");
     expect(formatCountdown(600)).toBe("10:00");
+  });
+  it("shows a non-finite input as 0:00", () => {
+    expect(formatCountdown(NaN)).toBe("0:00");
+    expect(formatCountdown(Infinity)).toBe("0:00");
+    expect(formatCountdown(-Infinity)).toBe("0:00");
   });
 });
 
@@ -44,6 +58,14 @@ describe("spacedCode", () => {
   });
   it("leaves unknown shapes unchanged", () => {
     expect(spacedCode("x")).toBe("x");
+  });
+});
+
+describe("isSessionExpired", () => {
+  it("is true for a 401 only", () => {
+    expect(isSessionExpired(new ChannelApiError("x", 401))).toBe(true);
+    expect(isSessionExpired(new ChannelApiError("x", 403))).toBe(false);
+    expect(isSessionExpired(new Error("401"))).toBe(false);
   });
 });
 

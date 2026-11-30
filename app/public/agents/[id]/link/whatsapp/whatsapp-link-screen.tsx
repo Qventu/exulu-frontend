@@ -24,15 +24,17 @@ import {
   type CustomerLink,
   whatsappChannelApi,
 } from "@/lib/api/whatsapp-channel";
+import { linkPageAuthUrl } from "@/lib/public-agents/auth-destination";
 
 import {
   expiryFrom,
   formatCountdown,
+  isSessionExpired,
   type LinkView,
   secondsLeft,
-  spacedCode,
   viewForError,
 } from "./link-model";
+import { useCodePolling } from "./use-code-polling";
 
 export function WhatsAppLinkScreen(props: { agentId: string; agentName: string }) {
   return (
@@ -55,10 +57,23 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
   const [target, setTarget] = React.useState<CustomerLink | null>(null);
   const [linksFailed, setLinksFailed] = React.useState(false);
   const [reload, setReload] = React.useState(0);
+  const [linkedNumber, setLinkedNumber] = React.useState<string | null>(null);
   const issuing = React.useRef(false);
+
+  /** On a 401 the session has expired: back to sign-in. True when it redirected. */
+  const signInAgain = React.useCallback(
+    (error: unknown) => {
+      if (!isSessionExpired(error)) return false;
+      window.location.assign(linkPageAuthUrl(agentId));
+      return true;
+    },
+    [agentId],
+  );
 
   React.useEffect(() => {
     let cancelled = false;
+    // A load that finishes while a code is shown never replaces the code view.
+    const unlessCode = (next: LinkView) => (v: LinkView) => (v.kind === "code" ? v : next);
     whatsappChannelApi
       .customerLinks(agentId)
       .then((res) => {
@@ -67,23 +82,46 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
         setLinks(res.links);
         setAvailable(res.available);
         setView(
-          !res.available && res.links.length === 0
-            ? { kind: "unavailable" }
-            : { kind: "ready", links: res.links },
+          unlessCode(
+            !res.available && res.links.length === 0
+              ? { kind: "unavailable" }
+              : { kind: "ready", links: res.links },
+          ),
         );
       })
       .catch((error) => {
-        if (cancelled) return;
+        if (cancelled || signInAgain(error)) return;
         setLinksFailed(true);
-        setView(viewForError(error, []));
+        if (error instanceof ChannelApiError && error.status === 404) {
+          // An older backend without this route: the list is unknown, issueCode decides.
+          setAvailable(true);
+          setView(unlessCode({ kind: "ready", links: [] }));
+          return;
+        }
+        setView(unlessCode(viewForError(error, [])));
       });
     return () => {
       cancelled = true;
     };
-  }, [agentId, reload]);
+  }, [agentId, reload, signInAgain]);
 
   const expiresAt = view.kind === "code" ? view.expiresAt : null;
   const waUrl = view.kind === "code" ? view.waUrl : null;
+  const knownIds = view.kind === "code" ? view.links.map((l) => l.id) : [];
+
+  useCodePolling(
+    agentId,
+    expiresAt,
+    knownIds,
+    (current, added) => {
+      setLinks(current);
+      setLinksFailed(false);
+      if (!added) return;
+      setLinkedNumber(added.identityMasked);
+      setView((v) => (v.kind === "code" ? { kind: "ready", links: current } : v));
+    },
+    signInAgain,
+  );
 
   // The countdown is derived from the stored expiry, never counted down.
   React.useEffect(() => {
@@ -123,6 +161,7 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
     issuing.current = true;
     setBusy(true);
     setExpired(false);
+    setLinkedNumber(null);
     try {
       const res = await whatsappChannelApi.issueCode(agentId);
       setLinks(res.links);
@@ -136,7 +175,7 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
         expiresAt: expiryFrom(Date.now(), res.expiresInSeconds),
       });
     } catch (error) {
-      setView(viewForError(error, links));
+      if (!signInAgain(error)) setView(viewForError(error, links));
     } finally {
       issuing.current = false;
       setBusy(false);
@@ -152,6 +191,7 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
       setLinks((current) => current.filter((l) => l.id !== removing.id));
       toast.success(t("unlinked"));
     } catch (error) {
+      if (signInAgain(error)) return;
       toast.error(t(error instanceof ChannelApiError && error.status === 429 ? "rateLimited" : "failed"));
     }
   }
@@ -161,6 +201,46 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
 
   const notice =
     view.kind === "ready" && view.notice ? t(view.notice) : expired && view.kind === "ready" ? t("expired") : null;
+
+  const linkedCard = (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-base">{t("linkedTitle")}</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {linksFailed ? (
+          <div className="space-y-2">
+            <p role="alert" className="text-sm text-destructive">
+              {t("loadFailed")}
+            </p>
+            <Button variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>
+              {t("retry")}
+            </Button>
+          </div>
+        ) : links.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t("linkedEmpty")}</p>
+        ) : (
+          <ul className="divide-y">
+            {links.map((l) => (
+              <li key={l.id} className="flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-sm">{l.identityMasked}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {Date.parse(l.expires_at) <= now
+                      ? t("linkExpired")
+                      : t("validUntil", { date: formatDate(l.expires_at) })}
+                  </p>
+                </div>
+                <Button variant="outline" size="sm" onClick={() => setTarget(l)}>
+                  {t("unlink")}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  );
 
   return (
     <main className="flex min-h-dvh justify-center p-4 sm:p-8">
@@ -188,6 +268,9 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
           </Alert>
         )}
 
+        {/* Unlinking stays reachable without access to the assistant. */}
+        {view.kind === "noAccess" && links.length > 0 && linkedCard}
+
         {(view.kind === "ready" || view.kind === "code") && (
           <>
             {!available && (
@@ -197,9 +280,12 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
             )}
             {notice && (
               <Alert variant={view.kind === "ready" && view.notice ? "destructive" : "default"}>
-                <p role="status" className="text-sm">
-                  {notice}
-                </p>
+                <p className="text-sm">{notice}</p>
+              </Alert>
+            )}
+            {linkedNumber && view.kind === "ready" && (
+              <Alert>
+                <p className="text-sm">{t("linkedNow", { number: linkedNumber })}</p>
               </Alert>
             )}
 
@@ -208,10 +294,7 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
                 <CardContent className="space-y-4 pt-6">
                   <p className="text-sm">{t("step1", { agent: agentName })}</p>
                   <div className="flex items-center gap-2">
-                    <p
-                      aria-label={spacedCode(view.code)}
-                      className="select-all break-all font-mono text-3xl font-semibold tracking-wider"
-                    >
+                    <p className="select-all break-all font-mono text-3xl font-semibold tracking-wider">
                       {view.code}
                     </p>
                     <CopyButton code={view.code} />
@@ -254,41 +337,7 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
               )
             )}
 
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">{t("linkedTitle")}</CardTitle>
-              </CardHeader>
-              <CardContent>
-                {linksFailed ? (
-                  <div className="space-y-2">
-                    <p role="alert" className="text-sm text-destructive">
-                      {t("loadFailed")}
-                    </p>
-                    <Button variant="outline" size="sm" onClick={() => setReload((n) => n + 1)}>
-                      {t("retry")}
-                    </Button>
-                  </div>
-                ) : links.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">{t("linkedEmpty")}</p>
-                ) : (
-                  <ul className="divide-y">
-                    {links.map((l) => (
-                      <li key={l.id} className="flex items-center justify-between gap-3 py-2">
-                        <div className="min-w-0">
-                          <p className="truncate font-mono text-sm">{l.identityMasked}</p>
-                          <p className="text-xs text-muted-foreground">
-                            {t("validUntil", { date: formatDate(l.expires_at) })}
-                          </p>
-                        </div>
-                        <Button variant="outline" size="sm" onClick={() => setTarget(l)}>
-                          {t("unlink")}
-                        </Button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </CardContent>
-            </Card>
+            {linkedCard}
           </>
         )}
 
