@@ -22,6 +22,7 @@ import {
   useUnsavedChangesGuard,
 } from "@/components/primitives/save-bar";
 import { SectionNav } from "@/components/primitives/section-nav";
+import { ConfigContext } from "@/components/shell/config-context";
 import { Separator } from "@/components/ui/separator";
 import type { Agent } from "@/types/models/agent";
 
@@ -35,6 +36,7 @@ import { AccessSection } from "../sections/access";
 import { GuestAccessSection } from "../sections/guest-access";
 import { AppearanceSection } from "../sections/appearance";
 import { BasicsSection } from "../sections/basics";
+import { ChannelsSection } from "../sections/channels";
 import { ChatExperienceSection } from "../sections/chat-experience";
 import { DeveloperSection } from "../sections/developer";
 import { InstructionsSection } from "../sections/instructions";
@@ -55,6 +57,7 @@ const ALL_SECTION_IDS = [
   "chat-experience",
   "access",
   "guest-access",
+  "channels",
   "safety",
   "appearance",
   "developer",
@@ -63,21 +66,33 @@ const SECTION_IDS = ALL_SECTION_IDS.filter(
   (id) => id !== "safety" || AGENT_FIREWALL_SUPPORTED,
 );
 
+// The channels section needs the "channels" entitlement from the backend
+// config; ChannelsSection hides itself without it, and so does the nav entry.
+function sectionIdsFor(channelsEntitled: boolean): readonly string[] {
+  return SECTION_IDS.filter((id) => id !== "channels" || channelsEntitled);
+}
+
 export function EditorView({ agent }: { agent: Agent }) {
   const t = useTranslations("agents");
 
   const editor = useAgentEditor(agent);
   const refs = useEditorReferenceData(agent.id);
-  const activeId = useScrollSpy(SECTION_IDS as unknown as string[]);
+  const channelsEntitled =
+    React.useContext(ConfigContext)?.entitlements?.channels === true;
+  const sectionIds = React.useMemo(
+    () => sectionIdsFor(channelsEntitled) as string[],
+    [channelsEntitled],
+  );
+  const activeId = useScrollSpy(sectionIds);
   const { confirmIfDirty, guardDialog } = useUnsavedChangesGuard(editor.dirty);
 
   const sections = React.useMemo(
     () =>
-      SECTION_IDS.map((id) => ({
+      sectionIds.map((id) => ({
         id,
         label: t(`editor.sections.${camel(id)}` as any),
       })),
-    [t],
+    [t, sectionIds],
   );
 
   const handleSelect = React.useCallback((id: string) => {
@@ -116,6 +131,7 @@ export function EditorView({ agent }: { agent: Agent }) {
             <ChatExperienceSection {...sectionProps} />
             <AccessSection {...sectionProps} />
             <GuestAccessSection {...sectionProps} />
+            <ChannelsSection {...sectionProps} />
             {AGENT_FIREWALL_SUPPORTED ? (
               <SafetySection {...sectionProps} />
             ) : null}
