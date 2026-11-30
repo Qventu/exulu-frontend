@@ -362,7 +362,7 @@
         "retry": "Erneut versuchen",
         "lock": {
           "notEntitled": "Deine Lizenz enthält keine Kanäle.",
-          "guest_access_off": "Schalte zuerst im Abschnitt darüber „{enableLabel}“ für diesen Agenten ein.",
+          "guest_access_off": "Schalte zuerst im Abschnitt darüber („{sectionLabel}“) „{enableLabel}“ für diesen Agenten ein.",
           "guest_mode_not_regular": "Stelle zuerst im Abschnitt darüber „{modeLabel}“ auf „{modeOption}“.",
           "saveAgentFirst": "Speichere zuerst den Agenten; das hier zeigt die gespeicherten Einstellungen."
         },
