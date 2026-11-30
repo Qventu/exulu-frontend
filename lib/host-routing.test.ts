@@ -34,6 +34,7 @@ describe("host routing — public host", () => {
     "/public/agents/abc",
     "/public/agents/abc/auth",
     "/public/agents/abc/chat",
+    "/public/agents/abc/link/whatsapp",
   ])("keeps %s reachable, so links already sent out do not break", (pathname) => {
     expect(on("newton.example.com", pathname)).toEqual({ kind: "next" });
   });
