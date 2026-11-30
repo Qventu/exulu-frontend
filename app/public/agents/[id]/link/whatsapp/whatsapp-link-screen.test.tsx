@@ -20,8 +20,10 @@ vi.mock("@/lib/api/whatsapp-channel", async (importOriginal) => ({
 vi.mock("qrcode", () => ({
   default: { toDataURL: vi.fn(async () => "data:image/png;base64,QR") },
 }));
+const auth = vi.hoisted(() => ({ signOut: vi.fn() }));
 vi.mock("next-auth/react", () => ({
   SessionProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  signOut: auth.signOut,
 }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -283,6 +285,65 @@ describe("WhatsAppLinkScreen", () => {
       expect(screen.getByText("AB12-CD34")).toBeTruthy();
     });
 
+    it("confirms a renewed link: a known number with a later expiry", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [link] });
+      api.issueCode.mockResolvedValue(issued({ links: [link] }));
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      api.customerLinks.mockResolvedValue({
+        available: true,
+        links: [{ ...link, expires_at: "2027-03-01T00:00:00Z" }],
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(screen.queryByText("AB12-CD34")).toBeNull();
+      expect(screen.getByText("Your number +49 *** 123 is now linked.")).toBeTruthy();
+    });
+
+    it("keeps the code for a known number with the same expiry", async () => {
+      api.customerLinks.mockResolvedValue({ available: true, links: [link] });
+      api.issueCode.mockResolvedValue(issued({ links: [link] }));
+      await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      api.customerLinks.mockResolvedValue({ available: true, links: [{ ...link }] });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(5_000);
+      });
+      expect(api.customerLinks).toHaveBeenCalledTimes(2);
+      expect(screen.getByText("AB12-CD34")).toBeTruthy();
+    });
+
+    describe("in a hidden tab", () => {
+      let hidden = false;
+      beforeEach(() => {
+        hidden = false;
+        Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+      });
+      afterEach(() => {
+        delete (document as { hidden?: boolean }).hidden;
+      });
+
+      it("does not poll while hidden and polls once on becoming visible", async () => {
+        api.customerLinks.mockResolvedValue({ available: true, links: [] });
+        api.issueCode.mockResolvedValue(issued());
+        await mount();
+        await click(screen.getByRole("button", { name: "Show my code" }));
+        hidden = true;
+        await act(async () => {
+          document.dispatchEvent(new Event("visibilitychange"));
+          await vi.advanceTimersByTimeAsync(20_000);
+        });
+        expect(api.customerLinks).toHaveBeenCalledTimes(1);
+        hidden = false;
+        await act(async () => {
+          document.dispatchEvent(new Event("visibilitychange"));
+        });
+        await flush();
+        expect(api.customerLinks).toHaveBeenCalledTimes(2);
+      });
+    });
+
     it("drops an expired code when the page becomes visible again", async () => {
       api.customerLinks.mockResolvedValue({ available: true, links: [] });
       api.issueCode.mockResolvedValue(issued());
@@ -315,6 +376,7 @@ describe("WhatsAppLinkScreen", () => {
     const original = window.location;
     beforeEach(() => {
       assign.mockClear();
+      auth.signOut.mockReset();
       Object.defineProperty(window, "location", {
         configurable: true,
         value: { ...original, href: original.href, assign },
@@ -323,34 +385,37 @@ describe("WhatsAppLinkScreen", () => {
     afterEach(() => {
       Object.defineProperty(window, "location", { configurable: true, value: original });
     });
-    const signIn = "/public/agents/agent-1/auth?next=whatsapp-link";
+    // Signing out first: the sign-in page would send a still signed-in user
+    // straight back here, over and over.
+    const signedOut = { callbackUrl: "/public/agents/agent-1/auth?next=whatsapp-link" };
 
-    it("sends the user to sign in when loading the links answers 401", async () => {
+    it("signs out once when loading the links answers 401", async () => {
       api.customerLinks.mockRejectedValue(new ChannelApiError("expired", 401));
       await mount();
-      expect(assign).toHaveBeenCalledWith(signIn);
+      expect(auth.signOut).toHaveBeenCalledTimes(1);
+      expect(auth.signOut).toHaveBeenCalledWith(signedOut);
+      expect(assign).not.toHaveBeenCalled();
     });
 
-    it("sends the user to sign in when issuing a code answers 401", async () => {
-      api.customerLinks.mockResolvedValue({ available: true, links: [] });
-      api.issueCode.mockRejectedValue(new ChannelApiError("expired", 401));
-      await mount();
-      await click(screen.getByRole("button", { name: "Show my code" }));
-      expect(assign).toHaveBeenCalledWith(signIn);
-      expect(screen.queryByText("That did not work. Try again.")).toBeNull();
-    });
-
-    it("sends the user to sign in when unlinking answers 401", async () => {
+    it("signs out only once for several 401s in a row", async () => {
       api.customerLinks.mockResolvedValue({ available: true, links: [link] });
+      api.issueCode.mockRejectedValue(new ChannelApiError("expired", 401));
       api.unlink.mockRejectedValue(new ChannelApiError("expired", 401));
       await mount();
+      await click(screen.getByRole("button", { name: "Show my code" }));
+      expect(screen.queryByText("That did not work. Try again.")).toBeNull();
+      await click(screen.getByRole("button", { name: "Show my code" }));
       await click(screen.getByRole("button", { name: "Unlink" }));
       await click(screen.getAllByRole("button", { name: "Unlink" }).at(-1)!);
-      expect(assign).toHaveBeenCalledWith(signIn);
+      expect(api.issueCode).toHaveBeenCalledTimes(2);
+      expect(api.unlink).toHaveBeenCalledTimes(1);
+      expect(auth.signOut).toHaveBeenCalledTimes(1);
+      expect(auth.signOut).toHaveBeenCalledWith(signedOut);
       expect(toast.error).not.toHaveBeenCalled();
+      expect(assign).not.toHaveBeenCalled();
     });
 
-    it("sends the user to sign in when a poll answers 401", async () => {
+    it("signs out when a poll answers 401", async () => {
       api.customerLinks.mockResolvedValueOnce({ available: true, links: [] });
       api.issueCode.mockResolvedValue(issued());
       await mount();
@@ -359,7 +424,9 @@ describe("WhatsAppLinkScreen", () => {
       await act(async () => {
         await vi.advanceTimersByTimeAsync(5_000);
       });
-      expect(assign).toHaveBeenCalledWith(signIn);
+      expect(auth.signOut).toHaveBeenCalledTimes(1);
+      expect(auth.signOut).toHaveBeenCalledWith(signedOut);
+      expect(assign).not.toHaveBeenCalled();
     });
   });
 

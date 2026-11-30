@@ -1,6 +1,6 @@
 "use client";
 
-import { SessionProvider } from "next-auth/react";
+import { SessionProvider, signOut } from "next-auth/react";
 import { useLocale, useTranslations } from "next-intl";
 import QRCode from "qrcode";
 import * as React from "react";
@@ -59,12 +59,21 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
   const [reload, setReload] = React.useState(0);
   const [linkedNumber, setLinkedNumber] = React.useState<string | null>(null);
   const issuing = React.useRef(false);
+  const signingOut = React.useRef(false);
 
-  /** On a 401 the session has expired: back to sign-in. True when it redirected. */
+  /**
+   * On a 401 the backend no longer accepts the user. The web session may still
+   * be valid, and the sign-in page would send a signed-in user straight back
+   * here, so end it first; then sign-in shows its form. Runs once, however many
+   * calls fail. True for a 401.
+   */
   const signInAgain = React.useCallback(
     (error: unknown) => {
       if (!isSessionExpired(error)) return false;
-      window.location.assign(linkPageAuthUrl(agentId));
+      if (!signingOut.current) {
+        signingOut.current = true;
+        void signOut({ callbackUrl: linkPageAuthUrl(agentId) });
+      }
       return true;
     },
     [agentId],
@@ -107,12 +116,12 @@ function LinkScreen({ agentId, agentName }: { agentId: string; agentName: string
 
   const expiresAt = view.kind === "code" ? view.expiresAt : null;
   const waUrl = view.kind === "code" ? view.waUrl : null;
-  const knownIds = view.kind === "code" ? view.links.map((l) => l.id) : [];
+  const known = view.kind === "code" ? view.links : [];
 
   useCodePolling(
     agentId,
     expiresAt,
-    knownIds,
+    known,
     (current, added) => {
       setLinks(current);
       setLinksFailed(false);
