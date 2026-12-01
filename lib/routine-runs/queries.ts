@@ -124,3 +124,19 @@ export const SET_ROUTINE_RUN_WORK_STATUS = gql`
     }
   }
 `;
+
+/**
+ * The run behind a chat session with its routine's work-status list, for the
+ * status control in the chat view. Null for a session that is not a routine
+ * run and for a run of a routine the caller may not read.
+ */
+export const ROUTINE_RUN_WORK_STATUS_FOR_SESSION = gql`
+  query RoutineRunWorkStatusForSession($session: ID!) {
+    routineRunForSession(session: $session) {
+      run {
+        ${ROUTINE_RUN_SELECTION}
+      }
+      work_statuses
+    }
+  }
+`;
