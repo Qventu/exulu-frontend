@@ -46,7 +46,13 @@ type Meta = {
   auth_mode: "public" | "password" | "regular";
   filename: string;
   is_html: boolean;
+  /** Not part of every backend's /meta; used for the type when present. */
+  content_type?: string | null;
+  kind?: string | null;
 };
+
+/** What the viewer needs from /meta to derive the type the way the list does. */
+const typeProps = (meta: Meta) => ({ isHtml: meta.is_html === true, contentType: meta.content_type ?? null, kind: meta.kind ?? null });
 
 /** Everything the agent panel needs, or the "nothing is offered" shape below. */
 type PanelData = {
@@ -200,13 +206,13 @@ export default async function ArtifactOpenPage({
     if (!user) redirect(`/login?destination=/artifacts/open/${encodeURIComponent(name)}`);
     const session: any = await getServerSession(await getAuthOptions());
     const jwt = session?.user?.jwt as string | undefined;
-    if (!jwt) return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} status="noAccess" />;
+    if (!jwt) return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} {...typeProps(meta)} status="noAccess" />;
     credHeaders["Authorization"] = `Bearer ${jwt}`;
   } else if (meta.auth_mode === "password") {
     const pw = (await cookies()).get(`share_pw_${name}`)?.value;
     // Without the share-password cookie the viewer cannot read the content;
     // the share link carries the password gate, so the viewer points there.
-    if (!pw) return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} status="password" />;
+    if (!pw) return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} {...typeProps(meta)} status="password" />;
     credHeaders["x-share-password"] = pw;
   }
 
@@ -229,9 +235,9 @@ export default async function ArtifactOpenPage({
 
   if (meta.is_html) {
     const contentRes = await fetch(`${base}/content`, { headers: credHeaders, cache: "no-store" });
-    if (!contentRes.ok) return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} status={contentStatus(contentRes.status) ?? "error"} />;
+    if (!contentRes.ok) return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} {...typeProps(meta)} status={contentStatus(contentRes.status) ?? "error"} />;
     const html = await contentRes.text();
-    return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} status="ready" html={withFragmentNavFix(html)} {...((await panel) ?? NO_PANEL)} />;
+    return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} {...typeProps(meta)} status="ready" html={withFragmentNavFix(html)} {...((await panel) ?? NO_PANEL)} />;
   }
 
   // Non-HTML: confirm access here so the client never starts a blob fetch
@@ -239,7 +245,7 @@ export default async function ArtifactOpenPage({
   if (meta.auth_mode !== "public") {
     const check = await fetch(`${base}/content`, { headers: credHeaders, cache: "no-store" });
     await check.body?.cancel();
-    if (!check.ok) return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} status={contentStatus(check.status) ?? "error"} />;
+    if (!check.ok) return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} {...typeProps(meta)} status={contentStatus(check.status) ?? "error"} />;
   }
-  return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} status="ready" />;
+  return <ArtifactViewer name={name} filename={meta.filename} authMode={meta.auth_mode} {...typeProps(meta)} status="ready" />;
 }

@@ -23,11 +23,34 @@ describe("artifactType", () => {
   });
 
   it("names the badge key and whether the viewer shows it inline", () => {
-    expect(artifactType("a.html")).toEqual({ kind: "app", labelKey: "typeApp", inline: true });
+    expect(artifactType("a.html")).toEqual({ kind: "app", fileKind: "app", labelKey: "typeApp", inline: true });
     expect(artifactType("a.pdf").inline).toBe(true);
     expect(artifactType("a.png").inline).toBe(true);
     expect(artifactType("a.pptx").inline).toBe(false);
     expect(artifactType("a.xlsx").labelKey).toBe("typeSheet");
+  });
+
+  it("lets the explicit template kind win over the derived type, and keeps what the file is", () => {
+    const sheet = artifactType("export.xlsx", null, { kind: "template" });
+    expect(sheet).toEqual({ kind: "template", fileKind: "sheet", labelKey: "typeTemplate", inline: false });
+    // An HTML or PDF template still renders the way its file does.
+    expect(artifactType("letter.pdf", null, { kind: "template" })).toMatchObject({ kind: "template", fileKind: "pdf", inline: true });
+    // Anything but "template" is not an override.
+    expect(artifactType("export.xlsx", null, { kind: null }).kind).toBe("sheet");
+    expect(artifactType("export.xlsx", null, { kind: "something-else" }).kind).toBe("sheet");
+  });
+
+  it("derives the same type for the list (content type) and the viewer (is_html)", () => {
+    // A share named without an extension: the list knows the content type,
+    // the viewer knows only that /meta called it HTML.
+    const list = artifactType("report", "text/html");
+    const viewer = artifactType("report", undefined, { isHtml: true });
+    expect(viewer).toEqual(list);
+    expect(viewer.kind).toBe("app");
+    // The viewer with a content type and no extension, e.g. a PDF.
+    expect(artifactType("download", "application/pdf", { isHtml: false }).kind).toBe("pdf");
+    // is_html false changes nothing about an .html file name.
+    expect(artifactType("a.html", null, { isHtml: false }).kind).toBe("app");
   });
 
   it("extracts extensions and display names", () => {

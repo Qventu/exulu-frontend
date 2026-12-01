@@ -2,124 +2,178 @@
 
 /**
  * /artifacts — the Artifacts page: every shared artifact the viewer may
- * open, as a searchable, filterable table with a type badge, the access mode,
- * who published it (mine / shared), when, a favourite star, an Open button
- * and a row menu (open in new tab, copy link, download; for the creator or a
- * super admin also rename, sharing and delete). Opening navigates to the
- * in-shell viewer under /artifacts/open/<name>; the published
- * /artifacts/<name> links stay as they are for people outside the IMP.
+ * open, as a library that stays manageable at a couple of hundred entries.
  *
- * A fixed-layout table, not a flex row: badges and dates differ in width
- * from row to row, and only real columns keep them aligned. Below md the
- * table keeps the star, the name and the actions; the badge columns are
- * folded into the name cell.
+ * This file is the composition only. What it wires together:
+ *  - hooks.ts — the list (GET /shared-artifacts/overview, with the GraphQL
+ *    list as the fallback for a backend without it) and the favourites;
+ *  - use-artifact-view.ts / artifact-view.ts — scope chips (All, Favorites,
+ *    Mine, Shared with me, Archive), type chips, tag filter, search, grouping
+ *    and sorting, all client-side; grouping, sort and collapsed sections are
+ *    remembered per browser;
+ *  - components/artifact-table.tsx — the table: sections, sortable headers,
+ *    selection, dense rows that open on click, the row detail;
+ *  - components/bulk-actions.tsx — the selection bar and its dialogs;
+ *  - the dialogs of a single artifact: new, edit details, replace file,
+ *    versions, move to collection, sharing, delete.
  *
- * Favourites (2026-10-27): with no search and the "All" filter, the starred
- * artifacts come first as preview cards (components/favourite-cards.tsx —
- * HTML apps scaled down in a sandbox, images as thumbnails, the rest as
- * their kind) in star order; the table below still lists everything under
- * an "All artifacts" heading, the /agents precedent.
+ * Opening navigates to the in-shell viewer under /artifacts/open/<name>; the
+ * published /artifacts/<name> links stay as they are for people outside the
+ * IMP.
+ *
+ * Favourites: while nothing narrows the list, the starred artifacts come
+ * first as preview cards (components/favourite-cards.tsx) in star order; the
+ * table below still lists everything under an "All artifacts" heading.
+ *
+ * `legacy` (the backend has no /overview): the page shows what it showed
+ * before the library — no archive, versions, usage columns, tags or
+ * collections — rather than controls that would fail.
  */
 
-import { Globe, LayoutGrid, Lock, Plus, Search, Users } from "lucide-react";
+import { LayoutGrid, Plus, Search, Tag, X } from "lucide-react";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
-import { useRouter } from "next/navigation";
 import * as React from "react";
 import { toast } from "sonner";
 
 import { EmptyState } from "@/components/primitives/empty-state";
-import { FavoriteToggle } from "@/components/primitives/favorite-toggle";
 import { PageHeader } from "@/components/primitives/page-header";
 import { PageShell } from "@/components/primitives/page-shell";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
+import { collectionNames, GROUP_BYS, tagNames, type GroupBy, type Scope, type TypeChip, type ViewLabels } from "./artifact-view";
+import type { BulkResult } from "./bulk";
+import { setArchived } from "./bulk-ops";
+import type { ArtifactRowActions } from "./components/artifact-row";
+import { ArtifactTable } from "./components/artifact-table";
+import { ArtifactBulkActions, MoveToCollectionDialog, toastBulkResult, type BulkOperation } from "./components/bulk-actions";
 import { CreateArtifactDialog } from "./components/create-dialog";
 import { DeleteArtifactDialog } from "./components/delete-dialog";
+import { DetailsDialog } from "./components/details-dialog";
 import { FavouriteArtifactCards } from "./components/favourite-cards";
-import { RenameArtifactDialog } from "./components/rename-dialog";
 import { ReplaceFileDialog } from "./components/replace-file-dialog";
-import { ArtifactRowMenu } from "./components/row-menu";
 import { SharingDialog } from "./components/sharing-dialog";
+import { VersionsDialog } from "./components/versions-dialog";
 import { orderFavouriteArtifacts } from "./favourites";
 import { useFavoriteArtifacts, useSharedArtifacts, type ArtifactListItem } from "./hooks";
-import { KIND_ICON } from "./kind-icon";
+import { useArtifactView } from "./use-artifact-view";
 
-type Filter = "all" | "favorites" | "mine" | "shared";
-type DialogState = { kind: "rename" | "replace" | "sharing" | "delete"; name: string } | null;
+type DialogKind = "edit" | "replace" | "versions" | "move" | "sharing" | "delete";
+type DialogState = { kind: DialogKind; name: string; file?: File } | null;
 
-function formatDate(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString(undefined, { year: "numeric", month: "short", day: "numeric" });
-}
+const SCOPE_LABEL = { all: "filterAll", favorites: "filterFavorites", mine: "filterMine", shared: "filterShared", archive: "filterArchive" } as const;
+const TYPE_LABEL = {
+  app: "typeApp",
+  template: "typeTemplate",
+  document: "typeDocument",
+  sheet: "typeSheet",
+  slides: "typeSlides",
+  pdf: "typePdf",
+  image: "typeImage",
+  other: "typeOther",
+} as const satisfies Record<TypeChip, string>;
+const GROUP_LABEL = { collection: "groupCollection", type: "groupType", owner: "groupOwner", none: "groupNone" } as const satisfies Record<GroupBy, string>;
+
+const NO_SELECTION: ReadonlySet<string> = new Set();
 
 export function ArtifactsClient() {
   const t = useTranslations("artifacts");
-  const router = useRouter();
-  const { items, loading, error, refetch } = useSharedArtifacts();
+  const { items, loading, error, refetch, legacy } = useSharedArtifacts();
   const { favoriteNames, isFavorite, toggle, replaceFavorite, canFavorite } = useFavoriteArtifacts();
-  const [search, setSearch] = React.useState("");
-  const [filter, setFilter] = React.useState<Filter>("all");
   const [dialog, setDialog] = React.useState<DialogState>(null);
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [selected, setSelected] = React.useState<ReadonlySet<string>>(NO_SELECTION);
+  // One "now" per mount, so the 90-day rule cannot flip between two renders.
+  const [now] = React.useState(() => new Date());
 
-  const visible = React.useMemo(() => {
-    const q = search.trim().toLowerCase();
-    return items.filter((item) => {
-      if (filter === "favorites" && !isFavorite(item.name)) return false;
-      if (filter === "mine" && !item.mine) return false;
-      if (filter === "shared" && item.mine) return false;
-      if (q && !`${item.name} ${item.filename}`.toLowerCase().includes(q)) return false;
-      return true;
-    });
-  }, [items, search, filter, isFavorite]);
+  const labels = React.useMemo<ViewLabels>(
+    () => ({
+      you: t("you"),
+      // Without the overview nobody's name is known: the old "Shared" label.
+      unknownOwner: legacy ? t("shared") : t("ownerUnknown"),
+      ungrouped: t("ungrouped"),
+      type: (chip) => t(TYPE_LABEL[chip]),
+      kind: (item) => t(item.type.labelKey),
+    }),
+    [t, legacy],
+  );
+  const view = useArtifactView(items, isFavorite, labels);
+  const collections = React.useMemo(() => collectionNames(items), [items]);
+  const tags = React.useMemo(() => tagNames(items), [items]);
 
-  // Starred artifacts as cards, only in the unfiltered view — a search or a
-  // filter means the user is looking for something specific.
+  // The selection only ever means rows that are in view: filtering a row
+  // away takes it out of what a bulk action touches.
+  const selectedItems = React.useMemo(() => view.rows.filter((item) => selected.has(item.name)), [view.rows, selected]);
+
+  // Starred artifacts as cards, only while nothing narrows the list — a
+  // search or a filter means the user is looking for something specific.
   const favouriteCards = React.useMemo(
-    () => (filter === "all" && !search.trim() ? orderFavouriteArtifacts(favoriteNames, items) : []),
-    [filter, search, favoriteNames, items],
+    () => (view.unfiltered ? orderFavouriteArtifacts(favoriteNames, items.filter((item) => !item.archived)) : []),
+    [view.unfiltered, favoriteNames, items],
   );
 
-  const copyLink = React.useCallback(
-    async (item: ArtifactListItem) => {
-      try {
-        await navigator.clipboard.writeText(`${window.location.origin}${item.shareUrl}`);
-        toast.success(t("linkCopied"));
-      } catch {
-        // the clipboard is unavailable in some embedded contexts; the link is still visible in the row
-      }
-    },
-    [t],
-  );
-  const openInNewTab = (item: ArtifactListItem) => window.open(item.shareUrl, "_blank", "noopener,noreferrer");
-  const download = (item: ArtifactListItem) => window.open(`${item.shareUrl}/content`, "_blank", "noopener,noreferrer");
-  const closeDialog = (open: boolean) => {
-    if (!open) setDialog(null);
+  const dialogItem = (kind: DialogKind): ArtifactListItem | null =>
+    dialog?.kind === kind ? (items.find((item) => item.name === dialog.name) ?? null) : null;
+  const closeDialog = (next: boolean) => {
+    if (!next) setDialog(null);
   };
 
-  const filters: Array<{ id: Filter; label: string }> = [
-    { id: "all", label: t("filterAll") },
-    { id: "favorites", label: t("filterFavorites") },
-    { id: "mine", label: t("filterMine") },
-    { id: "shared", label: t("filterShared") },
-  ];
+  const setTag = view.setTag;
+  const activeTag = view.tag;
+  const actions = React.useMemo<ArtifactRowActions>(() => {
+    const open = (kind: DialogKind) => (item: ArtifactListItem) => setDialog({ kind, name: item.name });
+    return {
+      onOpenInNewTab: (item) => window.open(item.shareUrl, "_blank", "noopener,noreferrer"),
+      onCopyLink: async (item) => {
+        try {
+          await navigator.clipboard.writeText(`${window.location.origin}${item.shareUrl}`);
+          toast.success(t("linkCopied"));
+        } catch {
+          // the clipboard is unavailable in some embedded contexts; the link is visible in the row detail
+        }
+      },
+      onDownload: (item) => window.open(`${item.shareUrl}/content`, "_blank", "noopener,noreferrer"),
+      onEdit: open("edit"),
+      onReplace: (item, file) => setDialog({ kind: "replace", name: item.name, file }),
+      onVersions: open("versions"),
+      onMove: open("move"),
+      onArchive: async (item) => {
+        const result = await setArchived([item], !item.archived);
+        toastBulkResult(t, result, item.archived ? t("unarchived", { name: item.displayTitle }) : t("archived", { name: item.displayTitle }));
+        void refetch();
+      },
+      onSharing: open("sharing"),
+      onDelete: open("delete"),
+      onTagClick: (tag) => setTag(activeTag === tag ? null : tag),
+      onDropRejected: () => toast.error(t("dropOneFile")),
+    };
+  }, [t, refetch, setTag, activeTag]);
 
-  const accessIcon = (mode: ArtifactListItem["authMode"]) =>
-    mode === "public" ? <Globe aria-hidden="true" className="size-3" /> : mode === "password" ? <Lock aria-hidden="true" className="size-3" /> : <Users aria-hidden="true" className="size-3" />;
-  const accessLabel = (mode: ArtifactListItem["authMode"]) => (mode === "public" ? t("accessPublic") : mode === "password" ? t("accessPassword") : t("accessLogin"));
+  const onBulkDone = (operation: BulkOperation, result: BulkResult) => {
+    if (operation === "delete") {
+      // One after the other: each write starts from the list the last one left.
+      void (async () => {
+        for (const name of result.changed) await replaceFavorite(name, null);
+      })();
+    }
+    setSelected(NO_SELECTION);
+    void refetch();
+  };
+
+  const scopes: Scope[] = legacy ? ["all", "favorites", "mine", "shared"] : ["all", "favorites", "mine", "shared", "archive"];
+  const groupOptions = legacy ? GROUP_BYS.filter((option) => option !== "collection") : GROUP_BYS;
+  const groupValue: GroupBy = legacy && view.groupBy === "collection" ? "none" : view.groupBy;
+  const archiveEmpty = view.scope === "archive" && view.total === 0;
 
   return (
     <PageShell>
       <PageHeader
         title={t("title")}
         description={t("description")}
-        meta={items.length > 0 ? <span className="text-sm text-muted-foreground">{t("countOf", { shown: visible.length, total: items.length })}</span> : undefined}
+        meta={items.length > 0 ? <span className="text-sm text-muted-foreground">{t("countOf", { shown: view.rows.length, total: view.total })}</span> : undefined}
         action={
           <Button type="button" onClick={() => setCreateOpen(true)}>
             <Plus aria-hidden="true" className="mr-2 size-4" />
@@ -128,17 +182,71 @@ export function ArtifactsClient() {
         }
       />
 
-      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex flex-wrap gap-2">
-          {filters.map((f) => (
-            <Button key={f.id} type="button" size="sm" variant={filter === f.id ? "default" : "outline"} onClick={() => setFilter(f.id)} aria-pressed={filter === f.id}>
-              {f.label}
-            </Button>
-          ))}
+      <div className="flex flex-col gap-3">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div role="group" aria-label={t("filterScopeLabel")} className="-m-1 flex gap-2 overflow-x-auto p-1 md:flex-wrap md:overflow-visible">
+            {scopes.map((scope) => (
+              <Button key={scope} type="button" size="sm" className="shrink-0" variant={view.scope === scope ? "default" : "outline"} onClick={() => view.setScope(scope)} aria-pressed={view.scope === scope}>
+                {t(SCOPE_LABEL[scope])}
+              </Button>
+            ))}
+          </div>
+          <div className="relative md:w-80">
+            <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input value={view.search} onChange={(e) => view.setSearch(e.target.value)} placeholder={t("searchPlaceholder")} className="pl-9" aria-label={t("searchPlaceholder")} />
+          </div>
         </div>
-        <div className="relative md:w-80">
-          <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("searchPlaceholder")} className="pl-9" aria-label={t("searchPlaceholder")} />
+
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div role="group" aria-label={t("filterTypeLabel")} className="-m-1 flex min-w-0 gap-1.5 overflow-x-auto p-1 md:flex-wrap md:overflow-visible">
+            {(view.typeChips.length > 1 || view.types.length > 0 ? view.typeChips : []).map((chip) => {
+              const pressed = view.types.includes(chip);
+              return (
+                <Button
+                  key={chip}
+                  type="button"
+                  size="sm"
+                  variant={pressed ? "secondary" : "ghost"}
+                  aria-pressed={pressed}
+                  onClick={() => view.toggleType(chip)}
+                  className={cn("h-8 shrink-0 rounded-full border px-3 text-xs max-md:h-10", pressed ? "border-primary/40" : "text-muted-foreground")}
+                >
+                  {t(TYPE_LABEL[chip])}
+                </Button>
+              );
+            })}
+            {view.tag !== null ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => view.setTag(null)}
+                aria-label={t("clearTagFilter", { tag: view.tag })}
+                className="h-8 shrink-0 gap-1 rounded-full border border-primary/40 px-3 text-xs max-md:h-10"
+              >
+                <Tag aria-hidden="true" className="size-3" />
+                <span className="max-w-40 truncate">{view.tag}</span>
+                <X aria-hidden="true" className="size-3" />
+              </Button>
+            ) : null}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <span id="artifact-group-by" className="shrink-0 text-sm text-muted-foreground">
+              {t("groupBy")}
+            </span>
+            <Select value={groupValue} onValueChange={(value) => view.setGroupBy(value as GroupBy)}>
+              <SelectTrigger aria-labelledby="artifact-group-by" className="h-9 w-full md:w-44">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {groupOptions.map((option) => (
+                  <SelectItem key={option} value={option}>
+                    {t(GROUP_LABEL[option])}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
       </div>
 
@@ -146,115 +254,82 @@ export function ArtifactsClient() {
         <EmptyState icon={LayoutGrid} title={t("errorTitle")} description={error.message} action={{ label: t("retry"), onClick: () => void refetch() }} />
       ) : loading ? (
         <div className="space-y-2" aria-busy="true">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <Skeleton key={i} className="h-16 w-full" />
+          {Array.from({ length: 6 }).map((_, i) => (
+            <Skeleton key={i} className="h-12 w-full" />
           ))}
         </div>
       ) : items.length === 0 ? (
         <EmptyState icon={LayoutGrid} title={t("emptyTitle")} description={t("emptyDescription")} />
-      ) : visible.length === 0 ? (
+      ) : archiveEmpty ? (
+        <EmptyState icon={LayoutGrid} title={t("archiveEmptyTitle")} description={t("archiveEmptyDescription")} />
+      ) : view.rows.length === 0 ? (
         <EmptyState icon={Search} title={t("emptyFilteredTitle")} description={t("emptyFilteredDescription")} />
       ) : (
         <div className="flex flex-col gap-6">
           <FavouriteArtifactCards items={favouriteCards} canFavorite={canFavorite} onUnfavorite={(name) => void toggle(name)} />
-          {favouriteCards.length > 0 ? <h2 className="text-sm font-medium text-muted-foreground">{t("allArtifacts")}</h2> : null}
-        <div className="overflow-hidden rounded-lg border">
-          <Table className="table-fixed">
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="w-12">
-                  <span className="sr-only">{t("favorite")}</span>
-                </TableHead>
-                <TableHead>{t("columnName")}</TableHead>
-                <TableHead className="hidden w-32 md:table-cell">{t("columnType")}</TableHead>
-                <TableHead className="hidden w-40 md:table-cell">{t("columnAccess")}</TableHead>
-                <TableHead className="hidden w-28 md:table-cell">{t("columnOwner")}</TableHead>
-                <TableHead className="hidden w-32 md:table-cell">{t("columnCreated")}</TableHead>
-                <TableHead className="w-14 text-right md:w-36">
-                  <span className="sr-only">{t("columnActions")}</span>
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {visible.map((item) => {
-                const Icon = KIND_ICON[item.type.kind];
-                const favorite = isFavorite(item.name);
-                return (
-                  <TableRow key={item.id} className={cn("group", item.expired && "text-muted-foreground")}>
-                    <TableCell className="py-2">
-                      {canFavorite && <FavoriteToggle pressed={favorite} onToggle={() => void toggle(item.name)} label={favorite ? t("unfavorite") : t("favorite")} />}
-                    </TableCell>
-                    <TableCell className="py-2">
-                      <Link href={item.href} className="flex min-w-0 items-center gap-3 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label={`${t("open")}: ${item.name}`}>
-                        <span className="flex size-9 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-                          <Icon aria-hidden="true" className="size-4" />
-                        </span>
-                        <span className="flex min-w-0 flex-col">
-                          <span className={cn("truncate font-medium", !item.expired && "text-foreground")}>{item.name}</span>
-                          <span className="truncate text-xs text-muted-foreground">
-                            {item.filename}
-                            <span className="md:hidden">
-                              {" · "}
-                              {t(item.type.labelKey)}
-                              {" · "}
-                              {accessLabel(item.authMode)}
-                            </span>
-                          </span>
-                        </span>
-                      </Link>
-                    </TableCell>
-                    <TableCell className="hidden py-2 md:table-cell">
-                      <Badge variant="secondary">{t(item.type.labelKey)}</Badge>
-                    </TableCell>
-                    <TableCell className="hidden py-2 md:table-cell">
-                      <Badge variant="outline" className="gap-1 whitespace-nowrap">
-                        {accessIcon(item.authMode)}
-                        {accessLabel(item.authMode)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="hidden py-2 md:table-cell">
-                      <Badge variant="outline">{item.mine ? t("mine") : t("shared")}</Badge>
-                    </TableCell>
-                    <TableCell className="hidden whitespace-nowrap py-2 text-sm tabular-nums text-muted-foreground md:table-cell">{item.expired ? t("expired") : formatDate(item.createdAt)}</TableCell>
-                    <TableCell className="py-2">
-                      <div className="flex items-center justify-end gap-1">
-                        <Button type="button" size="sm" variant="outline" className="hidden md:inline-flex" onClick={() => router.push(item.href)}>
-                          {t("open")}
-                        </Button>
-                        <ArtifactRowMenu
-                          item={item}
-                          onOpenInNewTab={() => openInNewTab(item)}
-                          onCopyLink={() => void copyLink(item)}
-                          onDownload={() => download(item)}
-                          onRename={() => setDialog({ kind: "rename", name: item.name })}
-                          onReplace={() => setDialog({ kind: "replace", name: item.name })}
-                          onSharing={() => setDialog({ kind: "sharing", name: item.name })}
-                          onDelete={() => setDialog({ kind: "delete", name: item.name })}
-                        />
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
+          <div className="flex flex-col gap-3">
+            {favouriteCards.length > 0 ? <h2 className="text-sm font-medium text-muted-foreground">{t("allArtifacts")}</h2> : null}
+            {view.scope === "archive" ? <p className="text-sm text-muted-foreground">{t("archiveHint")}</p> : null}
+            <ArtifactBulkActions
+              selected={selectedItems}
+              onClear={() => setSelected(NO_SELECTION)}
+              onDone={onBulkDone}
+              archiveView={view.scope === "archive"}
+              legacy={legacy}
+              collections={collections}
+              tags={tags}
+            />
+            <ArtifactTable
+              sections={view.sections}
+              collapsed={view.collapsed}
+              onToggleSection={view.toggleCollapsed}
+              sort={view.sort}
+              onSort={view.toggleSort}
+              labels={labels}
+              legacy={legacy}
+              now={now}
+              activeTag={view.tag}
+              canFavorite={canFavorite}
+              isFavorite={isFavorite}
+              onToggleFavorite={(name) => void toggle(name)}
+              selected={selected}
+              onSelect={(name, checked) =>
+                setSelected((current) => {
+                  const next = new Set(current);
+                  if (checked) next.add(name);
+                  else next.delete(name);
+                  return next;
+                })
+              }
+              onSelectAll={(checked) => setSelected(checked ? new Set(view.rows.map((item) => item.name)) : NO_SELECTION)}
+              actions={actions}
+            />
+          </div>
         </div>
       )}
 
-      <CreateArtifactDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={() => void refetch()} />
-      <RenameArtifactDialog
-        name={dialog?.kind === "rename" ? dialog.name : null}
+      <CreateArtifactDialog open={createOpen} onOpenChange={setCreateOpen} onCreated={() => void refetch()} collections={collections} tags={tags} legacy={legacy} />
+      <DetailsDialog
+        item={dialogItem("edit")}
         onOpenChange={closeDialog}
-        onRenamed={(from, to) => {
-          void replaceFavorite(from, to);
+        collections={collections}
+        tags={tags}
+        legacy={legacy}
+        onSaved={(name, renamedTo) => {
+          if (renamedTo) void replaceFavorite(name, renamedTo);
           void refetch();
         }}
       />
-      <ReplaceFileDialog
-        item={dialog?.kind === "replace" ? (items.find((item) => item.name === dialog.name) ?? null) : null}
+      <ReplaceFileDialog item={dialogItem("replace")} initialFile={dialog?.kind === "replace" ? (dialog.file ?? null) : null} onOpenChange={closeDialog} onReplaced={() => void refetch()} />
+      <VersionsDialog item={dialogItem("versions")} onOpenChange={closeDialog} onRestored={() => void refetch()} />
+      <MoveToCollectionDialog
+        items={dialog?.kind === "move" ? items.filter((item) => item.name === dialog.name) : null}
+        collections={collections}
         onOpenChange={closeDialog}
-        onReplaced={() => void refetch()}
+        onDone={(result) => {
+          toastBulkResult(t, result, t("moved"));
+          void refetch();
+        }}
       />
       <SharingDialog name={dialog?.kind === "sharing" ? dialog.name : null} onOpenChange={closeDialog} onSaved={() => void refetch()} />
       <DeleteArtifactDialog

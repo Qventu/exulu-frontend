@@ -66,6 +66,17 @@ export interface ArtifactViewerProps {
   /** The HTML document, present only for app artifacts in `ready` state. */
   html?: string;
   /**
+   * What `/meta` knows about the artifact beyond its file name. The list
+   * derives an artifact's type from file name, content type and the explicit
+   * kind; the viewer used to look at the file name alone, so a share whose
+   * file has no telling extension was an app in the list and "a file with no
+   * preview" here. All three are optional: `isHtml` is `/meta`'s `is_html`,
+   * the other two are passed through when the backend sends them.
+   */
+  isHtml?: boolean;
+  contentType?: string | null;
+  kind?: string | null;
+  /**
    * The agent slots this viewer may be offered, already joined to the agents
    * it can reach (see resolve-slots.ts). Optional, and empty for every
    * artifact without assignments — which is most of them, and all the error
@@ -85,6 +96,9 @@ export function ArtifactViewer({
   authMode,
   status,
   html,
+  isHtml,
+  contentType,
+  kind,
   slots = [],
   initialSlotKey = null,
   initialSession = null,
@@ -93,7 +107,8 @@ export function ArtifactViewer({
   const t = useTranslations("artifacts");
   const { isFavorite, toggle, canFavorite } = useFavoriteArtifacts();
   const shown = displayFilename(filename);
-  const type = artifactType(shown);
+  // Derived exactly as the list does (hooks.ts → items.ts), from the same function.
+  const type = artifactType(shown, contentType, { kind, isHtml });
   const shareUrl = `/artifacts/${encodeURIComponent(name)}`;
   const contentUrl = `${shareUrl}/content`;
   const favorite = isFavorite(name);
@@ -106,7 +121,7 @@ export function ArtifactViewer({
   // a product rule of its own — there is no frame for the panel to sit beside
   // on a non-app artifact, and a public or password share has no viewer
   // session for the chat to run as. Absent, never disabled.
-  const offered = type.kind === "app" && authMode === "regular" ? slots : [];
+  const offered = type.fileKind === "app" && authMode === "regular" ? slots : [];
 
   const [activeKey, setActiveKey] = React.useState<string | null>(initialSlotKey);
   const activeSlot = offered.find((slot) => slot.key === activeKey) ?? null;
@@ -322,7 +337,7 @@ export function ArtifactViewer({
           <Button type="button" variant="ghost" size="icon" aria-label={t("openInNewTab")} title={t("openInNewTab")} onClick={openShare}>
             <ExternalLink aria-hidden="true" className="size-4" />
           </Button>
-          {type.kind !== "app" && status === "ready" && (
+          {type.fileKind !== "app" && status === "ready" && (
             <Button type="button" variant="ghost" size="icon" aria-label={t("download")} title={t("download")} onClick={download}>
               <Download aria-hidden="true" className="size-4" />
             </Button>
@@ -339,7 +354,7 @@ export function ArtifactViewer({
         <div ref={regionRef} className="relative min-h-0 flex-1 bg-background">
           {status !== "ready" ? (
             <Problem status={status} onOpenShare={openShare} />
-          ) : type.kind === "app" && html !== undefined ? (
+          ) : type.fileKind === "app" && html !== undefined ? (
             <ArtifactFrame
               html={html}
               title={t("viewerFrameTitle", { name })}
@@ -371,8 +386,8 @@ export function ArtifactViewer({
               }
               className="h-full w-full border-0"
             />
-          ) : type.kind === "pdf" || type.kind === "image" ? (
-            <BlobView kind={type.kind} url={contentUrl} name={name} filename={shown} onDownload={download} />
+          ) : type.fileKind === "pdf" || type.fileKind === "image" ? (
+            <BlobView kind={type.fileKind} url={contentUrl} name={name} filename={shown} onDownload={download} />
           ) : (
             <div className="flex h-full w-full items-center justify-center p-4">
               <EmptyState icon={LayoutGrid} title={t("viewerDownloadTitle")} description={t("viewerDownloadDescription", { filename: shown })} action={{ label: t("download"), onClick: download }} />

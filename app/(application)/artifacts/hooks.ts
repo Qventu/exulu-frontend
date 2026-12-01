@@ -4,82 +4,83 @@ import { useMutation, useQuery } from "@apollo/client";
 import * as React from "react";
 
 import { UserContext } from "@/app/(application)/authenticated";
-import { artifactType, displayFilename, type ArtifactType } from "@/lib/artifacts/artifact-type";
+import { sharedArtifactsApi, type ArtifactOverviewItem } from "@/lib/api/shared-artifacts";
 
+import { fromLegacyRow, fromOverview, type ArtifactListItem, type SharedArtifactRow } from "./items";
 import {
   GET_SHARED_ARTIFACTS,
   GET_USER_FAVOURITE_ARTIFACTS,
   UPDATE_USER_FAVOURITE_ARTIFACTS,
 } from "./queries";
 
-export type SharedArtifactRow = {
-  id: string;
-  name: string;
-  s3key: string;
-  auth_mode: "public" | "password" | "regular";
-  expires_at: string | null;
-  content_type: string | null;
-  rights_mode: string | null;
-  created_by: number | null;
-  createdAt: string;
-  updatedAt: string;
-};
-
-export interface ArtifactListItem {
-  id: string;
-  name: string;
-  filename: string;
-  type: ArtifactType;
-  authMode: SharedArtifactRow["auth_mode"];
-  expiresAt: string | null;
-  expired: boolean;
-  mine: boolean;
-  /** The creator or a super admin may rename, re-share or delete. */
-  canManage: boolean;
-  createdAt: string;
-  /** The in-shell viewer. */
-  href: string;
-  /** The published share link (own origin). */
-  shareUrl: string;
-}
+export type { ArtifactListItem, SharedArtifactRow } from "./items";
 
 const LIST_LIMIT = 500;
 
-function toItem(row: SharedArtifactRow, userId: number | undefined, superAdmin: boolean, now: Date): ArtifactListItem {
-  const filename = displayFilename(row.s3key);
-  const expired = !!row.expires_at && new Date(row.expires_at).getTime() <= now.getTime();
-  const mine = userId !== undefined && row.created_by === userId;
-  return {
-    id: row.id,
-    name: row.name,
-    filename,
-    type: artifactType(filename, row.content_type),
-    authMode: row.auth_mode,
-    expiresAt: row.expires_at,
-    expired,
-    mine,
-    canManage: mine || superAdmin,
-    createdAt: row.createdAt,
-    href: `/artifacts/open/${encodeURIComponent(row.name)}`,
-    shareUrl: `/artifacts/${encodeURIComponent(row.name)}`,
-  };
-}
+type OverviewState =
+  | { status: "loading" }
+  | { status: "ready"; rows: ArtifactOverviewItem[] }
+  /** This backend has no /overview route: the GraphQL list answers instead. */
+  | { status: "legacy" }
+  | { status: "error"; error: Error };
 
-/** Every shared artifact the viewer may read, newest first; expired ones are kept but marked. */
+/**
+ * Every shared artifact the viewer may read, newest first; expired and
+ * archived ones are kept and marked (the view decides what to show).
+ *
+ * The list comes from GET /shared-artifacts/overview. A backend older than
+ * the artifact library answers 404 there; the hook then reads the GraphQL
+ * list it used before and reports `legacy: true`, so the page can hide what
+ * that backend cannot do (versions, archive, usage, library fields) instead
+ * of showing controls that fail.
+ */
 export function useSharedArtifacts() {
   const { user } = React.useContext(UserContext);
   const userId: number | undefined = typeof user?.id === "number" ? user.id : undefined;
   const superAdmin = user?.super_admin === true;
-  const { data, loading, error, refetch } = useQuery(GET_SHARED_ARTIFACTS, {
+  const [overview, setOverview] = React.useState<OverviewState>({ status: "loading" });
+  const legacy = overview.status === "legacy";
+
+  const loadOverview = React.useCallback(async () => {
+    try {
+      const result = await sharedArtifactsApi.overview();
+      setOverview(result === null ? { status: "legacy" } : { status: "ready", rows: result.items });
+    } catch (err) {
+      setOverview({ status: "error", error: err instanceof Error ? err : new Error(String(err)) });
+    }
+  }, []);
+
+  React.useEffect(() => {
+    void loadOverview();
+  }, [loadOverview]);
+
+  const fallback = useQuery(GET_SHARED_ARTIFACTS, {
     fetchPolicy: "cache-and-network",
     variables: { limit: LIST_LIMIT },
+    skip: !legacy,
   });
+  const fallbackRefetch = fallback.refetch;
+
   const items = React.useMemo<ArtifactListItem[]>(() => {
-    const rows: SharedArtifactRow[] = data?.shared_artifactsPagination?.items ?? [];
     const now = new Date();
-    return rows.map((row) => toItem(row, userId, superAdmin, now));
-  }, [data, userId, superAdmin]);
-  return { items, loading: loading && !data, error, refetch };
+    const viewer = { userId, superAdmin };
+    if (overview.status === "ready") return overview.rows.map((row) => fromOverview(row, viewer, now));
+    if (overview.status === "legacy") {
+      const rows: SharedArtifactRow[] = fallback.data?.shared_artifactsPagination?.items ?? [];
+      return rows.map((row) => fromLegacyRow(row, viewer, now));
+    }
+    return [];
+  }, [overview, fallback.data, userId, superAdmin]);
+
+  /** Reload without blanking the list: the rows stay until the new ones are in. */
+  const refetch = React.useCallback(async () => {
+    if (legacy) await fallbackRefetch();
+    else await loadOverview();
+  }, [legacy, fallbackRefetch, loadOverview]);
+
+  const loading = overview.status === "loading" || (legacy && fallback.loading && !fallback.data);
+  const error: Error | undefined = overview.status === "error" ? overview.error : legacy ? fallback.error : undefined;
+  return { items, loading, error, refetch, legacy };
 }
 
 // A module-level store, as the projects favourites keep: every mount of the

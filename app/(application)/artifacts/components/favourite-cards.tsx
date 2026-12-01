@@ -16,7 +16,7 @@ import * as React from "react";
 import { FavoriteToggle } from "@/components/primitives/favorite-toggle";
 import { cn } from "@/lib/utils";
 
-import type { ArtifactListItem } from "../hooks";
+import type { ArtifactListItem } from "../items";
 import { KIND_ICON } from "../kind-icon";
 import { ArtifactPreview } from "./artifact-preview";
 
@@ -54,7 +54,7 @@ function FavouriteCard({ item, canFavorite, onUnfavorite }: CardProps) {
     >
       <Link
         href={item.href}
-        aria-label={`${t("open")}: ${item.name}`}
+        aria-label={`${t("open")}: ${item.displayTitle}`}
         className="flex min-w-0 flex-1 flex-col after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2"
       >
         <ArtifactPreview item={item} className="border-b" />
@@ -70,7 +70,7 @@ function FavouriteCard({ item, canFavorite, onUnfavorite }: CardProps) {
                 !item.expired && "text-foreground",
               )}
             >
-              {item.name}
+              {item.displayTitle}
             </span>
             <span className="mt-0.5 flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
               <span className="truncate">{t(item.type.labelKey)}</span>

@@ -13,7 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { artifactType } from "@/lib/artifacts/artifact-type";
 import enMessages from "@/messages/en.json";
 
-import type { ArtifactListItem } from "../hooks";
+import type { ArtifactListItem } from "../items";
+import { testItem } from "../test-item";
 
 /**
  * "Replace file": a new upload behind an existing share link. The link, its
@@ -35,28 +36,16 @@ import { ReplaceFileDialog } from "./replace-file-dialog";
 
 const t = enMessages.artifacts;
 
-const ITEM: ArtifactListItem = {
-  id: "1",
-  name: "q3-report",
-  filename: "q3-report.html",
-  type: artifactType("q3-report.html", "text/html"),
-  authMode: "regular",
-  expiresAt: null,
-  expired: false,
-  mine: true,
-  canManage: true,
-  createdAt: "2026-10-01T00:00:00.000Z",
-  href: "/artifacts/open/q3-report",
-  shareUrl: "/artifacts/q3-report",
-};
+const ITEM: ArtifactListItem = testItem("q3-report", "q3-report.html", { contentType: "text/html" });
 
-function renderDialog(item: ArtifactListItem | null = ITEM) {
+function renderDialog(item: ArtifactListItem | null = ITEM, initialFile: File | null = null) {
   const onOpenChange = vi.fn();
   const onReplaced = vi.fn();
   render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
       <ReplaceFileDialog
         item={item}
+        initialFile={initialFile}
         onOpenChange={onOpenChange}
         onReplaced={onReplaced}
       />
@@ -154,6 +143,24 @@ describe("ReplaceFileDialog", () => {
           .replace("{current}", current),
       ),
     ).toBeDefined();
+  });
+
+  it("opens with a file dropped on the row already chosen — and still waits for Replace", () => {
+    renderDialog(ITEM, new File(["%PDF-1.4"], "dropped.pdf", { type: "application/pdf" }));
+    expect(screen.getByText("dropped.pdf")).toBeDefined();
+    // The type-change warning is there, and nothing was uploaded or patched.
+    expect(screen.getByRole("note")).toBeDefined();
+    expect(api.signUpload).not.toHaveBeenCalled();
+    expect(api.update).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: label("replaceSave") }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("compares what the files are for a template, not its label", () => {
+    const template = testItem("export-template", "export.xlsx", { kind: "template" });
+    renderDialog(template);
+    pick(new File(["x"], "export-v2.xlsx", { type: "" }));
+    // Sheet behind a sheet template: no warning, although the label is "Template".
+    expect(screen.queryByRole("note")).toBeNull();
   });
 
   it("says nothing about the kind when it stays the same", () => {
