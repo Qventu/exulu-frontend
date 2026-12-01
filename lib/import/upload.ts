@@ -18,6 +18,9 @@ export async function uploadFileToS3(file: File): Promise<string> {
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${token}`,
+      // Imported item documents go to the shared directory, like the ones
+      // the item form uploads, not to the importing user's `user_<id>/`.
+      Global: "true",
     },
     body: JSON.stringify({ filename: file.name, type: contentType }),
   });
