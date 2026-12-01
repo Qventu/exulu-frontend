@@ -288,3 +288,26 @@ describe("Composer — pending seed", () => {
     expect(unrelated.consumePendingInput).not.toHaveBeenCalled();
   });
 });
+
+// Lives here because this file owns the only Composer mount harness.
+describe("Composer — session files for guests", () => {
+  test("guest mode shows no ＋ by default", () => {
+    show(baseController());
+    expect(screen.queryByTestId("guest-files-trigger")).toBeNull();
+  });
+
+  test("with guestFiles the ＋ opens the session files panel and nothing else", () => {
+    const controller = baseController();
+    render(
+      <Wrapper>
+        <Composer controller={controller} guestMode guestFiles />
+      </Wrapper>,
+    );
+    const trigger = screen.getByTestId("guest-files-trigger");
+    expect(trigger.getAttribute("aria-label")).toBe(de.chat.attach.sessionFiles);
+    fireEvent.click(trigger);
+    expect(controller.setFilesPanelOpen).toHaveBeenCalledWith(true);
+    // The internal ＋ menu (prompts, knowledge, capabilities) stays out.
+    expect(screen.queryByLabelText(de.chat.attach.open)).toBeNull();
+  });
+});

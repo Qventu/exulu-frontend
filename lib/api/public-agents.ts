@@ -19,6 +19,12 @@ export interface PublicAgentMeta {
    */
   guest_has_idle_animation?: boolean;
   guest_has_responding_animation?: boolean;
+  /**
+   * Signed-in guests may upload and download files in their conversation
+   * (the agent has a file sandbox and its guests sign in). Absent on
+   * backends that predate the field; the backend enforces the rule itself.
+   */
+  guest_files_enabled?: boolean;
 }
 
 const backend = () => process.env.BACKEND || "";

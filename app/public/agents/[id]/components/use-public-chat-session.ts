@@ -56,10 +56,23 @@ export interface UsePublicChatSessionArgs {
    * (from ?session=<sid>). Anonymous mode seeds from localStorage instead.
    */
   initialMessages?: UIMessage[];
+  /**
+   * The agent offers session files to its signed-in guests
+   * (PublicAgentMeta.guest_files_enabled). Only effective in authenticated
+   * mode: a file needs a stored session and an owner.
+   */
+  filesEnabled?: boolean;
 }
 
 export interface UsePublicChatSessionResult {
   controller: ChatSessionController;
+  /**
+   * The session whose files the panel shows, once it exists. The controller's
+   * own `session` stays null on this surface (the reused Composer and
+   * MessageColumn read it for internal-only chrome), so the files panel gets
+   * the id here instead.
+   */
+  filesSessionId: string | null;
   clearConversation: () => void;
   /** Authenticated only: start a fresh server session (no-op anonymous). */
   startNewSession: () => void;
@@ -82,6 +95,7 @@ export function usePublicChatSession({
   mode,
   sessionManager,
   initialMessages: seededMessages,
+  filesEnabled = false,
 }: UsePublicChatSessionArgs): UsePublicChatSessionResult {
   const t = useTranslations("publicAgents.chat");
   const tRoot = useTranslations("publicAgents");
@@ -173,8 +187,34 @@ export function usePublicChatSession({
 
   const clearError = React.useCallback(() => setError(null), []);
 
+  // Session files (signed-in guests of an agent with a file sandbox). The
+  // files belong to a server session, so opening the panel creates one the
+  // same lazy way the first message does.
+  const canUseFiles = filesEnabled && mode === "authenticated" && !!sessionManager;
+  const [filesPanelOpen, setFilesPanelOpenState] = React.useState(false);
+  const setFilesPanelOpen = React.useCallback(
+    async (open: boolean) => {
+      if (!canUseFiles || !sessionManager) return;
+      if (open) {
+        const session = await sessionManager.ensureSession().catch(() => null);
+        if (!session) {
+          setError(t("sendFailed"));
+          return;
+        }
+      }
+      setFilesPanelOpenState(open);
+    },
+    [canUseFiles, sessionManager, t],
+  );
+  const filesSessionId = canUseFiles
+    ? sessionManager?.currentSession?.id ?? null
+    : null;
+
+
   const clearConversation = React.useCallback(() => {
     chat.setMessages([]);
+    // The panel showed the files of the conversation being left.
+    setFilesPanelOpenState(false);
     // Authenticated: also drop the server session so "Clear" behaves like a
     // fresh start; the next send lazily creates a new one. Anonymous: wipe the
     // persisted transcript.
@@ -193,6 +233,7 @@ export function usePublicChatSession({
     }
     chat.setMessages([]);
     setError(null);
+    setFilesPanelOpenState(false);
   }, [chat, mode, sessionManager]);
 
   // Authenticated only: point the transport at an existing session and load
@@ -267,9 +308,10 @@ export function usePublicChatSession({
     // follow-up suggestions — the authenticated hook derives these from a
     // bearer-authenticated REST call (see hooks.ts), so guests get none.
     suggestions: [],
-    // session files panel — none
-    filesPanelOpen: false,
-    setFilesPanelOpen: async () => {},
+    // session files panel — signed-in guests of an agent that offers files;
+    // inert everywhere else (setFilesPanelOpen returns without opening).
+    filesPanelOpen: canUseFiles && filesPanelOpen,
+    setFilesPanelOpen,
     sessionFilesCount: null,
     // No artifact panel reaches the guest surface (it is an internal
     // /artifacts/open page, not a public route), so nothing ever calls this.
@@ -308,5 +350,5 @@ export function usePublicChatSession({
     claimChecks: {},
   } satisfies ChatSessionController;
 
-  return { controller, clearConversation, startNewSession, resumeSession };
+  return { controller, filesSessionId, clearConversation, startNewSession, resumeSession };
 }

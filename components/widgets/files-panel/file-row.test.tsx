@@ -75,4 +75,14 @@ describe("FileRow", () => {
     renderRow(file(), { kind: "session", sessionId: "s1" });
     expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
   });
+
+  it("offers sharing on a session row, but not on a guest's (shareable: false)", () => {
+    renderRow(file(), { kind: "session", sessionId: "s1" });
+    expect(screen.queryByLabelText(enMessages.chat.files.share)).not.toBeNull();
+    cleanup();
+    renderRow(file(), { kind: "session", sessionId: "s1", shareable: false });
+    expect(screen.queryByLabelText(enMessages.chat.files.share)).toBeNull();
+    // Download stays for a guest.
+    expect(screen.queryByLabelText(enMessages.chat.files.download)).not.toBeNull();
+  });
 });

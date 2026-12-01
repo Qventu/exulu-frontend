@@ -116,7 +116,7 @@ export function FileRow({
     const canDelete = scope.kind === "session" || scope.canWrite;
     // Sharing signs a key under the caller's own session prefix; a project
     // key is not one, so the project folder offers download only.
-    const canShare = scope.kind === "session";
+    const canShare = scope.kind === "session" && scope.shareable !== false;
 
     return (
         <TooltipProvider delayDuration={300}>

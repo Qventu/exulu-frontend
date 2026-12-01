@@ -10,7 +10,15 @@ import {
 import { sessionFilesApi, type SessionFile } from "@/lib/api/session-files";
 
 export type FileScope =
-    | { kind: "session"; sessionId: string }
+    | {
+          kind: "session";
+          sessionId: string;
+          /**
+           * false hides "share as artifact": the artifact library is an
+           * internal surface a guest of a published agent has no access to.
+           */
+          shareable?: boolean;
+      }
     | { kind: "project"; projectId: string; name: string; canWrite: boolean };
 
 export interface FileScopeAdapter {
