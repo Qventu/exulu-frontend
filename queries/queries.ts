@@ -396,6 +396,23 @@ export const GET_CHUNK_BY_ID = (context: string) => {
   `;
 };
 
+/**
+ * A short-lived URL for the original document of a chunk, granted by item
+ * access (not by where the object was uploaded). Null when the caller may not
+ * read the item or the chunk has no original.
+ */
+export const GET_CHUNK_SOURCE_DOCUMENT = (context: string) => {
+  return gql`
+    query GetChunkSourceDocument${context}($id: ID!) {
+      ${context}_itemsChunkSourceDocument(id: $id) {
+        url
+        filename
+        page
+      }
+    }
+  `;
+};
+
 export const EXECUTE_SOURCE = (context: string) => {
   return gql`
     mutation ExecuteSource${context}($source: ID!, $inputs: JSON!) {

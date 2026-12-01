@@ -564,6 +564,9 @@ function FieldControl({
         {!disabled && (
           <FilePicker
             id={`item-${itemId}-${field.name}`}
+            // A knowledge item's document belongs to the knowledge base, not
+            // to whoever uploaded it: shared directory, not `user_<id>/`.
+            global
             selectionLimit={1}
             dependencies={[]}
             allowedFileTypes={field.allowedFileTypes}

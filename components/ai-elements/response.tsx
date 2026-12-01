@@ -21,8 +21,9 @@ import { BundledLanguage } from 'shiki';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogTrigger, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { gql, useMutation, useQuery } from '@apollo/client';
-import { GET_CHUNK_BY_ID, UPDATE_ITEM } from '@/queries/queries';
+import { gql, useApolloClient, useMutation, useQuery } from '@apollo/client';
+import { GET_CHUNK_BY_ID, GET_CHUNK_SOURCE_DOCUMENT, UPDATE_ITEM } from '@/queries/queries';
+import { loadChunkSourceDocument, type ChunkSourceDocument } from '@/lib/chat/chunk-source-document';
 import { getPresignedUrl } from '../primitives/file-picker';
 import { ConfirmDialog } from '../primitives/confirm-dialog';
 import Link from 'next/link';
@@ -413,65 +414,76 @@ const KnowledgeSourceCitationBadge = ({ itemName, chunkId, chunkIndex, context, 
     item_external_id: string;
   } | undefined = data?.[`${context}_itemsChunkById`];
 
-  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [loadingPdf, setLoadingPdf] = useState(false);
+  // The original behind the chunk. The backend grants it by item access, so
+  // it no longer matters whose upload directory the document lies in.
+  const apollo = useApolloClient();
+  // Kept with the chunk it belongs to: until the answer for the chunk on
+  // screen has arrived, the dialog shows "loading" rather than a stale original.
+  const [loadedSource, setLoadedSource] = useState<{ chunkId: string; result: ChunkSourceDocument } | null>(null);
+  const chunkMetadata = chunk?.chunk_metadata;
+  const sourcePdf = chunkMetadata?.pdf;
+  const sourceDocument = chunkMetadata?.document;
+  const sourcePage = chunkMetadata?.page;
+  const loadedChunkId = chunk?.chunk_id;
 
   useEffect(() => {
-    async function loadPdfUrl() {
-      let pdfUrl: string | null = null;
-      if (chunk?.chunk_metadata?.pdf) {
-        pdfUrl = chunk?.chunk_metadata?.pdf;
-      } else if (chunk?.chunk_metadata?.document?.toLowerCase().includes('pdf')) {
-        pdfUrl = chunk?.chunk_metadata?.document;
-      }
+    if (!loadedChunkId || !context) return;
+    let cancelled = false;
+    loadChunkSourceDocument({
+      metadata: { pdf: sourcePdf, document: sourceDocument, page: sourcePage },
+      byItemAccess: async () => {
+        const result = await apollo.query({
+          query: GET_CHUNK_SOURCE_DOCUMENT(context),
+          variables: { id: loadedChunkId },
+          // The URL expires; a cached one would open an error page later.
+          fetchPolicy: 'no-cache',
+        });
+        return result.data?.[`${context}_itemsChunkSourceDocument`] ?? null;
+      },
+      presign: getPresignedUrl,
+    }).then((result) => {
+      if (!cancelled) setLoadedSource({ chunkId: loadedChunkId, result });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [apollo, context, loadedChunkId, sourcePdf, sourceDocument, sourcePage]);
 
-      if (pdfUrl) {
-        setLoadingPdf(true);
-        try {
-          const url = await getPresignedUrl(pdfUrl);
-          setPdfUrl(url);
-        } catch (error) {
-          console.error('Error loading PDF URL:', error);
-          setPdfUrl(null);
-        } finally {
-          setLoadingPdf(false);
-        }
-      } else {
-        setPdfUrl(null);
-        setLoadingPdf(false);
-      }
-    }
-    loadPdfUrl();
-  }, [chunk?.chunk_metadata?.pdf, chunk?.chunk_metadata?.document]);
+  const loadingSource = Boolean(loadedChunkId) && loadedSource?.chunkId !== loadedChunkId;
+  const source: ChunkSourceDocument =
+    loadedSource && loadedSource.chunkId === loadedChunkId ? loadedSource.result : { state: "none" };
 
   // Last hook above — only now may the badge opt out of rendering.
   if (!context || !query) {
     return null;
   }
 
-  const page = chunk?.chunk_metadata?.page ? parseInt(chunk.chunk_metadata.page) : 1;
   // The demo names the knowledge base as the Wissen page does; the product
   // shows the id with underscores spaced (and Title Case via the class).
   const contextLabel = isDemoMode() ? contextDisplayName(context) : context.replaceAll('_', ' ');
   let preview: React.ReactNode | undefined = undefined;
-  if (pdfUrl) {
-    if (loadingPdf) {
-      preview = <div className="text-sm text-muted-foreground">Loading PDF preview...</div>;
-    } else if (pdfUrl) {
-      preview = (
-        <div className="space-y-2 max-h-[500px] overflow-y-auto">
-          <a
-            href={pdfUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm text-primary underline hover:text-primary/80"
-          >
-            Open the original PDF here.
-          </a>
-          <iframe src={`${pdfUrl}#page=${page}`} style={{ width: '100%', height: '100vh' }} title="PDF viewer" />
-        </div>
-      );
-    }
+  if (loadingSource) {
+    preview = <div className="text-sm text-muted-foreground">Loading the original document...</div>;
+  } else if (source.state === "ok" && source.kind !== "file") {
+    preview = (
+      <div className="space-y-2 max-h-[500px] overflow-y-auto">
+        <a
+          href={source.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-sm text-primary underline hover:text-primary/80"
+        >
+          {source.kind === "pdf" ? "Open the original PDF here." : "Open the original image here."}
+        </a>
+        {source.kind === "pdf" && (
+          <iframe src={`${source.url}#page=${source.page}`} style={{ width: '100%', height: '100vh' }} title="PDF viewer" />
+        )}
+        {source.kind === "image" && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={source.url} alt={itemName} className="max-w-full" />
+        )}
+      </div>
+    );
   }
 
   const demo = isDemoMode();
@@ -531,9 +543,31 @@ const KnowledgeSourceCitationBadge = ({ itemName, chunkId, chunkIndex, context, 
           <div className="space-y-4">
             <div className="text-sm">
               {preview ? preview : (
-                <Response parseIncompleteMarkdown={false}>
-                  {chunkPreviewText(chunk.chunk_content)}
-                </Response>
+                <>
+                  {source.state === "unavailable" && (
+                    <div
+                      className="mb-3 flex items-start gap-2 rounded-md border border-border bg-muted px-3 py-2 text-xs text-muted-foreground"
+                      data-testid="citation-source-unavailable"
+                    >
+                      <AlertTriangle className="mt-0.5 size-3.5 shrink-0" />
+                      <span>The original document could not be loaded. Showing the extracted text instead.</span>
+                    </div>
+                  )}
+                  {/* An original the browser cannot show inline: link it, keep the text. */}
+                  {source.state === "ok" && (
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="mb-3 block text-sm text-primary underline hover:text-primary/80"
+                    >
+                      Open the original document here.
+                    </a>
+                  )}
+                  <Response parseIncompleteMarkdown={false}>
+                    {chunkPreviewText(chunk.chunk_content)}
+                  </Response>
+                </>
               )}
             </div>
 
