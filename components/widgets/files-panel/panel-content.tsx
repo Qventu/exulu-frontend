@@ -101,6 +101,8 @@ export interface SessionFilesContentProps {
         files: SessionFile[];
     }) => void;
     onProjectAccessLost?: () => void;
+    /** false hides "share as artifact" on every row (guest chat). */
+    shareable?: boolean;
 }
 
 /** Skeleton rows mirroring the file-row anatomy (philosophy §6 / item 80a). */
@@ -133,11 +135,12 @@ export function SessionFilesContent({
     project,
     onProjectListed,
     onProjectAccessLost,
+    shareable,
 }: SessionFilesContentProps) {
     // Memoised so the scope keeps its identity across the 5 s poll re-renders.
     const scope = useMemo<FileScope>(
-        () => ({ kind: "session", sessionId }),
-        [sessionId],
+        () => ({ kind: "session", sessionId, shareable }),
+        [sessionId, shareable],
     );
     if (!project) return <FilesPanelContent scope={scope} />;
     return (

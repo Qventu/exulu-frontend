@@ -45,7 +45,9 @@ import { UserContext } from "@/app/(application)/authenticated";
 import { useChatShell } from "@/app/(application)/chat/components/chat-shell";
 import { Composer } from "@/app/(application)/chat/components/composer";
 import { MessageColumn } from "@/app/(application)/chat/components/message-column";
+import { SidePanel } from "@/components/primitives/side-panel";
 import { LocaleSwitcher } from "@/components/shell/locale-switcher";
+import { SessionFilesContent } from "@/components/widgets/files-panel/panel-content";
 import { Button } from "@/components/ui/button";
 import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import type { PublicAgentMeta } from "@/lib/api/public-agents";
@@ -127,15 +129,20 @@ function PublicChatBody({
   initialMessages?: UIMessage[];
 }) {
   const t = useTranslations("publicAgents.chat");
-  const { controller, clearConversation } = usePublicChatSession({
+  const authenticated = mode === "authenticated";
+  // Files need an account and a stored session, so only signed-in guests get
+  // them — and only when the agent has a file sandbox (the backend reports
+  // and enforces both).
+  const filesEnabled = authenticated && meta.guest_files_enabled === true;
+  const { controller, clearConversation, filesSessionId } = usePublicChatSession({
     agent,
     mode,
     userId,
     sessionManager,
     initialMessages,
+    filesEnabled,
   });
-
-  const authenticated = mode === "authenticated";
+  const tChat = useTranslations("chat");
 
   return (
     <>
@@ -202,11 +209,32 @@ function PublicChatBody({
           <MessageColumn controller={controller} guestMode />
           <div className="shrink-0">
             {/* guestMode: no ＋ menu (prompts/knowledge/capabilities are
-                internal-platform surfaces) in ANY public mode. */}
-            <Composer controller={controller} guestMode />
+                internal-platform surfaces) in ANY public mode. guestFiles puts
+                a single ＋ there instead, which opens the files panel. */}
+            <Composer controller={controller} guestMode guestFiles={filesEnabled} />
           </div>
         </div>
       </div>
+
+      {/* Session files for signed-in guests: the same panel as the internal
+          chat (upload, preview, download — including files the agent wrote),
+          without "share as artifact", which leads into the internal library. */}
+      {filesEnabled && (
+        <SidePanel
+          open={controller.filesPanelOpen && !!filesSessionId}
+          onOpenChange={(open) => {
+            void controller.setFilesPanelOpen(open);
+          }}
+          title={tChat("files.title")}
+          resizable
+          storageKey="public-chat-files"
+          mobileSize="full"
+        >
+          {filesSessionId && (
+            <SessionFilesContent sessionId={filesSessionId} shareable={false} />
+          )}
+        </SidePanel>
+      )}
     </>
   );
 }

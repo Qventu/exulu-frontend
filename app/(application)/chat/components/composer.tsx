@@ -39,7 +39,7 @@ import { useTranslations } from "next-intl";
 import TextareaAutosize from "react-textarea-autosize";
 import { useDemoAutotype } from "@/components/demo/use-autotype";
 import { toast } from "sonner";
-import { ArrowUp, Info, Lock, Mic, Square, Wallet, X } from "lucide-react";
+import { ArrowUp, Info, Lock, Mic, Plus, Square, Wallet, X } from "lucide-react";
 
 import { UserContext } from "@/app/(application)/authenticated";
 import { ConfigContext } from "@/components/shell/config-context";
@@ -80,6 +80,12 @@ export interface ComposerProps {
    *  overlays (prompts / knowledge / capabilities) — internal-platform
    *  surfaces that are inert or 401 for external users. */
   guestMode?: boolean;
+  /**
+   * Guest mode only: show a ＋ that opens the session files panel. For
+   * signed-in guests of an agent with a file sandbox; the rest of the ＋ menu
+   * (prompts, knowledge, capabilities, compact) stays internal.
+   */
+  guestFiles?: boolean;
 }
 
 /** localStorage key for the one-time managed-context hint dismissal (item 72).
@@ -88,7 +94,7 @@ export interface ComposerProps {
 const managedHintKey = (agentId: string) =>
   `chat.managedContextHint.dismissed.${agentId}`;
 
-export function Composer({ controller, guestMode = false }: ComposerProps) {
+export function Composer({ controller, guestMode = false, guestFiles = false }: ComposerProps) {
   const t = useTranslations("chat");
   const { user } = useContext(UserContext);
   const configContext = useContext(ConfigContext);
@@ -682,6 +688,20 @@ export function Composer({ controller, guestMode = false }: ComposerProps) {
         >
           <AutocompleteMenu autocomplete={autocomplete} />
           <div className="flex items-end gap-1.5">
+            {guestMode && guestFiles && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-11 shrink-0 md:size-9"
+                aria-label={t("attach.sessionFiles")}
+                title={t("attach.sessionFiles")}
+                data-testid="guest-files-trigger"
+                onClick={() => void controller.setFilesPanelOpen(true)}
+              >
+                <Plus className="size-5" aria-hidden="true" />
+              </Button>
+            )}
             {!guestMode && (
               <>
                 <AttachMenu
