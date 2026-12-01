@@ -553,6 +553,36 @@ describe("ArtifactViewer panel URL state", () => {
   });
 });
 
+describe("ArtifactViewer type derivation", () => {
+  // The list reads an artifact's type from file name, content type and the
+  // explicit kind; the viewer used to read the file name alone, so a share
+  // whose file has no telling extension was an app in the list and "a file
+  // with no preview" here — although the page had fetched its HTML.
+  test("an HTML artifact without a telling file name is framed, as the list calls it an app", () => {
+    show({ filename: "report", isHtml: true });
+    expect(screen.getByTestId("artifact-frame")).toBeDefined();
+    expect(screen.getByText(enMessages.artifacts.typeApp)).toBeDefined();
+    expect(screen.queryByText(enMessages.artifacts.viewerDownloadTitle)).toBeNull();
+  });
+
+  test("without the hint the same artifact is what the file name says, as before", () => {
+    show({ filename: "report" });
+    expect(screen.queryByTestId("artifact-frame")).toBeNull();
+    expect(screen.getByText(enMessages.artifacts.viewerDownloadTitle)).toBeDefined();
+  });
+
+  test("the content type names a file whose name does not", () => {
+    show({ filename: "download", html: undefined, contentType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    expect(screen.getByText(enMessages.artifacts.typeSheet)).toBeDefined();
+  });
+
+  test("a template is labelled as one and still rendered the way its file is", () => {
+    show({ filename: "mail.html", kind: "template" });
+    expect(screen.getByText(enMessages.artifacts.typeTemplate)).toBeDefined();
+    expect(screen.getByTestId("artifact-frame")).toBeDefined();
+  });
+});
+
 describe("ArtifactViewer → ArtifactFrame panel prop", () => {
   test("the frame is told slot keys and labels, never an agent id", () => {
     show({ slots: [SLOT_ANALYSE, SLOT_REVIEW] });

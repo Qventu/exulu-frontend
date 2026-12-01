@@ -6,8 +6,25 @@ import { getAuthOptions } from "@/app/api/auth/[...nextauth]/options";
 
 export const dynamic = "force-dynamic";
 
+/**
+ * `?preview=1` marks a thumbnail or list preview. The backend counts every
+ * content request as an open and stamps `last_opened_at` unless the request
+ * says it is a preview, so the flag has to survive this proxy — otherwise a
+ * page of favourite cards would read as a dozen opens. Only the exact value
+ * is forwarded; nothing else from the query string reaches the backend.
+ */
+function previewSuffix(req: NextRequest): string {
+  let preview: string | null = null;
+  try {
+    preview = (req.nextUrl ?? new URL(req.url)).searchParams.get("preview");
+  } catch {
+    preview = null;
+  }
+  return preview === "1" ? "?preview=1" : "";
+}
+
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ artifact_name: string }> },
 ) {
   const { artifact_name } = await params;
@@ -36,7 +53,7 @@ export async function GET(
   }
 
   const contentRes = await fetch(
-    `${backend}/shared-artifacts/${encodeURIComponent(artifact_name)}/content`,
+    `${backend}/shared-artifacts/${encodeURIComponent(artifact_name)}/content${previewSuffix(req)}`,
     { headers, cache: "no-store" },
   );
   if (!contentRes.ok) return new NextResponse(null, { status: contentRes.status });

@@ -25,29 +25,45 @@ import { artifactType, contentTypeFor } from "@/lib/artifacts/artifact-type";
 import { slugifyShareName } from "@/lib/artifacts/share-name";
 import { extractS3KeyFromUrl } from "@/lib/s3/extract-key";
 
+import { formatSize } from "../format";
+import { EMPTY_LIBRARY, LibraryFields, type LibraryValue } from "./library-fields";
 import { EMPTY_RBAC, SharingForm, sharingPayload, type SharingValue } from "./sharing-form";
 
 export interface CreateArtifactDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: (name: string) => void;
+  /** Collection names and tags already in use — the suggestions of the library fields. */
+  collections?: string[];
+  tags?: string[];
+  /** A backend without the artifact library: the library fields are not offered (its POST does not know them). */
+  legacy?: boolean;
+}
+
+/** The library fields of a new share: only what was filled in, so nothing empty is ever sent. */
+export function libraryCreateFields(value: LibraryValue) {
+  const title = value.title.trim();
+  const description = value.description.trim();
+  const collection = value.collection.trim();
+  return {
+    ...(title ? { title } : {}),
+    ...(description ? { description } : {}),
+    ...(value.tags.length > 0 ? { tags: value.tags } : {}),
+    ...(collection ? { collection } : {}),
+    ...(value.template ? { kind: "template" as const } : {}),
+  };
 }
 
 type Phase = { kind: "idle" } | { kind: "uploading"; percent: number } | { kind: "publishing" };
 
 const INITIAL_SHARING: SharingValue = { authMode: "regular", password: "", expiry: "never", rightsMode: "private", rbac: EMPTY_RBAC, agentSlots: [] };
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-export function CreateArtifactDialog({ open, onOpenChange, onCreated }: CreateArtifactDialogProps) {
+export function CreateArtifactDialog({ open, onOpenChange, onCreated, collections = [], tags = [], legacy = false }: CreateArtifactDialogProps) {
   const t = useTranslations("artifacts");
   const [file, setFile] = React.useState<File | null>(null);
   const [name, setName] = React.useState("");
   const [sharing, setSharing] = React.useState<SharingValue>(INITIAL_SHARING);
+  const [library, setLibrary] = React.useState<LibraryValue>(EMPTY_LIBRARY);
   const [phase, setPhase] = React.useState<Phase>({ kind: "idle" });
 
   React.useEffect(() => {
@@ -55,6 +71,7 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated }: CreateAr
     setFile(null);
     setName("");
     setSharing(INITIAL_SHARING);
+    setLibrary(EMPTY_LIBRARY);
     setPhase({ kind: "idle" });
   }, [open]);
 
@@ -69,7 +86,7 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated }: CreateAr
   const busy = phase.kind !== "idle";
   const needsPassword = sharing.authMode === "password" && !sharing.password;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
-  const type = file ? artifactType(file.name, file.type) : null;
+  const type = file ? artifactType(file.name, file.type, { kind: library.template ? "template" : null }) : null;
 
   const publish = async () => {
     if (!file || !slug || busy) return;
@@ -94,7 +111,7 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated }: CreateAr
       // rather than sent, so nothing reads the create route as a write path
       // for it.
       const { agent_slots: _unsentAgentSlots, ...share } = sharingPayload(sharing);
-      const created = await sharedArtifactsApi.create({ s3key, name: slug, content_type: contentType, expires_at: null, ...share });
+      const created = await sharedArtifactsApi.create({ s3key, name: slug, content_type: contentType, expires_at: null, ...share, ...(legacy ? {} : libraryCreateFields(library)) });
       toast.success(t("published", { name: created.name }));
       onCreated(created.name);
       onOpenChange(false);
@@ -107,13 +124,13 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated }: CreateAr
 
   return (
     <Dialog open={open} onOpenChange={(next) => !busy && onOpenChange(next)}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="flex max-h-[85dvh] max-w-lg flex-col">
         <DialogHeader>
           <DialogTitle>{t("createTitle")}</DialogTitle>
           <DialogDescription>{t("createDescription")}</DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
           {!file ? (
             <Dropzone onFiles={pick} label={t("dropLabel")} hint={t("dropHint")} disabled={busy} />
           ) : (
@@ -137,6 +154,8 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated }: CreateAr
             <Input id="artifact-create-name" value={name} onChange={(e) => setName(e.target.value)} autoComplete="off" spellCheck={false} disabled={busy} />
             <p className="text-xs text-muted-foreground">{t("nameHint", { url: `${origin}/artifacts/${slug || "…"}` })}</p>
           </div>
+
+          {!legacy && <LibraryFields idPrefix="artifact-create" value={library} onChange={setLibrary} titlePlaceholder={slug || undefined} collections={collections} tags={tags} disabled={busy} />}
 
           <SharingForm value={sharing} onChange={setSharing} disabled={busy} />
 

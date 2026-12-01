@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties } from "react";
 
 import {
   hostInfo,
@@ -92,6 +92,18 @@ function announce(
 export const PROJECT_PROBE_TIMEOUT_MS = 8000;
 
 /**
+ * The sandbox of a list preview (a thumbnail on the Artifacts page): scripts
+ * and nothing else. Compared with the viewer's sandbox below it drops
+ * popups (so a preview can open no window — and has no popup to hand its
+ * port to), forms, downloads and modals (no alert/print from a thumbnail).
+ * `allow-same-origin` and `allow-top-navigation` are absent from both.
+ */
+export const PREVIEW_SANDBOX = "allow-scripts";
+
+/** Where the initial identity handshake of a frame stands; reported to a preview host only. */
+export type IdentityPhase = "requested" | "granted" | "denied";
+
+/**
  * Asks the host whether the viewer may open `projectId`, settling to `true`
  * only on a confirmed yes.
  *
@@ -163,6 +175,7 @@ export function ArtifactFrame({
   artifactName,
   grantIdentity,
   panel,
+  preview,
   className = "h-screen w-screen border-0",
 }: {
   html: string;
@@ -190,6 +203,23 @@ export function ArtifactFrame({
      * request that names one; absent means no project is ever attached.
      */
     probeProject?: (projectId: string) => Promise<boolean>;
+  };
+  /**
+   * Set only by a list preview (artifact-preview.tsx), never by a viewer. The
+   * frame is then a non-interactive thumbnail: `PREVIEW_SANDBOX` instead of
+   * the viewer's sandbox, out of the tab order and the accessibility tree,
+   * no scrollbars. The identity handshake is the very same code path as the
+   * viewer's — a login-required app renders its real first screen instead of
+   * its "signing in" placeholder — and `panel` stays absent, so the artifact
+   * is told `panel: false` with no slots and every open request is refused
+   * with "no-panel".
+   *
+   * `onIdentity` reports the initial handshake (asked for / granted /
+   * refused) so the preview can fall back to an icon; it carries no token.
+   */
+  preview?: {
+    style?: CSSProperties;
+    onIdentity?: (phase: IdentityPhase) => void;
   };
   /**
    * The share route renders the frame full-screen (the default); the
@@ -254,6 +284,12 @@ export function ArtifactFrame({
   // must not cost an earlier valid request its hand-over (which would tell the
   // artifact "accepted, attached" for a panel that never opens).
   const openSeqRef = useRef(0);
+  // Read off a ref for the same reason `panel` is: a preview host that
+  // rebuilds its callback must not re-arm the handshake.
+  const onIdentityRef = useRef(preview?.onIdentity);
+  useLayoutEffect(() => {
+    onIdentityRef.current = preview?.onIdentity;
+  }, [preview?.onIdentity]);
 
   useEffect(() => {
     if (!grantIdentity) return;
@@ -383,6 +419,7 @@ export function ArtifactFrame({
       handledRef.current = true;
       const target = frame.contentWindow;
       if (!target) return;
+      onIdentityRef.current?.("requested");
 
       // Synchronous from here through the handoff and the host
       // announcements below — same task as the verification above, so no
@@ -479,6 +516,7 @@ export function ArtifactFrame({
         // worse than none, because it reads as complete.
         if (portRef.current !== channel.port1) return;
         postCredential(channel.port1, grant ?? denied("unavailable"));
+        onIdentityRef.current?.(grant ? "granted" : "denied");
       })();
     };
 
@@ -535,9 +573,12 @@ export function ArtifactFrame({
     <iframe
       ref={ref}
       srcDoc={html}
-      sandbox={ARTIFACT_SANDBOX}
+      sandbox={preview ? PREVIEW_SANDBOX : ARTIFACT_SANDBOX}
       className={className}
       title={title}
+      {...(preview
+        ? { tabIndex: -1, "aria-hidden": true, scrolling: "no", style: preview.style }
+        : {})}
       onLoad={() => {
         handledRef.current = false;
         // The second load since the handoff is a navigation: retire the port

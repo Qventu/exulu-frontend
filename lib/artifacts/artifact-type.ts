@@ -14,17 +14,33 @@ export type ArtifactKind =
   | "image"
   | "text"
   | "data"
-  | "file";
+  | "file"
+  /**
+   * Not derived from the file: the share row's explicit `kind` override. A
+   * template is a file a backend tool reads (an .xlsx export sheet, a .docx
+   * letterhead) and that customers maintain from the Artifacts page.
+   */
+  | "template";
+
+/** What the bytes are, whatever the row says about them — never "template". */
+export type ArtifactFileKind = Exclude<ArtifactKind, "template">;
 
 export interface ArtifactType {
+  /** What the artifact is presented as: the badge, the icon, the filter chip. */
   kind: ArtifactKind;
+  /**
+   * What the file is. Equal to `kind` except for a template, where `kind` is
+   * "template" and this still says sheet / document / …: how something is
+   * rendered (frame, blob view, download) follows the file, not the label.
+   */
+  fileKind: ArtifactFileKind;
   /** messages key under `artifacts.*` for the badge label. */
   labelKey: `type${Capitalize<ArtifactKind>}`;
   /** Whether the in-shell viewer renders it inside the page rather than offering a download. */
   inline: boolean;
 }
 
-const BY_EXTENSION: Record<string, ArtifactKind> = {
+const BY_EXTENSION: Record<string, ArtifactFileKind> = {
   html: "app",
   htm: "app",
   pdf: "pdf",
@@ -55,7 +71,7 @@ const BY_EXTENSION: Record<string, ArtifactKind> = {
   yml: "data",
 };
 
-const BY_CONTENT_TYPE: Array<[RegExp, ArtifactKind]> = [
+const BY_CONTENT_TYPE: Array<[RegExp, ArtifactFileKind]> = [
   [/^text\/html/i, "app"],
   [/^application\/pdf/i, "pdf"],
   [/presentation|powerpoint/i, "slides"],
@@ -66,9 +82,10 @@ const BY_CONTENT_TYPE: Array<[RegExp, ArtifactKind]> = [
   [/json|xml|yaml/i, "data"],
 ];
 
-const INLINE: ReadonlySet<ArtifactKind> = new Set(["app", "pdf", "image"]);
+const INLINE: ReadonlySet<ArtifactFileKind> = new Set(["app", "pdf", "image"]);
 
-const label = (kind: ArtifactKind): ArtifactType["labelKey"] =>
+/** The messages key (under `artifacts.*`) of a kind's label. */
+export const typeLabelKey = (kind: ArtifactKind): ArtifactType["labelKey"] =>
   `type${kind.charAt(0).toUpperCase()}${kind.slice(1)}` as ArtifactType["labelKey"];
 
 /** The extension of a file name or an S3 key, lower-cased, without the dot; "" when there is none. */
@@ -85,14 +102,36 @@ export function displayFilename(filenameOrKey: string): string {
   return marker >= 0 ? base.slice(marker + "-_EXULU_".length) : base;
 }
 
-export function artifactType(filename: string, contentType?: string | null): ArtifactType {
+/**
+ * Everything that can say what an artifact is. The list has all of it (the
+ * overview row); the viewer has what `/meta` hands it. Both go through
+ * `artifactType`, so the same artifact never reads as an app in one place
+ * and as a file in the other.
+ */
+export interface ArtifactTypeHints {
+  /** The share row's explicit kind. Only "template" means anything today. */
+  kind?: string | null;
+  /**
+   * The backend's own verdict that the bytes are an HTML document (`/meta`'s
+   * `is_html`). It decides what the pages fetch and frame, so when it is
+   * true the artifact is an app whatever its file name looks like.
+   */
+  isHtml?: boolean;
+}
+
+export function artifactType(
+  filename: string,
+  contentType?: string | null,
+  hints: ArtifactTypeHints = {},
+): ArtifactType {
   const ext = extensionOf(filename);
-  let kind: ArtifactKind | undefined = BY_EXTENSION[ext];
-  if (!kind && contentType) {
-    kind = BY_CONTENT_TYPE.find(([re]) => re.test(contentType))?.[1];
+  let fileKind: ArtifactFileKind | undefined = hints.isHtml ? "app" : BY_EXTENSION[ext];
+  if (!fileKind && contentType) {
+    fileKind = BY_CONTENT_TYPE.find(([re]) => re.test(contentType))?.[1];
   }
-  const resolved: ArtifactKind = kind ?? "file";
-  return { kind: resolved, labelKey: label(resolved), inline: INLINE.has(resolved) };
+  const resolved: ArtifactFileKind = fileKind ?? "file";
+  const kind: ArtifactKind = hints.kind === "template" ? "template" : resolved;
+  return { kind, fileKind: resolved, labelKey: typeLabelKey(kind), inline: INLINE.has(resolved) };
 }
 
 const CONTENT_TYPES: Record<string, string> = {

@@ -4,6 +4,7 @@ import {
   FileSpreadsheet,
   FileText,
   Image as ImageIcon,
+  LayoutTemplate,
   Presentation,
   type LucideIcon,
 } from "lucide-react";
@@ -21,4 +22,5 @@ export const KIND_ICON: Record<ArtifactKind, LucideIcon> = {
   text: FileText,
   data: File,
   file: File,
+  template: LayoutTemplate,
 };

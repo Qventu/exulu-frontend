@@ -34,14 +34,21 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { sharedArtifactsApi } from "@/lib/api/shared-artifacts";
-import { artifactType, contentTypeFor } from "@/lib/artifacts/artifact-type";
+import { artifactType, contentTypeFor, typeLabelKey } from "@/lib/artifacts/artifact-type";
 import { extractS3KeyFromUrl } from "@/lib/s3/extract-key";
 
-import type { ArtifactListItem } from "../hooks";
+import { formatSize } from "../format";
+import type { ArtifactListItem } from "../items";
 
 export interface ReplaceFileDialogProps {
   /** The share to re-point; null keeps the dialog closed. */
   item: ArtifactListItem | null;
+  /**
+   * A file dropped on the row: the dialog opens with it already chosen. It
+   * is still only a choice — the type-change warning shows and nothing is
+   * uploaded until "Replace" is pressed.
+   */
+  initialFile?: File | null;
   onOpenChange: (open: boolean) => void;
   /** Called with the share name after the backend accepted the new file. */
   onReplaced: (name: string) => void;
@@ -52,14 +59,9 @@ type Phase =
   | { kind: "uploading"; percent: number }
   | { kind: "saving" };
 
-function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(0)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
 export function ReplaceFileDialog({
   item,
+  initialFile = null,
   onOpenChange,
   onReplaced,
 }: ReplaceFileDialogProps) {
@@ -70,13 +72,15 @@ export function ReplaceFileDialog({
 
   React.useEffect(() => {
     if (!open) return;
-    setFile(null);
+    setFile(initialFile);
     setPhase({ kind: "idle" });
-  }, [open]);
+  }, [open, initialFile]);
 
   const busy = phase.kind !== "idle";
   const nextType = file ? artifactType(file.name, file.type) : null;
-  const kindChanges = !!item && !!nextType && nextType.kind !== item.type.kind;
+  // Compared on what the FILE is: a template's label is "Template" whatever
+  // is behind it, and a new .xlsx behind an .xlsx template changes nothing.
+  const kindChanges = !!item && !!nextType && nextType.fileKind !== item.type.fileKind;
 
   const replace = async () => {
     if (!item || !file || busy) return;
@@ -125,7 +129,7 @@ export function ReplaceFileDialog({
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>
-            {t("replaceTitle", { name: item?.name ?? "" })}
+            {t("replaceTitle", { name: item?.displayTitle ?? "" })}
           </DialogTitle>
           <DialogDescription>{t("replaceDescription")}</DialogDescription>
         </DialogHeader>
@@ -168,7 +172,7 @@ export function ReplaceFileDialog({
           {kindChanges && item && nextType ? (
             <p className="text-xs text-warning" role="note">
               {t("replaceTypeChange", {
-                current: t(item.type.labelKey),
+                current: t(typeLabelKey(item.type.fileKind)),
                 next: t(nextType.labelKey),
               })}
             </p>
