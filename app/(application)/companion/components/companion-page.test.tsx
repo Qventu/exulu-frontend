@@ -55,6 +55,12 @@ describe("CompanionPage", () => {
     expect(screen.getAllByText(text, { exact: false }).length).toBeGreaterThan(0);
   });
 
+  test("connected heading shows the checked time", () => {
+    const { container } = mount({ state: "connected", ...base });
+    const text = container.querySelector("time")?.closest("span")?.textContent ?? "";
+    expect(text).toMatch(/^Connected · cockpit\.example\.com · checked \S.* · v1\.0$/);
+  });
+
   test("not_configured shows no released list", () => {
     mount({ state: "not_configured" });
     expect(screen.queryByText("Only what is in this list is reachable from outside.")).toBeNull();

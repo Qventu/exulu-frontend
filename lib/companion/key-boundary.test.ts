@@ -25,6 +25,10 @@ const sources = (roots: string[]) =>
 const filesContaining = (needle: string, roots: string[]) =>
   sources(roots).filter((f) => read(f).includes(needle));
 
+// Every source file at the repo root (proxy.ts, next.config.js, configs, ...).
+const rootFiles = () =>
+  readdirSync(root).filter((name) => statSync(join(root, name)).isFile());
+
 const clientModules = () =>
   sources(["app", "components", "lib", "hooks"])
     .filter((f) => /\.tsx?$/.test(f))
@@ -32,7 +36,14 @@ const clientModules = () =>
 
 test("only lib/companion/server.ts reads the companion key", () =>
   expect(
-    filesContaining("EXULU_COMPANION_KEY", ["app", "components", "lib", "hooks", "proxy.ts", "instrumentation.ts"])
+    filesContaining("EXULU_COMPANION_KEY", [
+      "app",
+      "components",
+      "lib",
+      "hooks",
+      "scripts",
+      ...rootFiles(),
+    ])
       .filter((f) => !f.endsWith(".test.ts") && !f.endsWith(".test.tsx")),
   ).toEqual(["lib/companion/server.ts"]));
 

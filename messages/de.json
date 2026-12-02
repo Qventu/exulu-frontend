@@ -2139,6 +2139,7 @@
     "title": "Companion-Server",
     "description": "Macht ausgewählte Artefakte außerhalb deines Netzwerks erreichbar.",
     "checkConnection": "Verbindung prüfen",
+    "loading": "Wird geladen",
     "loadFailed": "Der Status des Companion-Servers konnte nicht geladen werden.",
     "needsLicence": "Die externe Freigabe setzt die RBAC-Lizenz voraus.",
     "notConfigured": {
@@ -2159,7 +2160,7 @@
       "heading": "Kein Tunnel · {host}",
       "body": "Der Companion-Server antwortet, erreicht aber diese Instanz nicht. Prüfe den Tunnel-Container neben dieser Instanz."
     },
-    "connected": "Verbunden · {host} · geprüft {time} · v{version}",
+    "connected": "Verbunden · {host} · geprüft <time></time> · v{version}",
     "released": {
       "heading": "Extern freigegeben ({count})",
       "team": "Team {name} ({users, plural, one {# Nutzer} other {# Nutzer}})",

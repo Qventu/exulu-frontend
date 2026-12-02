@@ -196,13 +196,20 @@ describe("proxy companion host", () => {
     BACKEND: "http://backend.test",
   };
 
-  const run = async (host: string, path: string, backendStatus = 204) => {
+  const run = async (
+    host: string,
+    path: string,
+    backendStatus = 204,
+    headers: Record<string, string> = {},
+  ) => {
     for (const [key, value] of Object.entries(ENV)) vi.stubEnv(key, value);
     const fetchStub = vi.fn(async () => ({ status: backendStatus }) as Response);
     vi.stubGlobal("fetch", fetchStub);
     const { NextRequest } = await import("next/server");
     const { default: proxy } = await import("./proxy");
-    const res = await proxy(new NextRequest(`https://${host}${path}`, { headers: { host } }));
+    const res = await proxy(
+      new NextRequest(`https://${host}${path}`, { headers: { host, ...headers } }),
+    );
     return { res, fetchStub };
   };
 
@@ -257,6 +264,50 @@ describe("proxy companion host", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("content-security-policy")).toBeNull();
     expect(fetchStub).not.toHaveBeenCalled();
+    await expectNoKey(res);
+  });
+
+  const connectSrc = (res: Response) =>
+    res.headers.get("content-security-policy")!.split("; ").find((d) => d.startsWith("connect-src "))!.split(" ");
+
+  it("closes an unreleased artifact asked for under a forwarded companion host on the internal host", async () => {
+    const { res } = await run("newton-intern.example.com", "/artifacts/x", 404, {
+      "x-forwarded-host": "cockpit.example.com",
+    });
+    expect(res.status).toBe(404);
+    expect(await res.clone().text()).toBe("Not found");
+    await expectNoKey(res);
+  });
+
+  it("closes /login under a forwarded companion host on the public host", async () => {
+    const { res, fetchStub } = await run("newton.example.com", "/login", 204, {
+      "x-forwarded-host": "cockpit.example.com",
+    });
+    expect(res.status).toBe(404);
+    expect(fetchStub).not.toHaveBeenCalled();
+    expect(connectSrc(res)).not.toContain("https://cockpit.example.com");
+    await expectNoKey(res);
+  });
+
+  it("does not widen the CSP of the public host for a forged forwarded companion host", async () => {
+    const { res } = await run("newton.example.com", "/favicon.ico", 204, {
+      "x-forwarded-host": "cockpit.example.com",
+    });
+    expect(res.status).toBe(200);
+    expect(connectSrc(res)).not.toContain("https://cockpit.example.com");
+  });
+
+  it("allows the companion origin when a forwarded companion host opens a released artifact", async () => {
+    const { res } = await run("newton-intern.example.com", "/artifacts/x", 204, {
+      "x-forwarded-host": "cockpit.example.com",
+    });
+    expect(res.status).toBe(200);
+    expect(connectSrc(res)).toContain("https://cockpit.example.com");
+  });
+
+  it("does not allow the companion origin on other hosts", async () => {
+    const { res } = await run("newton-intern.example.com", "/chat");
+    expect(connectSrc(res)).not.toContain("https://cockpit.example.com");
   });
 });
 

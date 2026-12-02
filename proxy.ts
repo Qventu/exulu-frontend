@@ -4,9 +4,9 @@ import { LOCALE_COOKIE, defaultLocale, locales, type Locale } from './i18n/confi
 import {
     decideHostRouting,
     isApiPath,
-    isCompanionRequest,
     localeFromSearch,
     readHostRoutingConfig,
+    servedUnderCompanionRules,
 } from './lib/host-routing';
 import { companionOrigin, isReleasedExternally } from './lib/companion/server';
 
@@ -147,8 +147,9 @@ export function buildCsp(options: { companionOrigin?: string | null } = {}): str
 
 export default async function proxy(request: NextRequest) {
     // Which part of the product this hostname serves (lib/host-routing.ts).
-    // Decided on the Host header; X-Forwarded-Host is passed too, but it can
-    // only switch the companion rules ON, never off.
+    // Decided on the Host header; X-Forwarded-Host is passed too, but a
+    // forwarded host can only close paths, never open them (see the header
+    // comment of lib/host-routing.ts).
     const hostRoutingConfig = readHostRoutingConfig();
     const host = request.headers.get('host');
     const forwardedHost = request.headers.get('x-forwarded-host');
@@ -158,7 +159,9 @@ export default async function proxy(request: NextRequest) {
         hostRoutingConfig,
         forwardedHost,
     );
-    const companion = isCompanionRequest(host, forwardedHost, hostRoutingConfig);
+    // Only a request actually served under the companion rules gets the
+    // companion origin in its CSP; a forwarded host alone does not.
+    const companion = servedUnderCompanionRules(host, routing, hostRoutingConfig);
     const csp = () => buildCsp({ companionOrigin: companion ? companionOrigin() : null });
 
     // Fail closed: anything but an explicit release answers 404, never a
@@ -235,6 +238,10 @@ export default async function proxy(request: NextRequest) {
     return response;
 }
 
+// Next buffers the body of every request that passes the proxy, up to
+// `proxyClientMaxBodySize` (default 10 MB). `/api` now passes through here, so
+// a future large upload route under `/api` would be truncated unless this
+// matcher excludes it.
 export const config = {
     matcher: [
         '/((?!_next/static|_next/image|favicon.ico).*)',

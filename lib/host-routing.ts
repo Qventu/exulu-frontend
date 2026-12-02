@@ -131,6 +131,23 @@ export function isCompanionRequest(
   return normalizeHost(host) === companionHost || normalizeHost(forwardedHost) === companionHost;
 }
 
+/**
+ * True when the request is actually served under the companion rules: the Host
+ * is the companion host itself, or X-Forwarded-Host named it and the decision
+ * (from decideHostRouting) opened a companion artifact. A forwarded host that
+ * was closed, redirected or merely let a non-artifact path through does not
+ * count, so a forged header cannot widen anything.
+ */
+export function servedUnderCompanionRules(
+  host: string | null | undefined,
+  decision: HostDecision,
+  config: HostRoutingConfig,
+): boolean {
+  const { companionHost } = config;
+  if (!companionHost) return false;
+  return normalizeHost(host) === companionHost || decision.kind === "companionArtifact";
+}
+
 function decideCompanion(pathname: string): HostDecision {
   if (under(pathname, "/login") || under(pathname, "/api/auth") || isPublicAsset(pathname)) {
     return { kind: "next" };

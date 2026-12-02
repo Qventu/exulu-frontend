@@ -94,7 +94,7 @@ export function CompanionPage() {
           </CardContent>
         </Card>
       ) : (
-        <Loader2 aria-label="Loading" className="size-5 animate-spin text-muted-foreground" />
+        <Loader2 aria-label={t("loading")} className="size-5 animate-spin text-muted-foreground" />
       )}
 
       {status && status.state !== "not_configured" ? (

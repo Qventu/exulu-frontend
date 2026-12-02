@@ -10,6 +10,7 @@ import {
   localeFromSearch,
   normalizeHost,
   readHostRoutingConfig,
+  servedUnderCompanionRules,
   type HostRoutingConfig,
 } from "./host-routing";
 
@@ -270,5 +271,30 @@ describe("host routing — companion host", () => {
     expect(isCompanionRequest("cockpit.example.com:443", null, withCompanion)).toBe(true);
     expect(isCompanionRequest("x", "Cockpit.Example.com", withCompanion)).toBe(true);
     expect(isCompanionRequest("cockpit.example.com", null, { ...withCompanion, companionHost: null })).toBe(false);
+  });
+});
+
+describe("servedUnderCompanionRules", () => {
+  const cfg: HostRoutingConfig = { ...config, companionHost: "cockpit.example.com" };
+  const served = (host: string, path: string, forwarded: string | null) =>
+    servedUnderCompanionRules(host, decideHostRouting(host, path, cfg, forwarded), cfg);
+
+  it("is true when the Host is the companion host", () => {
+    expect(served("cockpit.example.com", "/login", null)).toBe(true);
+  });
+
+  it("is true for a forwarded companion host that opened an artifact", () => {
+    expect(served("newton-intern.example.com", "/artifacts/x", "cockpit.example.com")).toBe(true);
+  });
+
+  it("is false for a forwarded companion host that was closed or not an artifact", () => {
+    expect(served("newton.example.com", "/artifacts/x", "cockpit.example.com")).toBe(false);
+    expect(served("newton.example.com", "/favicon.ico", "cockpit.example.com")).toBe(false);
+    expect(served("newton-intern.example.com", "/public/agents", "cockpit.example.com")).toBe(false);
+  });
+
+  it("is false on other hosts and without a companion host", () => {
+    expect(served("newton-intern.example.com", "/chat", null)).toBe(false);
+    expect(servedUnderCompanionRules("x", { kind: "next" }, config)).toBe(false);
   });
 });

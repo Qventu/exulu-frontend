@@ -2139,6 +2139,7 @@
     "title": "Companion server",
     "description": "Makes selected artifacts reachable outside your network.",
     "checkConnection": "Check connection",
+    "loading": "Loading",
     "loadFailed": "Could not load the companion status.",
     "needsLicence": "External release requires the RBAC licence.",
     "notConfigured": {
@@ -2159,7 +2160,7 @@
       "heading": "No tunnel · {host}",
       "body": "The companion server answers but cannot reach this instance. Check the tunnel container next to this instance."
     },
-    "connected": "Connected · {host} · checked {time} · v{version}",
+    "connected": "Connected · {host} · checked <time></time> · v{version}",
     "released": {
       "heading": "Released externally ({count})",
       "team": "Team {name} ({users, plural, one {# user} other {# users}})",
