@@ -12,6 +12,7 @@
  *      Users  → `usersQ`, `usersRole`, `usersTeam`
  *      Roles  → `rolesQ`
  *      Teams  → `teamsQ`
+ *      External → `externalQ`
  *    Round-trip Users→Roles→Users keeps the users-tab filters intact.
  *  - The PageHeader's primary action depends on the active tab:
  *      Users  → "Add user" (super-admin only)
@@ -39,16 +40,22 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { UserContext } from "@/app/(application)/authenticated";
 
+import { ExternalTab } from "./external-tab";
 import { RolesTab } from "./roles-tab";
 import { TeamsTab } from "./teams-tab";
 import { UsersTab } from "./users-tab";
 
-export type AccessTab = "users" | "roles" | "teams";
+export type AccessTab = "users" | "roles" | "teams" | "external";
 
-const TABS: AccessTab[] = ["users", "roles", "teams"];
+const TABS: AccessTab[] = ["users", "roles", "teams", "external"];
 
 function isTab(value: string | null): value is AccessTab {
-  return value === "users" || value === "roles" || value === "teams";
+  return (
+    value === "users" ||
+    value === "roles" ||
+    value === "teams" ||
+    value === "external"
+  );
 }
 
 export function AccessSurface() {
@@ -67,6 +74,7 @@ export function AccessSurface() {
   const [addUserOpen, setAddUserOpen] = React.useState(false);
   const [createRoleOpen, setCreateRoleOpen] = React.useState(false);
   const [createTeamOpen, setCreateTeamOpen] = React.useState(false);
+  const [addExternalOpen, setAddExternalOpen] = React.useState(false);
 
   // Palette "create" entries deep-link with ?new=1 (palette convention,
   // navigation.md §1). Open the active tab's create surface, then drop the
@@ -75,6 +83,8 @@ export function AccessSurface() {
     if (searchParams.get("new") !== "1") return;
     if (activeTab === "users") {
       if (viewerIsSuperAdmin) setAddUserOpen(true);
+    } else if (activeTab === "external") {
+      if (viewerIsSuperAdmin) setAddExternalOpen(true);
     } else if (activeTab === "roles") {
       setCreateRoleOpen(true);
     } else {
@@ -114,6 +124,15 @@ export function AccessSurface() {
         </Button>
       );
     }
+    if (activeTab === "external") {
+      if (!viewerIsSuperAdmin) return null;
+      return (
+        <Button onClick={() => setAddExternalOpen(true)}>
+          <Plus aria-hidden="true" className="mr-2 size-4" />
+          {t("external.addExternalUser")}
+        </Button>
+      );
+    }
     if (activeTab === "roles") {
       return (
         <Button onClick={() => setCreateRoleOpen(true)}>
@@ -137,6 +156,15 @@ export function AccessSurface() {
         <Button size="sm" onClick={() => setAddUserOpen(true)}>
           <Plus aria-hidden="true" className="mr-1 size-4" />
           {t("users.addUser.action")}
+        </Button>
+      );
+    }
+    if (activeTab === "external") {
+      if (!viewerIsSuperAdmin) return null;
+      return (
+        <Button size="sm" onClick={() => setAddExternalOpen(true)}>
+          <Plus aria-hidden="true" className="mr-1 size-4" />
+          {t("external.addExternalUser")}
         </Button>
       );
     }
@@ -185,6 +213,14 @@ export function AccessSurface() {
             viewerIsSuperAdmin={viewerIsSuperAdmin}
             addUserOpen={addUserOpen}
             onAddUserOpenChange={setAddUserOpen}
+          />
+        ) : null}
+        {activeTab === "external" ? (
+          <ExternalTab
+            viewerId={viewerId}
+            viewerIsSuperAdmin={viewerIsSuperAdmin}
+            addOpen={addExternalOpen}
+            onAddOpenChange={setAddExternalOpen}
           />
         ) : null}
         {activeTab === "roles" ? (
