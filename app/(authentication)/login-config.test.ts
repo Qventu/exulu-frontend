@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { loginConfigFor, loginAssetsFor } from "./login-config";
+import { loginConfigFor, loginAssetsFor, loginLanding } from "./login-config";
 
 const env = {
   AUTH_MODE: "otp",
@@ -65,5 +65,31 @@ describe("loginAssetsFor", () => {
     expect(a).toEqual({ icon: "/favicon.ico", appleTouchIcon: undefined, cover: undefined });
     expect(JSON.stringify(a)).not.toContain("http");
     expect(JSON.stringify(a)).not.toContain("b/");
+  });
+});
+
+describe("loginLanding", () => {
+  test("not signed in: the form, on every host", () => {
+    expect(loginLanding({ signedIn: false, destination: "/artifacts/x", companion: true })).toEqual({ kind: "form" });
+    expect(loginLanding({ signedIn: false, destination: null, companion: false })).toEqual({ kind: "form" });
+  });
+
+  test("companion, signed in, no safe destination: the signed-in state, no redirect to the 404 at /", () => {
+    for (const destination of [undefined, null, "", "/", "//evil.example.com", "https://evil.example.com"]) {
+      expect(loginLanding({ signedIn: true, destination, companion: true })).toEqual({ kind: "signedIn" });
+    }
+  });
+
+  test("companion, signed in, with a destination: redirect there", () => {
+    expect(loginLanding({ signedIn: true, destination: "/artifacts/x", companion: true })).toEqual({
+      kind: "redirect",
+      to: "/artifacts/x",
+    });
+  });
+
+  test("other hosts: as before, the safe destination or /", () => {
+    expect(loginLanding({ signedIn: true, destination: undefined, companion: false })).toEqual({ kind: "redirect", to: "/" });
+    expect(loginLanding({ signedIn: true, destination: "//evil.example.com", companion: false })).toEqual({ kind: "redirect", to: "/" });
+    expect(loginLanding({ signedIn: true, destination: "/chat/1", companion: false })).toEqual({ kind: "redirect", to: "/chat/1" });
   });
 });

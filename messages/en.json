@@ -1198,6 +1198,10 @@
       "subtitle": "We sent a 6-digit code to <strong>{email}</strong>. It expires in 3 minutes.",
       "title": "Check your email"
     },
+    "signedIn": {
+      "message": "You are signed in. Open the link to the artifact you were given.",
+      "signOut": "Sign out"
+    },
     "signIn": {
       "continueWithGoogle": "Continue with Google",
       "continueWithMicrosoft": "Continue with Microsoft",

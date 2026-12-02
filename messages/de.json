@@ -1198,6 +1198,10 @@
       "subtitle": "Wir haben einen 6-stelligen Code an <strong>{email}</strong> gesendet. Er läuft in 3 Minuten ab.",
       "title": "Prüfen Sie Ihr E-Mail-Postfach"
     },
+    "signedIn": {
+      "message": "Du bist angemeldet. Öffne den Link zu dem Artefakt, den du bekommen hast.",
+      "signOut": "Abmelden"
+    },
     "signIn": {
       "continueWithGoogle": "Mit Google fortfahren",
       "continueWithMicrosoft": "Mit Microsoft fortfahren",

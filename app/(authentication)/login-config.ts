@@ -1,4 +1,5 @@
 import { microsoftSettings } from "@/lib/auth/oauth-providers";
+import { safeDestination } from "@/lib/auth/safe-destination";
 
 /**
  * What the login screen learns about the server. On the companion host it is
@@ -37,4 +38,22 @@ export function loginAssetsFor(env: Record<string, string | undefined>, companio
     appleTouchIcon: env.BACKEND + "/favicon.png",
     cover: env.BACKEND ? `${env.BACKEND}/cover.jpg` : undefined,
   } as { icon: string; appleTouchIcon: string | undefined; cover: string | undefined };
+}
+
+export type LoginLanding = { kind: "form" } | { kind: "redirect"; to: string } | { kind: "signedIn" };
+
+/**
+ * Where /login, or a sign-in just completed on it, leads. Signed in, the safe
+ * `?destination` or "/". On the companion host "/" is a 404, so without a
+ * destination there the page shows a short signed-in state instead.
+ */
+export function loginLanding(input: {
+  signedIn: boolean;
+  destination: string | null | undefined;
+  companion: boolean;
+}): LoginLanding {
+  if (!input.signedIn) return { kind: "form" };
+  const to = safeDestination(input.destination);
+  if (input.companion && to === "/") return { kind: "signedIn" };
+  return { kind: "redirect", to };
 }

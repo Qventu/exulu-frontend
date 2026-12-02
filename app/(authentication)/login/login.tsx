@@ -47,13 +47,19 @@ import { Separator } from "@/components/ui/separator";
 import google from "../../../public/assets/google.svg";
 import microsoft from "../../../public/assets/microsoft.svg";
 import { safeDestination } from "@/lib/auth/safe-destination";
+import { loginLanding } from "../login-config";
 import { GOOGLE_PROVIDER_ID, MICROSOFT_PROVIDER_ID } from "@/lib/auth/oauth-providers";
 import { AuthErrorAlert } from "./components/auth-error-alert";
 import { OtpStep } from "./components/otp-step";
 
 type Step = "identify" | "verify";
 
-export default function Login() {
+/**
+ * `companion`: the request is for the companion host, where "/" is a 404, so
+ * a sign-in without a destination re-renders the page (signed-in state)
+ * instead of going there.
+ */
+export default function Login({ companion = false }: { companion?: boolean } = {}) {
   const t = useTranslations("auth");
   const configContext = React.useContext(ConfigContext);
   const router = useRouter();
@@ -120,7 +126,9 @@ export default function Login() {
         return;
       }
 
-      router.push(destination);
+      const landing = loginLanding({ signedIn: true, destination: rawDestination, companion });
+      if (landing.kind === "redirect") router.push(landing.to);
+      else router.refresh();
     } catch (err: unknown) {
       console.error(err);
       setError(err instanceof Error ? err.message : "Default");
