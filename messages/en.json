@@ -6207,6 +6207,7 @@
       "needsLicence": "External release requires the RBAC licence.",
       "onlySuperAdmin": "This artifact is released externally. Only a super admin can change that release.",
       "endsOnSave": "This artifact is released externally. Saving with this access mode ends the external release.",
+      "bulkKeeps": "Externally released artifacts in this selection stay released and will be reachable by the teams you choose here.",
       "bulkEnds": "Externally released artifacts in this selection will no longer be released."
     },
     "sharingSaved": "Sharing updated",

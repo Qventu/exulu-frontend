@@ -6207,6 +6207,7 @@
       "needsLicence": "Für die externe Freigabe ist die RBAC-Lizenz nötig.",
       "onlySuperAdmin": "Dieses Artefakt ist extern freigegeben. Nur ein Super-Admin kann diese Freigabe ändern.",
       "endsOnSave": "Dieses Artefakt ist extern freigegeben. Mit diesem Zugriffsmodus endet die externe Freigabe beim Speichern.",
+      "bulkKeeps": "Extern freigegebene Artefakte in dieser Auswahl bleiben freigegeben und sind für die Teams erreichbar, die du hier auswählst.",
       "bulkEnds": "Extern freigegebene Artefakte in dieser Auswahl sind danach nicht mehr extern freigegeben."
     },
     "sharingSaved": "Freigabe aktualisiert",

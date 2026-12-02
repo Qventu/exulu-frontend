@@ -208,7 +208,7 @@ function TagsDialog({ items, mode, tags, onOpenChange, onDone }: TagsDialogProps
   );
 }
 
-function BulkSharingDialog({ items, onOpenChange, onDone }: BulkDialogProps) {
+export function BulkSharingDialog({ items, onOpenChange, onDone }: BulkDialogProps) {
   const t = useTranslations("artifacts");
   const tr = useTranslations("artifacts.externalRelease");
   // No access mode is preselected: Save does nothing until one is chosen, so
@@ -279,6 +279,8 @@ function BulkSharingDialog({ items, onOpenChange, onDone }: BulkDialogProps) {
           {blocker && <p className="text-xs text-destructive">{tr("needsTeam")}</p>}
           {/* The selection data does not say which items are released, so the notice shows for every such choice. */}
           {clearsRelease && <p className="text-xs text-muted-foreground">{tr("bulkEnds")}</p>}
+          {/* Login + teams leaves a release in place and re-grants it to the chosen teams. */}
+          {authMode !== null && !clearsRelease && <p className="text-xs text-muted-foreground">{tr("bulkKeeps")}</p>}
           {items ? <TargetNote items={items} /> : null}
         </div>
         <DialogFooter>
