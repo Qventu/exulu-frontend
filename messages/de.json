@@ -6122,6 +6122,14 @@
     "openAgentNamed": "{name} neben diesem Artefakt öffnen",
     "openRequestFailed": "Konnte nicht alles für diesen Agenten vorbereiten",
     "sharingSave": "Speichern",
+    "externalRelease": {
+      "label": "Über den Companion-Server extern freigeben",
+      "reachableAt": "Außerhalb deines Netzwerks erreichbar unter:",
+      "notConnected": "Der Companion-Server ist nicht verbunden.",
+      "openSettings": "Companion-Server-Einstellungen öffnen",
+      "needsTeam": "Für die externe Freigabe ist mindestens ein Team unter „Wer Zugriff hat“ nötig.",
+      "needsLicence": "Für die externe Freigabe ist die RBAC-Lizenz nötig."
+    },
     "sharingSaved": "Freigabe aktualisiert",
     "sharingFailed": "Freigabe konnte nicht aktualisiert werden",
     "sharingLoadFailed": "Freigabeeinstellungen konnten nicht geladen werden",

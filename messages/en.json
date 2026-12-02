@@ -6122,6 +6122,14 @@
     "openAgentNamed": "Open {name} beside this artifact",
     "openRequestFailed": "Could not prepare everything for this agent",
     "sharingSave": "Save",
+    "externalRelease": {
+      "label": "Release externally via companion server",
+      "reachableAt": "Reachable outside your network at:",
+      "notConnected": "The companion server is not connected.",
+      "openSettings": "Open companion server settings",
+      "needsTeam": "External release requires at least one team under “Who can access”.",
+      "needsLicence": "External release requires the RBAC licence."
+    },
     "sharingSaved": "Sharing updated",
     "sharingFailed": "Could not update sharing",
     "sharingLoadFailed": "Could not load the sharing settings",

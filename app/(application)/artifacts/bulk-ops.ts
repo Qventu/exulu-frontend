@@ -54,6 +54,9 @@ export function bulkSharingPayload(value: BulkSharing) {
     auth_mode: value.authMode,
     ...(value.authMode === "password" ? { password: value.password } : {}),
     ...(value.authMode === "regular" ? { rights_mode: value.rightsMode, rbac: value.rbac } : {}),
+    // A bulk change never releases, but moving a share off login or off teams
+    // must clear the release in the same request or the backend answers 400.
+    ...(value.authMode !== "regular" || value.rightsMode !== "teams" ? { external_access: false } : {}),
   };
 }
 
