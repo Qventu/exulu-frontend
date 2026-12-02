@@ -56,7 +56,7 @@ describe("authorizeCredentials", () => {
   });
   describe("companion: a refusal costs one bcrypt compare, like a real attempt", () => {
     const attempt = async (rows: any[], headers: Record<string, string | undefined>) => {
-      const compare = vi.fn(async () => false);
+      const compare = vi.fn(async (_plain: string, _hash: string) => false);
       const result = await authorizeCredentials({ email: "x@y.de", password: "pw" }, headers, {
         query: async () => ({ rows }),
         compare,
