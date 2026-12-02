@@ -1,5 +1,6 @@
-import { readdirSync, readFileSync, statSync } from "node:fs";
-import { join, relative } from "node:path";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, test } from "vitest";
 
 /**
@@ -17,34 +18,77 @@ const ALLOWED = [
 
 const root = process.cwd();
 
-function walk(entry: string): string[] {
-  const abs = join(root, entry);
-  let stat;
-  try {
-    stat = statSync(abs);
-  } catch {
-    return [];
-  }
-  if (stat.isFile()) return [entry];
-  return readdirSync(abs).flatMap((name) =>
-    name === "node_modules" || name === ".next" ? [] : walk(join(entry, name)),
-  );
+// Not source of ours, or not code at all.
+const SKIP = new Set(["node_modules", ".next", ".git", ".superpowers", "public", "docs", "messages"]);
+
+function walk(base: string, entry = ""): string[] {
+  const abs = join(base, entry);
+  if (statSync(abs).isFile()) return [entry];
+  return readdirSync(abs).flatMap((name) => (SKIP.has(name) ? [] : walk(base, join(entry, name))));
 }
 
-const rootFiles = () => readdirSync(root).filter((name) => statSync(join(root, name)).isFile());
+// The directive as a statement: at the start of a line (after whitespace), in
+// either quote style, followed by `;`, a comment, more code on the same line,
+// or the end of the line. Covers a module-level directive and one inline at
+// the start of a function body.
+export const DIRECTIVE = /^\s*(["'])use server\1\s*(?:;|\/\/|\/\*|$|\s)/m;
 
-// A "use server" directive on a line of its own: at the top of a module, or
-// inline at the start of a function body (also an action).
-const DIRECTIVE = /^\s*["']use server["'];?\s*$/m;
+export function hasUseServer(source: string): boolean {
+  return DIRECTIVE.test(source);
+}
+
+export function findServerActions(base: string): string[] {
+  return walk(base)
+    .filter((f) => /\.(ts|tsx|js|jsx|mjs|cjs|mts|cts)$/.test(f))
+    .filter((f) => !/\.test\.[cm]?[jt]sx?$/.test(f))
+    .filter((f) => hasUseServer(readFileSync(join(base, f), "utf8")))
+    .sort();
+}
+
+test("detects the directive in every spelling, and not in prose", () => {
+  for (const source of [
+    '"use server";\nexport async function a() {}',
+    "'use server'\nexport async function a() {}",
+    '"use server" // trailing comment\nexport {}',
+    "'use server'; /* trailing */ export {}",
+    '"use server"; export async function a() {}',
+    "'use server'; export async function a() {}",
+    "async function a() {\n  'use server'; return 1;\n}",
+    "async function a() {\n  \"use server\"\n  return 1;\n}",
+  ]) {
+    expect(hasUseServer(source), source).toBe(true);
+  }
+  for (const source of [
+    'const s = "use server";',
+    '// "use server"\nexport {}',
+    'import { x } from "use server-thing";',
+    "export const note = 'we do not use server actions';",
+  ]) {
+    expect(hasUseServer(source), source).toBe(false);
+  }
+});
+
+test("the scan finds probes in nested directories and skips test files and node_modules", () => {
+  const dir = mkdtempSync(join(tmpdir(), "server-actions-probe-"));
+  try {
+    for (const [file, content] of [
+      ["i18n/request.ts", '"use server"; export async function a() {}\n'],
+      ["queries/q.ts", "'use server' // note\nexport {}\n"],
+      ["lib/ok.ts", "export {}\n"],
+      ["lib/x.test.ts", '"use server";\n'],
+      ["node_modules/p/index.js", '"use server";\n'],
+    ] as const) {
+      mkdirSync(join(dir, file, ".."), { recursive: true });
+      writeFileSync(join(dir, file), content);
+    }
+    expect(findServerActions(dir)).toEqual(["i18n/request.ts", "queries/q.ts"]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("server actions exist only where they were checked for the companion host", () => {
-  const found = ["app", "components", "lib", "hooks", ...rootFiles()]
-    .flatMap(walk)
-    .filter((f) => /\.(ts|tsx|js|jsx|mjs)$/.test(f))
-    .filter((f) => !/\.test\.tsx?$/.test(f))
-    .map((f) => relative("", f))
-    .filter((f) => DIRECTIVE.test(readFileSync(join(root, f), "utf8")))
-    .sort();
+  const found = findServerActions(root);
   const unexpected = found.filter((f) => !ALLOWED.includes(f));
   expect(
     unexpected,

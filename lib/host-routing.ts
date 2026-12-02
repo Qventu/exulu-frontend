@@ -130,6 +130,9 @@ export const isImageOptimizerPath = (pathname: string): boolean => under(pathnam
 function isPublicImageSource(search: string | null | undefined): boolean {
   const url = new URLSearchParams(search ?? "").get("url");
   if (!url || !url.startsWith("/") || url.startsWith("//")) return false;
+  // A URL parser strips tab and newline inside a segment, so `.\t.` would
+  // resolve as `..`. Same rule as lib/auth/safe-destination.ts.
+  if (/[\u0000-\u0020\u007f]/.test(url)) return false;
   const path = url.split(/[?#]/, 1)[0]!;
   if (path.includes("\\") || /%2f|%5c/i.test(path)) return false;
   let decoded: string;

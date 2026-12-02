@@ -1199,7 +1199,7 @@
       "title": "Prüfen Sie Ihr E-Mail-Postfach"
     },
     "signedIn": {
-      "message": "Du bist angemeldet. Öffne den Link zu dem Artefakt, den du bekommen hast.",
+      "message": "Sie sind angemeldet. Öffnen Sie den Link zu dem Artefakt, den Sie erhalten haben.",
       "signOut": "Abmelden"
     },
     "signIn": {

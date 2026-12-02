@@ -72,15 +72,20 @@ function buildCompanionCsp(companion: string | null): string {
         isDev && 'ws:',
         isDev && 'wss:',
     ].filter(Boolean).join(' ');
+    // An artifact's backendOrigin is the companion origin, and inside the
+    // opaque sandboxed frame 'self' cannot be relied on to match it.
+    const imgSrc = ["'self'", 'data:', 'blob:', companion].filter(Boolean).join(' ');
+    const frameSrc = ["'self'", 'blob:', companion].filter(Boolean).join(' ');
+    const mediaSrc = ["'self'", 'blob:', companion].filter(Boolean).join(' ');
     return [
         "default-src 'self'",
         `script-src ${scriptSrc}`,
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-        "img-src 'self' data: blob:",
+        `img-src ${imgSrc}`,
         "font-src 'self' data: https://fonts.gstatic.com",
         `connect-src ${connectSrc}`,
-        "frame-src 'self' blob:",
-        "media-src 'self' blob:",
+        `frame-src ${frameSrc}`,
+        `media-src ${mediaSrc}`,
         "frame-ancestors 'none'",
         "base-uri 'self'",
         "form-action 'self'",

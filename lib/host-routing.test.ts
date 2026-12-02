@@ -346,6 +346,10 @@ describe("host routing — /_next/image", () => {
     "/assets/..%2Fartifacts%2Fx%2Fcontent",
     "/assets\\..\\artifacts",
     "/assetsx/logo.png",
+    "/assets/.\t./artifacts/x/content",
+    "/assets/.\n./artifacts/x/content",
+    "/assets/. ./artifacts/x/content",
+    "/assets/logo.png\u007f",
     "",
   ])("closes url=%s on the public host", (url) => {
     expect(image("newton.example.com", `?url=${encodeURIComponent(url)}&w=64&q=75`)).toEqual({ kind: "notFound" });

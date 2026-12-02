@@ -432,6 +432,9 @@ describe("proxy companion CSP", () => {
     for (const origin of INTERNAL) expect(csp).not.toContain(origin);
     expect(csp).not.toContain("accounts.google.com");
     expect(directive(csp, "connect-src")).toContain("https://cockpit.example.com");
+    for (const name of ["img-src", "media-src", "frame-src"]) {
+      expect(directive(csp, name)).toContain("https://cockpit.example.com");
+    }
     expect(directive(csp, "default-src")).toEqual(["'self'"]);
     expect(csp).toContain("frame-ancestors 'none'");
     expect(csp).toContain("object-src 'none'");
