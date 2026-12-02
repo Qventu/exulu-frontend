@@ -216,18 +216,32 @@ describe("host routing — companion host", () => {
     expect(comp("/artifacts/sea-cockpit-pch/identity")).toEqual({ kind: "companionArtifact", name: "sea-cockpit-pch" });
     expect(comp("/artifacts/sea-cockpit-pch/content")).toEqual({ kind: "companionArtifact", name: "sea-cockpit-pch" });
     expect(comp("/artifacts/sea-cockpit-pch/")).toEqual({ kind: "companionArtifact", name: "sea-cockpit-pch" });
-    expect(comp("/artifacts/report%20v2.pdf")).toEqual({ kind: "companionArtifact", name: "report v2.pdf" });
+    expect(comp("/artifacts/sea-cockpit_pch.v2")).toEqual({ kind: "companionArtifact", name: "sea-cockpit_pch.v2" });
   });
 
   it.each([
     "/", "/chat", "/users", "/companion", "/public/agents", "/artifacts", "/artifacts/", "/artifacts/open",
     "/artifacts/open/x", "/artifacts/x/content/extra", "/artifacts/x/versions", "/artifacts/%E0%A4%A",
+    "/artifacts/a%2Fb", "/artifacts/..%2F..%2Fx", "/artifacts/%2E%2E", "/artifacts/%5C", "/artifacts/a%20b", "/artifacts/.",
+    "/artifacts//x", "/artifacts/x//content", "/artifacts/x/content//",
     "/api/config", "/api/public-auth/ensure-user", "/api/feedback/bug", "/api/skills",
   ])("companion host closes %s", (p) => expect(comp(p)).toEqual({ kind: "notFound" }));
 
-  it("a forwarded host naming the companion turns its rules on, never off", () => {
-    expect(decideHostRouting("newton-intern.example.com", "/chat", withCompanion, "cockpit.example.com")).toEqual({ kind: "notFound" });
-    expect(decideHostRouting("cockpit.example.com", "/chat", withCompanion, "newton-intern.example.com")).toEqual({ kind: "notFound" });
+  it("a forwarded host naming the companion only ever closes paths", () => {
+    const via = (host: string, p: string) => decideHostRouting(host, p, withCompanion, "cockpit.example.com");
+    expect(via("newton.example.com", "/login")).toEqual({ kind: "notFound" });
+    expect(via("newton.example.com", "/artifacts/x")).toEqual({ kind: "notFound" });
+    expect(via("newton.example.com", "/public/agents/1")).toEqual({ kind: "notFound" });
+    expect(via("old-123.run.app", "/chat")).toEqual(decideHostRouting("old-123.run.app", "/chat", withCompanion));
+    expect(via("old-123.run.app", "/chat").kind).toBe("redirect");
+    expect(via("newton-intern.example.com", "/chat")).toEqual({ kind: "notFound" });
+    expect(via("newton-intern.example.com", "/artifacts/x")).toEqual({ kind: "companionArtifact", name: "x" });
+  });
+
+  it("Host being the companion applies the companion rules whatever the forwarded host says", () => {
+    expect(comp("/chat", "newton-intern.example.com")).toEqual({ kind: "notFound" });
+    expect(comp("/chat")).toEqual({ kind: "notFound" });
+    expect(comp("/artifacts/x", "newton.example.com")).toEqual({ kind: "companionArtifact", name: "x" });
   });
 
   it("companion rules work without a public host", () =>

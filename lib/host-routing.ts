@@ -19,8 +19,9 @@ import { type Locale, locales } from "@/i18n/config";
  *                         nothing else. Everything not explicitly allowed
  *                         answers 404 there. A request also counts as a
  *                         companion request when X-Forwarded-Host names this
- *                         host; a forwarded host can switch the rules ON, never
- *                         off.
+ *                         host, but then it only ever gets stricter: what the
+ *                         Host alone would close or redirect stays so, and the
+ *                         companion rules apply on top. It never opens a path.
  *   the companion key     the shared secret the companion proxy presents. It is
  *                         server-only (a secret env var) and read in lib/companion/server.ts and
  *                         nowhere else.
@@ -30,7 +31,9 @@ import { type Locale, locales } from "@/i18n/config";
  * whenever EXULU_COMPANION_HOST is set, independent of EXULU_PUBLIC_HOST.
  *
  * Deployment notes: the companion host needs AUTH_TRUST_HOST=true so NextAuth
- * derives its URLs from the request host. COMPANION_S3_* belongs to Uppy
+ * derives its URLs from the request host. With EXULU_COMPANION_HOST set,
+ * knownHosts is non-null, so NextAuth answers only on the configured hosts and
+ * AUTH_TRUST_HOST=true is required. COMPANION_S3_* belongs to Uppy
  * uploads and is unrelated to anything here.
  *
  * The 404 on the public host is the point of the split, not a nicety. The
@@ -134,20 +137,27 @@ function decideCompanion(pathname: string): HostDecision {
   }
   if (!under(pathname, "/artifacts")) return { kind: "notFound" };
 
-  const segments = pathname.split("/").filter(Boolean);
-  // /artifacts/<name>, plus the two sub-routes the page itself calls.
-  if (segments.length < 2 || segments.length > 3) return { kind: "notFound" };
-  if (segments.length === 3 && segments[2] !== "identity" && segments[2] !== "content") {
+  // Exact shapes only: /artifacts/<name>[/identity|/content], one optional
+  // trailing slash, no empty segments.
+  const rest = pathname.slice("/artifacts/".length).replace(/\/$/, "");
+  const parts = rest.split("/");
+  if (parts.length > 2) return { kind: "notFound" };
+  if (parts.length === 2 && parts[1] !== "identity" && parts[1] !== "content") {
     return { kind: "notFound" };
   }
   let name: string;
   try {
-    name = decodeURIComponent(segments[1]!);
+    name = decodeURIComponent(parts[0]!);
   } catch {
     return { kind: "notFound" };
   }
+  // The name ends up in a backend URL that carries the companion key. Real
+  // share names are slugs; anything else (slashes, dot segments) is closed.
+  if (!/^[A-Za-z0-9._-]+$/.test(name) || name === "." || name === "..") {
+    return { kind: "notFound" };
+  }
   // "open" is the internal viewer, not an artifact name.
-  if (!name || name === "open") return { kind: "notFound" };
+  if (name === "open") return { kind: "notFound" };
   return { kind: "companionArtifact", name };
 }
 
@@ -157,8 +167,24 @@ export function decideHostRouting(
   config: HostRoutingConfig,
   forwardedHost?: string | null,
 ): HostDecision {
+  if (config.companionHost && normalizeHost(host) === config.companionHost) {
+    return decideCompanion(pathname);
+  }
+  const hostOnly = decideByHost(host, pathname, config);
+  if (!isCompanionRequest(host, forwardedHost, config)) return hostOnly;
+  // Companion only by X-Forwarded-Host: that header is client-influenced, so
+  // it may only close paths. Whatever the Host alone closes or redirects stays
+  // so; otherwise the companion rules decide.
+  if (hostOnly.kind === "notFound" || hostOnly.kind === "redirect") return hostOnly;
+  return decideCompanion(pathname);
+}
+
+function decideByHost(
+  host: string | null | undefined,
+  pathname: string,
+  config: HostRoutingConfig,
+): HostDecision {
   const { publicHost, internalHost, redirectHosts } = config;
-  if (isCompanionRequest(host, forwardedHost, config)) return decideCompanion(pathname);
 
   // The proxy did not see /api before the companion host existed; keep that.
   if (isApiPath(pathname)) return { kind: "next" };
