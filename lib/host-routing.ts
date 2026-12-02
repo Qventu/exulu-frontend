@@ -21,8 +21,8 @@ import { type Locale, locales } from "@/i18n/config";
  *                         companion request when X-Forwarded-Host names this
  *                         host; a forwarded host can switch the rules ON, never
  *                         off.
- *   EXULU_COMPANION_KEY   the shared secret the companion proxy presents. It is
- *                         server-only and read in lib/companion/server.ts and
+ *   the companion key     the shared secret the companion proxy presents. It is
+ *                         server-only (a secret env var) and read in lib/companion/server.ts and
  *                         nowhere else.
  *
  * With EXULU_PUBLIC_HOST unset the public/internal/redirect rules do not apply

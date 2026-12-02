@@ -172,7 +172,7 @@ describe("proxy host routing", () => {
     vi.stubEnv("EXULU_PUBLIC_HOST", "");
     const { NextRequest } = await import("next/server");
     const { default: proxy } = await import("./proxy");
-    const res = proxy(
+    const res = await proxy(
       new NextRequest("https://anything.example.com/chat", { headers: { host: "anything.example.com" } }),
     );
     expect(res.status).toBe(200);
@@ -180,3 +180,83 @@ describe("proxy host routing", () => {
     expect(res.headers.get("location")).toBeNull();
   });
 });
+
+/**
+ * The companion host: only released artifacts get through, everything else is
+ * a 404. The backend is stubbed; what is under test is that the proxy asks,
+ * fails closed, and never lets the key out.
+ */
+describe("proxy companion host", () => {
+  const KEY = "k".repeat(32);
+  const ENV = {
+    EXULU_PUBLIC_HOST: "newton.example.com",
+    EXULU_INTERNAL_HOST: "newton-intern.example.com",
+    EXULU_COMPANION_HOST: "cockpit.example.com",
+    EXULU_COMPANION_KEY: KEY,
+    BACKEND: "http://backend.test",
+  };
+
+  const run = async (host: string, path: string, backendStatus = 204) => {
+    for (const [key, value] of Object.entries(ENV)) vi.stubEnv(key, value);
+    const fetchStub = vi.fn(async () => ({ status: backendStatus }) as Response);
+    vi.stubGlobal("fetch", fetchStub);
+    const { NextRequest } = await import("next/server");
+    const { default: proxy } = await import("./proxy");
+    const res = await proxy(new NextRequest(`https://${host}${path}`, { headers: { host } }));
+    return { res, fetchStub };
+  };
+
+  const expectNoKey = async (res: Response) => {
+    expect(await res.clone().text()).not.toContain(KEY);
+    for (const value of res.headers.values()) expect(value).not.toContain(KEY);
+  };
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it("lets a released artifact through and allows its origin in connect-src", async () => {
+    const { res, fetchStub } = await run("cockpit.example.com", "/artifacts/sea-cockpit-pch");
+    expect(res.status).toBe(200);
+    expect(fetchStub).toHaveBeenCalledTimes(1);
+    const csp = res.headers.get("content-security-policy")!;
+    const connect = csp.split("; ").find((d) => d.startsWith("connect-src "))!;
+    expect(connect.split(" ")).toContain("https://cockpit.example.com");
+    await expectNoKey(res);
+  });
+
+  it("answers 404 without a login redirect when the share is not released", async () => {
+    const { res } = await run("cockpit.example.com", "/artifacts/sea-cockpit-pch", 404);
+    expect(res.status).toBe(404);
+    expect(await res.clone().text()).toBe("Not found");
+    expect(res.headers.get("location")).toBeNull();
+    await expectNoKey(res);
+  });
+
+  it("answers 404 for everything else without asking the backend", async () => {
+    for (const path of ["/chat", "/api/config", "/public/agents"]) {
+      const { res, fetchStub } = await run("cockpit.example.com", path);
+      expect(res.status).toBe(404);
+      expect(fetchStub).not.toHaveBeenCalled();
+      await expectNoKey(res);
+    }
+  });
+
+  it("lets the sign-in routes through without asking the backend", async () => {
+    for (const path of ["/api/auth/session", "/login"]) {
+      const { res, fetchStub } = await run("cockpit.example.com", path);
+      expect(res.status).toBe(200);
+      expect(fetchStub).not.toHaveBeenCalled();
+      await expectNoKey(res);
+    }
+  });
+
+  it("leaves API responses on the internal host untouched", async () => {
+    const { res, fetchStub } = await run("newton-intern.example.com", "/api/config");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-security-policy")).toBeNull();
+    expect(fetchStub).not.toHaveBeenCalled();
+  });
+});
+

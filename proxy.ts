@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { LOCALE_COOKIE, defaultLocale, locales, type Locale } from './i18n/config';
-import { decideHostRouting, localeFromSearch, readHostRoutingConfig } from './lib/host-routing';
+import {
+    decideHostRouting,
+    isApiPath,
+    isCompanionRequest,
+    localeFromSearch,
+    readHostRoutingConfig,
+} from './lib/host-routing';
+import { companionOrigin, isReleasedExternally } from './lib/companion/server';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -37,7 +44,7 @@ function feedbackOrigin(): string {
     }
 }
 
-export function buildCsp(): string {
+export function buildCsp(options: { companionOrigin?: string | null } = {}): string {
     const backend = backendOrigin();
     const s3 = s3Origin();
     const redis = redisOrigin();
@@ -78,6 +85,10 @@ export function buildCsp(): string {
         redis,
         s3,
         feedback,
+        // An artifact runs in an opaque-origin sandbox, where 'self' cannot be
+        // relied on for its /graphql calls; on the companion host they go to
+        // the companion origin.
+        options.companionOrigin,
         isDev && 'ws:',
         isDev && 'wss:',
     ].filter(Boolean).join(' ');
@@ -134,23 +145,37 @@ export function buildCsp(): string {
     ].join('; ');
 }
 
-export default function proxy(request: NextRequest) {
+export default async function proxy(request: NextRequest) {
     // Which part of the product this hostname serves (lib/host-routing.ts).
-    // Decided on the Host header alone: it is what the platform routed on,
-    // whereas X-Forwarded-Host can be supplied by the caller, and this decision
-    // is what keeps the internal application off the public hostname.
+    // Decided on the Host header; X-Forwarded-Host is passed too, but it can
+    // only switch the companion rules ON, never off.
+    const hostRoutingConfig = readHostRoutingConfig();
+    const host = request.headers.get('host');
+    const forwardedHost = request.headers.get('x-forwarded-host');
     const routing = decideHostRouting(
-        request.headers.get('host'),
+        host,
         request.nextUrl.pathname,
-        readHostRoutingConfig(),
+        hostRoutingConfig,
+        forwardedHost,
     );
+    const companion = isCompanionRequest(host, forwardedHost, hostRoutingConfig);
+    const csp = () => buildCsp({ companionOrigin: companion ? companionOrigin() : null });
 
-    if (routing.kind === 'notFound') {
+    // Fail closed: anything but an explicit release answers 404, never a
+    // login redirect.
+    if (
+        routing.kind === 'notFound' ||
+        (routing.kind === 'companionArtifact' && !(await isReleasedExternally(routing.name)))
+    ) {
         return new NextResponse('Not found', {
             status: 404,
-            headers: { 'Content-Security-Policy': buildCsp() },
+            headers: { 'Content-Security-Policy': csp() },
         });
     }
+
+    // API responses are not given a CSP or locale handling here, as before the
+    // matcher started to include /api.
+    if (isApiPath(request.nextUrl.pathname)) return NextResponse.next();
 
     if (routing.kind === 'redirect') {
         // Path and query travel along, so a link sent out under the old
@@ -205,13 +230,13 @@ export default function proxy(request: NextRequest) {
         });
     }
 
-    response.headers.set('Content-Security-Policy', buildCsp());
+    response.headers.set('Content-Security-Policy', csp());
 
     return response;
 }
 
 export const config = {
     matcher: [
-        '/((?!api|_next/static|_next/image|favicon.ico).*)',
+        '/((?!_next/static|_next/image|favicon.ico).*)',
     ],
 };
