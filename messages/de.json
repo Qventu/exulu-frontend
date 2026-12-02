@@ -267,16 +267,6 @@
       }
     },
     "external": {
-      "searchPlaceholder": "Nach E-Mail suchen…",
-      "columns": {
-        "email": "E-Mail",
-        "team": "Team",
-        "artifacts": "Freigegebene Artefakte",
-        "lastLogin": "Letzter Login"
-      },
-      "never": "Nie",
-      "empty": "Noch keine externen Nutzer.",
-      "addExternalUser": "Externen Nutzer hinzufügen",
       "add": {
         "title": "Externen Nutzer hinzufügen",
         "description": "Externe Nutzer melden sich auf dem Companion-Server mit E-Mail und Passwort an. Sie sehen nur, was für ihr Team freigegeben ist.",
@@ -299,7 +289,17 @@
           "roleMissing": "Die Rolle „external“ existiert auf dieser Instanz nicht.",
           "exists": "Ein Konto mit dieser E-Mail existiert bereits."
         }
-      }
+      },
+      "searchPlaceholder": "Nach E-Mail suchen…",
+      "columns": {
+        "email": "E-Mail",
+        "team": "Team",
+        "artifacts": "Freigegebene Artefakte",
+        "lastLogin": "Letzter Login"
+      },
+      "never": "Nie",
+      "empty": "Noch keine externen Nutzer.",
+      "addExternalUser": "Externen Nutzer hinzufügen"
     }
   },
   "agentSelection": {
@@ -2134,6 +2134,44 @@
     "queueInputs": "Eingaben",
     "queueNoInputs": "Keine Eingaben",
     "copyId": "ID kopieren"
+  },
+  "companion": {
+    "title": "Companion-Server",
+    "description": "Macht ausgewählte Artefakte außerhalb deines Netzwerks erreichbar.",
+    "checkConnection": "Verbindung prüfen",
+    "loadFailed": "Der Status des Companion-Servers konnte nicht geladen werden.",
+    "needsLicence": "Die externe Freigabe setzt die RBAC-Lizenz voraus.",
+    "notConfigured": {
+      "heading": "Nicht eingerichtet",
+      "body": "Ein Companion-Server macht ausgewählte Artefakte außerhalb deines Netzwerks erreichbar. Sonst wird nichts von dieser Instanz sichtbar.",
+      "step1": "Auf einem öffentlichen Server ausführen:",
+      "step1Command": "./deploy.sh {hostname}",
+      "step2": "Auf dieser Instanz setzen (Backend und Frontend):",
+      "step2Host": "EXULU_COMPANION_HOST={hostname}",
+      "step2Key": "EXULU_COMPANION_KEY={key}",
+      "step3": "Neu starten, dann"
+    },
+    "unreachable": {
+      "heading": "Nicht erreichbar · {host}",
+      "body": "Der Companion-Server antwortet nicht. Prüfe, ob er läuft und ob {host} auf ihn zeigt. Ein falscher Schlüssel sieht genauso aus, prüfe also, ob der Schlüssel auf beiden Seiten derselbe ist."
+    },
+    "noTunnel": {
+      "heading": "Kein Tunnel · {host}",
+      "body": "Der Companion-Server antwortet, erreicht aber diese Instanz nicht. Prüfe den Tunnel-Container neben dieser Instanz."
+    },
+    "connected": "Verbunden · {host} · geprüft {time} · v{version}",
+    "released": {
+      "heading": "Extern freigegeben ({count})",
+      "team": "Team {name} ({users, plural, one {# Nutzer} other {# Nutzer}})",
+      "copyUrl": "URL kopieren",
+      "off": "Aus",
+      "footer": "Von außen erreichbar ist nur, was in dieser Liste steht.",
+      "empty": "Nichts ist extern freigegeben.",
+      "offTitle": "Externe Freigabe von {name} beenden?",
+      "offDescription": "Das Artefakt ist auf dem Companion-Server sofort nicht mehr erreichbar. Die Freigabe innerhalb dieser Instanz bleibt unverändert.",
+      "offConfirm": "Ausschalten",
+      "offFailed": "Die externe Freigabe konnte nicht ausgeschaltet werden"
+    }
   },
   "evals": {
     "cases": {
@@ -4027,6 +4065,7 @@
     "budgets": "Budgets",
     "chat": "Chat",
     "collapseSidebar": "Seitenleiste einklappen — ⌘B",
+    "companion": "Companion-Server",
     "configuration": "Theme",
     "error": {
       "description": "Beim Laden der Navigation ist ein Fehler aufgetreten. Bitte laden Sie die Seite neu.",

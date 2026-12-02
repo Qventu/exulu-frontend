@@ -267,16 +267,6 @@
       }
     },
     "external": {
-      "searchPlaceholder": "Search by email…",
-      "columns": {
-        "email": "Email",
-        "team": "Team",
-        "artifacts": "Released artifacts",
-        "lastLogin": "Last login"
-      },
-      "never": "Never",
-      "empty": "No external users yet.",
-      "addExternalUser": "Add external user",
       "add": {
         "title": "Add external user",
         "description": "External users sign in on the companion server with email and password. They see only what is released to their team.",
@@ -299,7 +289,17 @@
           "roleMissing": "The role “external” does not exist on this instance.",
           "exists": "An account with this email already exists."
         }
-      }
+      },
+      "searchPlaceholder": "Search by email…",
+      "columns": {
+        "email": "Email",
+        "team": "Team",
+        "artifacts": "Released artifacts",
+        "lastLogin": "Last login"
+      },
+      "never": "Never",
+      "empty": "No external users yet.",
+      "addExternalUser": "Add external user"
     }
   },
   "agentSelection": {
@@ -2134,6 +2134,44 @@
     "queueInputs": "Inputs",
     "queueNoInputs": "No inputs",
     "copyId": "Copy ID"
+  },
+  "companion": {
+    "title": "Companion server",
+    "description": "Makes selected artifacts reachable outside your network.",
+    "checkConnection": "Check connection",
+    "loadFailed": "Could not load the companion status.",
+    "needsLicence": "External release requires the RBAC licence.",
+    "notConfigured": {
+      "heading": "Not set up",
+      "body": "A companion server makes selected artifacts reachable outside your network. Nothing else on this instance becomes visible.",
+      "step1": "Run on a public server:",
+      "step1Command": "./deploy.sh {hostname}",
+      "step2": "Set on this instance (backend and frontend):",
+      "step2Host": "EXULU_COMPANION_HOST={hostname}",
+      "step2Key": "EXULU_COMPANION_KEY={key}",
+      "step3": "Restart, then"
+    },
+    "unreachable": {
+      "heading": "Not reachable · {host}",
+      "body": "The companion server does not answer. Check that it is running and that {host} points to it. A wrong key looks the same, so check that the key is the same on both sides."
+    },
+    "noTunnel": {
+      "heading": "No tunnel · {host}",
+      "body": "The companion server answers but cannot reach this instance. Check the tunnel container next to this instance."
+    },
+    "connected": "Connected · {host} · checked {time} · v{version}",
+    "released": {
+      "heading": "Released externally ({count})",
+      "team": "Team {name} ({users, plural, one {# user} other {# users}})",
+      "copyUrl": "Copy URL",
+      "off": "Off",
+      "footer": "Only what is in this list is reachable from outside.",
+      "empty": "Nothing is released externally.",
+      "offTitle": "Stop external release of {name}?",
+      "offDescription": "The artifact stops being reachable on the companion server at once. Its sharing inside this instance stays as it is.",
+      "offConfirm": "Turn off",
+      "offFailed": "Could not turn off the external release"
+    }
   },
   "evals": {
     "cases": {
@@ -4027,6 +4065,7 @@
     "budgets": "Budgets",
     "chat": "Chat",
     "collapseSidebar": "Collapse sidebar — ⌘B",
+    "companion": "Companion server",
     "configuration": "Theme",
     "error": {
       "description": "Something went wrong loading the navigation. Please refresh the page.",

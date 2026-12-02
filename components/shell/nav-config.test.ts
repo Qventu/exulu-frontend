@@ -82,6 +82,7 @@ describe("the table itself (§1.2)", () => {
       "analytics",
       "variables",
       "configuration",
+      "companion",
       "send-feedback",
       "settings",
     ]);
@@ -254,7 +255,7 @@ describe("persona matrix (§1.3)", () => {
     expect(sidebarIds).not.toContain("settings");
   });
 
-  it("super admin: everything (all 23 rows with full config)", () => {
+  it("super admin: everything (all 24 rows with full config)", () => {
     expect(ids(superAdmin, fullConfig)).toEqual(
       NAV_ENTRIES.map((entry) => entry.id),
     );
@@ -269,11 +270,11 @@ describe("persona matrix (§1.3)", () => {
     ]);
     expect(tree.suppressGroupHeaders).toBe(false);
     // Administration after the keys/feedback moves: users, models, budgets,
-    // analytics, variables, configuration.
+    // analytics, variables, configuration, companion.
     expect(
       tree.groups.find((group) => group.group === "administration")?.entries
         .length,
-    ).toBe(6);
+    ).toBe(7);
     expect(
       tree.groups
         .find((group) => group.group === "build")
