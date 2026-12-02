@@ -5,7 +5,8 @@
     "tabs": {
       "users": "Users",
       "roles": "Roles",
-      "teams": "Teams"
+      "teams": "Teams",
+      "external": "External"
     },
     "users": {
       "searchPlaceholder": "Search by email…",
@@ -264,6 +265,18 @@
         "filteredTitle": "No teams match",
         "filteredDescription": "Try a different search."
       }
+    },
+    "external": {
+      "searchPlaceholder": "Search by email…",
+      "columns": {
+        "email": "Email",
+        "team": "Team",
+        "artifacts": "Released artifacts",
+        "lastLogin": "Last login"
+      },
+      "never": "Never",
+      "empty": "No external users yet.",
+      "addExternalUser": "Add external user"
     }
   },
   "agentSelection": {
@@ -6128,7 +6141,10 @@
       "notConnected": "The companion server is not connected.",
       "openSettings": "Open companion server settings",
       "needsTeam": "External release requires at least one team under “Who can access”.",
-      "needsLicence": "External release requires the RBAC licence."
+      "needsLicence": "External release requires the RBAC licence.",
+      "onlySuperAdmin": "This artifact is released externally. Only a super admin can change that release.",
+      "endsOnSave": "This artifact is released externally. Saving with this access mode ends the external release.",
+      "bulkEnds": "Externally released artifacts in this selection will no longer be released."
     },
     "sharingSaved": "Sharing updated",
     "sharingFailed": "Could not update sharing",

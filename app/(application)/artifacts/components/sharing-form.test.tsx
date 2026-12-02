@@ -1,6 +1,11 @@
-import { describe, expect, test } from "vitest";
+// @vitest-environment jsdom
+import { cleanup, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, describe, expect, test } from "vitest";
 
-import { EMPTY_RBAC, sharingPayload } from "./sharing-form";
+import enMessages from "@/messages/en.json";
+
+import { EMPTY_RBAC, SharingForm, sharingPayload } from "./sharing-form";
 
 describe("sharingPayload", () => {
   test("sharingPayload omits agent_slots outside regular mode", () => {
@@ -21,3 +26,23 @@ describe("sharingPayload external_access", () => {
   test("moving a share off login clears the release in the same request", () =>
     expect(sharingPayload({ ...regular, authMode: "public", externalAccess: true }).external_access).toBe(false));
 });
+
+describe("SharingForm release notice", () => {
+  const base = { authMode: "public", expiry: "never", rightsMode: "public", rbac: EMPTY_RBAC, agentSlots: [], password: "" } as any;
+  const mount = (value: any) =>
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <SharingForm value={value} onChange={() => {}} shareName="x" />
+      </NextIntlClientProvider>,
+    );
+  const text = "This artifact is released externally. Saving with this access mode ends the external release.";
+  test("a released share moved off login says the release ends", () => {
+    mount({ ...base, externalAccess: true });
+    expect(screen.getByText(text)).toBeTruthy();
+    cleanup();
+    mount({ ...base, externalAccess: false });
+    expect(screen.queryByText(text)).toBeNull();
+  });
+});
+
+afterEach(cleanup);

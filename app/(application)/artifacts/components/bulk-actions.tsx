@@ -29,7 +29,7 @@ import { Label } from "@/components/ui/label";
 import type { ShareAuthMode, ShareRbac } from "@/lib/api/shared-artifacts";
 
 import { manageable, type BulkResult } from "../bulk";
-import { addTags, applySharing, deleteArtifacts, moveToCollection, removeTags, setArchived } from "../bulk-ops";
+import { addTags, applySharing, bulkSharingBlocker, bulkSharingClearsRelease, deleteArtifacts, moveToCollection, removeTags, setArchived } from "../bulk-ops";
 import type { ArtifactListItem } from "../items";
 import { CollectionField } from "./collection-field";
 import { asRightsMode, EMPTY_RBAC, RIGHTS_MODES, type RightsMode } from "./sharing-form";
@@ -210,6 +210,7 @@ function TagsDialog({ items, mode, tags, onOpenChange, onDone }: TagsDialogProps
 
 function BulkSharingDialog({ items, onOpenChange, onDone }: BulkDialogProps) {
   const t = useTranslations("artifacts");
+  const tr = useTranslations("artifacts.externalRelease");
   // No access mode is preselected: Save does nothing until one is chosen, so
   // opening the dialog and confirming can never change a whole selection.
   const [authMode, setAuthMode] = React.useState<ShareAuthMode | null>(null);
@@ -227,7 +228,9 @@ function BulkSharingDialog({ items, onOpenChange, onDone }: BulkDialogProps) {
     setRbac(EMPTY_RBAC);
   }, [open]);
 
-  const incomplete = authMode === null || (authMode === "password" && !password);
+  const blocker = authMode ? bulkSharingBlocker({ authMode, rightsMode, rbac }) : null;
+  const clearsRelease = authMode ? bulkSharingClearsRelease({ authMode, rightsMode }) : false;
+  const incomplete = authMode === null || (authMode === "password" && !password) || blocker !== null;
   const submit = () => items && authMode && !incomplete && void run(() => applySharing(items, { authMode, password, rightsMode, rbac }));
 
   return (
@@ -273,6 +276,9 @@ function BulkSharingDialog({ items, onOpenChange, onDone }: BulkDialogProps) {
               />
             </div>
           )}
+          {blocker && <p className="text-xs text-destructive">{tr("needsTeam")}</p>}
+          {/* The selection data does not say which items are released, so the notice shows for every such choice. */}
+          {clearsRelease && <p className="text-xs text-muted-foreground">{tr("bulkEnds")}</p>}
           {items ? <TargetNote items={items} /> : null}
         </div>
         <DialogFooter>

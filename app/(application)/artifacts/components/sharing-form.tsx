@@ -67,6 +67,7 @@ export interface SharingFormProps {
 
 export function SharingForm({ value, onChange, hasPassword = false, currentExpiry = null, initialRbac = EMPTY_RBAC, disabled = false, isApp = false, shareName }: SharingFormProps) {
   const t = useTranslations("artifacts");
+  const tr = useTranslations("artifacts.externalRelease");
   const set = (patch: Partial<SharingValue>) => onChange({ ...value, ...patch });
 
   const expiryOptions: Array<{ id: Expiry; label: string }> = [
@@ -108,6 +109,10 @@ export function SharingForm({ value, onChange, hasPassword = false, currentExpir
           ))}
         </div>
       </div>
+
+      {shareName !== undefined && value.externalAccess === true && value.authMode !== "regular" && (
+        <p className="text-xs text-destructive">{tr("endsOnSave")}</p>
+      )}
 
       {value.authMode === "regular" && (
         <>

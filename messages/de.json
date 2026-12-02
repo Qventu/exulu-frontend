@@ -5,7 +5,8 @@
     "tabs": {
       "users": "Benutzer",
       "roles": "Rollen",
-      "teams": "Teams"
+      "teams": "Teams",
+      "external": "Extern"
     },
     "users": {
       "searchPlaceholder": "Nach E-Mail suchen…",
@@ -264,6 +265,18 @@
         "filteredTitle": "Keine Teams gefunden",
         "filteredDescription": "Andere Suche versuchen."
       }
+    },
+    "external": {
+      "searchPlaceholder": "Nach E-Mail suchen…",
+      "columns": {
+        "email": "E-Mail",
+        "team": "Team",
+        "artifacts": "Freigegebene Artefakte",
+        "lastLogin": "Letzter Login"
+      },
+      "never": "Nie",
+      "empty": "Noch keine externen Nutzer.",
+      "addExternalUser": "Externen Nutzer hinzufügen"
     }
   },
   "agentSelection": {
@@ -6128,7 +6141,10 @@
       "notConnected": "Der Companion-Server ist nicht verbunden.",
       "openSettings": "Companion-Server-Einstellungen öffnen",
       "needsTeam": "Für die externe Freigabe ist mindestens ein Team unter „Wer Zugriff hat“ nötig.",
-      "needsLicence": "Für die externe Freigabe ist die RBAC-Lizenz nötig."
+      "needsLicence": "Für die externe Freigabe ist die RBAC-Lizenz nötig.",
+      "onlySuperAdmin": "Dieses Artefakt ist extern freigegeben. Nur ein Super-Admin kann diese Freigabe ändern.",
+      "endsOnSave": "Dieses Artefakt ist extern freigegeben. Mit diesem Zugriffsmodus endet die externe Freigabe beim Speichern.",
+      "bulkEnds": "Extern freigegebene Artefakte in dieser Auswahl sind danach nicht mehr extern freigegeben."
     },
     "sharingSaved": "Freigabe aktualisiert",
     "sharingFailed": "Freigabe konnte nicht aktualisiert werden",

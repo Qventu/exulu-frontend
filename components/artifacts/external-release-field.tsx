@@ -31,7 +31,17 @@ export function ExternalReleaseField({ shareName, value, onChange, blocker, disa
   const licensed = React.useContext(ConfigContext)?.entitlements?.rbac === true;
   const { status } = useCompanionStatus(viewerIsSuperAdmin);
 
-  if (!viewerIsSuperAdmin) return null;
+  if (!viewerIsSuperAdmin) {
+    // The blocker and the reason for it are for everyone: Save is disabled
+    // for them too. They cannot change the release, so nothing is auto-sent.
+    if (blocker !== "needs_team" && !value) return null;
+    return (
+      <div className="space-y-1">
+        {blocker === "needs_team" && <p className="text-xs text-destructive">{t("needsTeam")}</p>}
+        {value && <p className="text-xs text-muted-foreground">{t("onlySuperAdmin")}</p>}
+      </div>
+    );
+  }
 
   const connected = status?.state === "connected";
   const id = "artifact-external-release";
@@ -40,7 +50,7 @@ export function ExternalReleaseField({ shareName, value, onChange, blocker, disa
     <div className="space-y-2">
       <div className="flex items-center justify-between gap-4">
         <Label htmlFor={id}>{t("label")}</Label>
-        <Switch id={id} checked={value} onCheckedChange={onChange} disabled={disabled || !connected || !licensed} />
+        <Switch id={id} checked={value} onCheckedChange={onChange} disabled={disabled || (!value && (!connected || !licensed))} />
       </div>
       {!licensed ? (
         <p className="text-xs text-muted-foreground">{t("needsLicence")}</p>

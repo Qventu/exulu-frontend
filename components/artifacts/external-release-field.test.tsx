@@ -67,4 +67,20 @@ describe("ExternalReleaseField", () => {
     mount({ value: true, blocker: "needs_team" });
     expect(screen.getByText("External release requires at least one team under “Who can access”.")).toBeTruthy();
   });
+
+  test("a non-super-admin still hears why saving is blocked, and that only a super admin can change the release", () => {
+    mount({ superAdmin: false, value: true, blocker: "needs_team" });
+    expect(screen.getByText("External release requires at least one team under “Who can access”.")).toBeTruthy();
+    expect(screen.getByText("This artifact is released externally. Only a super admin can change that release.")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(hook.useCompanionStatus.mock.calls.every((c) => c[0] === false)).toBe(true);
+  });
+
+  test("a release can be switched off while the server is not connected, but not on", () => {
+    mount({ status: unreachable, value: true });
+    expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(false);
+    cleanup();
+    mount({ status: unreachable, value: false });
+    expect((screen.getByRole("switch") as HTMLButtonElement).disabled).toBe(true);
+  });
 });
