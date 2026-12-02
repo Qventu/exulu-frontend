@@ -44,11 +44,11 @@ export default async function ArtifactPage({
       redirect(`/login?destination=/artifacts/${encodeURIComponent(artifact_name)}`);
     }
     const session: any = await getServerSession(await getAuthOptions());
+    const jwt = session?.user?.jwt as string | undefined;
+    if (!jwt) return <Centered title="You don't have access to this artifact" />;
     if ((await companionGate(await headers(), session?.user?.email)) === "denied") {
       return <Centered title="You don't have access to this artifact" />;
     }
-    const jwt = session?.user?.jwt as string | undefined;
-    if (!jwt) return <Centered title="You don't have access to this artifact" />;
     credHeaders["Authorization"] = `Bearer ${jwt}`;
   } else if (meta.auth_mode === "password") {
     const pw = (await cookies()).get(`share_pw_${artifact_name}`)?.value;

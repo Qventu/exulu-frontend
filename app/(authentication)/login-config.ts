@@ -23,3 +23,18 @@ export function loginConfigFor(env: Record<string, string | undefined>, companio
     public_auth: { otp_available: !!env.EMAIL_SERVER_HOST },
   };
 }
+
+/**
+ * Icon, touch icon and cover image of the login shell. On the companion host
+ * only same-origin assets: the backend address must not reach external visitors.
+ */
+export function loginAssetsFor(env: Record<string, string | undefined>, companion: boolean) {
+  if (companion) {
+    return { icon: "/favicon.ico", appleTouchIcon: undefined, cover: undefined };
+  }
+  return {
+    icon: env.BACKEND + "/favicon.png",
+    appleTouchIcon: env.BACKEND + "/favicon.png",
+    cover: env.BACKEND ? `${env.BACKEND}/cover.jpg` : undefined,
+  } as { icon: string; appleTouchIcon: string | undefined; cover: string | undefined };
+}

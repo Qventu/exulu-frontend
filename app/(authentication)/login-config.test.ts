@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { loginConfigFor } from "./login-config";
+import { loginConfigFor, loginAssetsFor } from "./login-config";
 
 const env = {
   AUTH_MODE: "otp",
@@ -22,7 +22,7 @@ describe("loginConfigFor", () => {
     expect(c.google_client_id).toBe("g");
     expect(c.auth_mode).toBe("otp");
     expect(c.public_auth).toEqual({ otp_available: true });
-    expect(typeof c.microsoft_enabled).toBe("boolean");
+    expect(c.microsoft_enabled).toBe(true);
   });
 
   test("other hosts: empty env gives empty strings and false", () => {
@@ -43,5 +43,27 @@ describe("loginConfigFor", () => {
       auth_mode: "password",
       public_auth: { otp_available: false },
     });
+  });
+});
+
+describe("loginAssetsFor", () => {
+  test("other hosts: the backend URLs as before", () => {
+    expect(loginAssetsFor({ BACKEND: "http://b" }, false)).toEqual({
+      icon: "http://b/favicon.png",
+      appleTouchIcon: "http://b/favicon.png",
+      cover: "http://b/cover.jpg",
+    });
+    expect(loginAssetsFor({}, false)).toEqual({
+      icon: "undefined/favicon.png",
+      appleTouchIcon: "undefined/favicon.png",
+      cover: undefined,
+    });
+  });
+
+  test("companion host: same-origin icon only, no absolute URL, no backend", () => {
+    const a = loginAssetsFor({ BACKEND: "http://b" }, true);
+    expect(a).toEqual({ icon: "/favicon.ico", appleTouchIcon: undefined, cover: undefined });
+    expect(JSON.stringify(a)).not.toContain("http");
+    expect(JSON.stringify(a)).not.toContain("b/");
   });
 });

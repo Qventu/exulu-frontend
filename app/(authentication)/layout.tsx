@@ -31,7 +31,7 @@ import { configApi } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
 import { AuthShell } from "./components/auth-shell";
-import { loginConfigFor } from "./login-config";
+import { loginAssetsFor, loginConfigFor } from "./login-config";
 
 // viewport-fit=cover so env(safe-area-inset-*) resolves on notched devices —
 // the AuthShell footer pads itself with it (responsive.md V3).
@@ -53,14 +53,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     readHostRoutingConfig(),
   );
   const config = loginConfigFor(process.env, companion);
+  const assets = loginAssetsFor(process.env, companion);
 
   const themeConfig = await configApi.theme();
 
   return (
     <html lang={locale} suppressHydrationWarning>
       <head>
-        <link rel="icon" href={process.env.BACKEND + "/favicon.png"} type="image/png" />
-        <link rel="apple-touch-icon" href={process.env.BACKEND + "/favicon.png"} />
+        <link rel="icon" href={assets.icon} />
+        {assets.appleTouchIcon ? <link rel="apple-touch-icon" href={assets.appleTouchIcon} /> : null}
         <link rel="manifest" href="/manifest.webmanifest" />
         <style
           dangerouslySetInnerHTML={{
@@ -95,7 +96,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               disableTransitionOnChange
             >
               <AuthShell
-                coverUrl={process.env.BACKEND ? `${process.env.BACKEND}/cover.jpg` : undefined}
+                coverUrl={assets.cover}
                 termsHref={process.env.TERMS_URL || undefined}
               >
                 {children}
