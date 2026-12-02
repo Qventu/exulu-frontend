@@ -10,22 +10,10 @@
  */
 import { redirect } from "next/navigation";
 import Login from "@/app/(authentication)/login/login";
+import { safeDestination } from "@/lib/auth/safe-destination";
 import { serverSideAuthCheck } from "@/lib/server-side-auth-check";
 
 export const dynamic = "force-dynamic";
-
-function safeDestination(raw: string | undefined): string {
-  if (!raw) return "/";
-  let destination = raw;
-  try {
-    destination = decodeURIComponent(raw);
-  } catch {
-    // keep the raw value — same tolerance as the client side
-  }
-  // Same-origin paths only: must start with "/" but not "//" (protocol-relative).
-  if (!destination.startsWith("/") || destination.startsWith("//")) return "/";
-  return destination;
-}
 
 export default async function LoginPage({
   searchParams,
