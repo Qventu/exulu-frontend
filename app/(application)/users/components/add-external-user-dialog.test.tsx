@@ -39,6 +39,14 @@ vi.mock("@/components/widgets/team-selector", () => ({
   ),
 }));
 
+const seenPasswords: string[] = [];
+vi.mock("@/components/ui/input", () => ({
+  Input: ({ value, ...rest }: { value?: string; id?: string }) => {
+    if (rest.id === "add-external-password") seenPasswords.push(String(value));
+    return <input value={value} {...(rest as object)} readOnly={false} onChange={(rest as { onChange?: never }).onChange} />;
+  },
+}));
+
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 import { AddExternalUserDialog } from "./add-external-user-dialog";
@@ -53,6 +61,7 @@ const show = () =>
 let existing: unknown[] = [];
 
 beforeEach(() => {
+  seenPasswords.length = 0;
   createUser.mockReset().mockResolvedValue({});
   existing = [];
   query.mockReset().mockImplementation(async ({ variables }) => {
@@ -122,5 +131,35 @@ describe("AddExternalUserDialog", () => {
     submit();
     await screen.findByText("The role “external” does not exist on this instance.");
     expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it("does not keep the typed password after the dialog closes", () => {
+    const ui = (open: boolean) => (
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <AddExternalUserDialog open={open} onOpenChange={() => {}} />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(ui(true));
+    fireEvent.change(screen.getByLabelText("Initial password"), {
+      target: { value: "typed-secret-123" },
+    });
+    rerender(ui(false));
+    seenPasswords.length = 0;
+    rerender(ui(true));
+    expect(seenPasswords).not.toContain("typed-secret-123");
+    expect(
+      (screen.getByLabelText("Initial password") as HTMLInputElement).value,
+    ).toBe("Gen3rated!Pass");
+  });
+
+  it("clears email and password after a successful create", async () => {
+    show();
+    fill("anna@porsche.de");
+    submit();
+    await waitFor(() => expect(createUser).toHaveBeenCalled());
+    await waitFor(() =>
+      expect((screen.getByLabelText("Initial password") as HTMLInputElement).value).toBe(""),
+    );
+    expect((screen.getByLabelText("Email") as HTMLInputElement).value).toBe("");
   });
 });

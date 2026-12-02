@@ -64,16 +64,21 @@ export function AddExternalUserDialog({
   const [error, setError] = React.useState<FieldError | null>(null);
   const [submitting, setSubmitting] = React.useState(false);
 
+  const clear = React.useCallback(() => {
+    setEmail("");
+    setTeamId(null);
+    setPassword("");
+    setReveal(false);
+    setError(null);
+    setSubmitting(false);
+  }, []);
+
+  // Nothing typed or generated may outlive the dialog: clear on close, and
+  // generate a fresh password on open.
   React.useEffect(() => {
-    if (open) {
-      setEmail("");
-      setTeamId(null);
-      setPassword(generateSecurePassword());
-      setReveal(false);
-      setError(null);
-      setSubmitting(false);
-    }
-  }, [open]);
+    clear();
+    if (open) setPassword(generateSecurePassword());
+  }, [open, clear]);
 
   const findRoleId = async (): Promise<string | null> => {
     for (let page = 1; page <= MAX_ROLE_PAGES; page++) {
@@ -132,6 +137,7 @@ export function AddExternalUserDialog({
         externalUserInput({ email, password, teamId, roleId, now: new Date() }),
       );
       toast.success(t("success"));
+      clear();
       onOpenChange(false);
     } catch (caught) {
       toast.error(t("failed"), {
