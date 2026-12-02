@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import {
   PUBLIC_ASSET_ROOTS,
   decideHostRouting,
+  isCompanionRequest,
   knownHosts,
   localeFromSearch,
   normalizeHost,
@@ -16,6 +17,7 @@ const config: HostRoutingConfig = {
   publicHost: "newton.example.com",
   internalHost: "newton-intern.example.com",
   redirectHosts: ["old-123.run.app"],
+  companionHost: null,
 };
 
 const on = (host: string, pathname: string) => decideHostRouting(host, pathname, config);
@@ -111,7 +113,7 @@ describe("host routing — former hostnames", () => {
 
 describe("host routing — everything else", () => {
   it("is off entirely without a public host", () => {
-    const off: HostRoutingConfig = { publicHost: null, internalHost: null, redirectHosts: [] };
+    const off: HostRoutingConfig = { publicHost: null, internalHost: null, redirectHosts: [], companionHost: null };
     for (const pathname of ["/", "/chat", "/public/agents"]) {
       expect(decideHostRouting("anything.example.com", pathname, off)).toEqual({ kind: "next" });
     }
@@ -140,6 +142,7 @@ describe("configuration", () => {
       publicHost: "newton.example.com",
       internalHost: "newton-intern.example.com",
       redirectHosts: ["old-123.run.app", "other.run.app"],
+      companionHost: null,
     });
   });
 
@@ -148,7 +151,14 @@ describe("configuration", () => {
       publicHost: null,
       internalHost: null,
       redirectHosts: [],
+      companionHost: null,
     });
+  });
+
+  it("reads the companion host through normalizeHost", () => {
+    expect(readHostRoutingConfig({ EXULU_COMPANION_HOST: " Cockpit.Example.com:443 " }).companionHost).toBe(
+      "cockpit.example.com",
+    );
   });
 
   it("takes the first entry of a forwarded host list", () => {
@@ -162,7 +172,7 @@ describe("configuration", () => {
       "newton-intern.example.com",
       "old-123.run.app",
     ]);
-    expect(knownHosts({ publicHost: null, internalHost: null, redirectHosts: [] }, {})).toBeNull();
+    expect(knownHosts({ publicHost: null, internalHost: null, redirectHosts: [], companionHost: null }, {})).toBeNull();
   });
 });
 
@@ -189,5 +199,62 @@ describe("localeFromSearch", () => {
     for (const value of ["fr", "", null, undefined, "english"]) {
       expect(localeFromSearch(value)).toBeNull();
     }
+  });
+});
+
+describe("host routing — companion host", () => {
+  const withCompanion: HostRoutingConfig = { ...config, companionHost: "cockpit.example.com" };
+  const comp = (p: string, fwd?: string) => decideHostRouting("cockpit.example.com", p, withCompanion, fwd);
+
+  it.each(["/login", "/api/auth/session", "/api/auth/callback/credentials", "/fonts/inter.woff2", "/manifest.webmanifest"])(
+    "companion host serves %s",
+    (p) => expect(comp(p)).toEqual({ kind: "next" }),
+  );
+
+  it("an artifact and its two sub-routes are a release check", () => {
+    expect(comp("/artifacts/sea-cockpit-pch")).toEqual({ kind: "companionArtifact", name: "sea-cockpit-pch" });
+    expect(comp("/artifacts/sea-cockpit-pch/identity")).toEqual({ kind: "companionArtifact", name: "sea-cockpit-pch" });
+    expect(comp("/artifacts/sea-cockpit-pch/content")).toEqual({ kind: "companionArtifact", name: "sea-cockpit-pch" });
+    expect(comp("/artifacts/sea-cockpit-pch/")).toEqual({ kind: "companionArtifact", name: "sea-cockpit-pch" });
+    expect(comp("/artifacts/report%20v2.pdf")).toEqual({ kind: "companionArtifact", name: "report v2.pdf" });
+  });
+
+  it.each([
+    "/", "/chat", "/users", "/companion", "/public/agents", "/artifacts", "/artifacts/", "/artifacts/open",
+    "/artifacts/open/x", "/artifacts/x/content/extra", "/artifacts/x/versions", "/artifacts/%E0%A4%A",
+    "/api/config", "/api/public-auth/ensure-user", "/api/feedback/bug", "/api/skills",
+  ])("companion host closes %s", (p) => expect(comp(p)).toEqual({ kind: "notFound" }));
+
+  it("a forwarded host naming the companion turns its rules on, never off", () => {
+    expect(decideHostRouting("newton-intern.example.com", "/chat", withCompanion, "cockpit.example.com")).toEqual({ kind: "notFound" });
+    expect(decideHostRouting("cockpit.example.com", "/chat", withCompanion, "newton-intern.example.com")).toEqual({ kind: "notFound" });
+  });
+
+  it("companion rules work without a public host", () =>
+    expect(
+      decideHostRouting("cockpit.example.com", "/chat", { publicHost: null, internalHost: null, redirectHosts: [], companionHost: "cockpit.example.com" }),
+    ).toEqual({ kind: "notFound" }));
+
+  it("API paths keep today's behaviour on every other host", () => {
+    expect(on("newton.example.com", "/api/public-auth/ensure-user")).toEqual({ kind: "next" });
+    expect(on("old-123.run.app", "/api/config")).toEqual({ kind: "next" });
+    expect(on("newton-intern.example.com", "/api/config")).toEqual({ kind: "next" });
+  });
+
+  it("other hosts are unchanged when a companion host is configured", () => {
+    expect(decideHostRouting("newton.example.com", "/chat", withCompanion)).toEqual({ kind: "notFound" });
+    expect(decideHostRouting("newton-intern.example.com", "/chat", withCompanion)).toEqual({ kind: "next" });
+    expect(decideHostRouting("newton.example.com", "/", withCompanion)).toEqual({ kind: "rewrite", pathname: "/public/agents" });
+  });
+
+  it("knownHosts lists the companion, also without a public host", () =>
+    expect(
+      knownHosts({ publicHost: null, internalHost: null, redirectHosts: [], companionHost: "cockpit.example.com" }, {}),
+    ).toEqual(["cockpit.example.com"]));
+
+  it("isCompanionRequest reads host and forwarded host, port-insensitive", () => {
+    expect(isCompanionRequest("cockpit.example.com:443", null, withCompanion)).toBe(true);
+    expect(isCompanionRequest("x", "Cockpit.Example.com", withCompanion)).toBe(true);
+    expect(isCompanionRequest("cockpit.example.com", null, { ...withCompanion, companionHost: null })).toBe(false);
   });
 });

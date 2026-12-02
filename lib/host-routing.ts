@@ -13,8 +13,25 @@ import { type Locale, locales } from "@/i18n/config";
  *                         is redirected to whichever of the two hosts owns the
  *                         path, so links sent out earlier keep working.
  *
- * With EXULU_PUBLIC_HOST unset nothing here applies and every host behaves as
- * it always did.
+ *   EXULU_COMPANION_HOST  the hostname of the public companion server, which
+ *                         forwards a fixed set of paths into this app so that
+ *                         external users can open selected shared artifacts and
+ *                         nothing else. Everything not explicitly allowed
+ *                         answers 404 there. A request also counts as a
+ *                         companion request when X-Forwarded-Host names this
+ *                         host; a forwarded host can switch the rules ON, never
+ *                         off.
+ *   EXULU_COMPANION_KEY   the shared secret the companion proxy presents. It is
+ *                         server-only and read in lib/companion/server.ts and
+ *                         nowhere else.
+ *
+ * With EXULU_PUBLIC_HOST unset the public/internal/redirect rules do not apply
+ * and every such host behaves as it always did. The companion rules apply
+ * whenever EXULU_COMPANION_HOST is set, independent of EXULU_PUBLIC_HOST.
+ *
+ * Deployment notes: the companion host needs AUTH_TRUST_HOST=true so NextAuth
+ * derives its URLs from the request host. COMPANION_S3_* belongs to Uppy
+ * uploads and is unrelated to anything here.
  *
  * The 404 on the public host is the point of the split, not a nicety. The
  * internal application is otherwise still reachable under the customer
@@ -28,12 +45,14 @@ export interface HostRoutingConfig {
   publicHost: string | null;
   internalHost: string | null;
   redirectHosts: string[];
+  companionHost: string | null;
 }
 
 export type HostDecision =
   | { kind: "next" }
   | { kind: "rewrite"; pathname: string }
   | { kind: "redirect"; host: string }
+  | { kind: "companionArtifact"; name: string }
   | { kind: "notFound" };
 
 /** Where `/` on the public host is served from. */
@@ -78,6 +97,7 @@ export function readHostRoutingConfig(
       .split(",")
       .map((h) => normalizeHost(h))
       .filter((h): h is string => h !== null),
+    companionHost: normalizeHost(env.EXULU_COMPANION_HOST),
   };
 }
 
@@ -91,12 +111,58 @@ export const isPublicSurfacePath = (pathname: string): boolean =>
 const isPublicAsset = (pathname: string): boolean =>
   PUBLIC_ASSET_ROOTS.some((root) => under(pathname, root));
 
+/** `/api` and everything under it. */
+export const isApiPath = (pathname: string): boolean => under(pathname, "/api");
+
+/**
+ * True when the request arrived for the companion host, by Host or by
+ * X-Forwarded-Host. Either one naming it is enough: this only ever tightens.
+ */
+export function isCompanionRequest(
+  host: string | null | undefined,
+  forwardedHost: string | null | undefined,
+  config: HostRoutingConfig,
+): boolean {
+  const { companionHost } = config;
+  if (!companionHost) return false;
+  return normalizeHost(host) === companionHost || normalizeHost(forwardedHost) === companionHost;
+}
+
+function decideCompanion(pathname: string): HostDecision {
+  if (under(pathname, "/login") || under(pathname, "/api/auth") || isPublicAsset(pathname)) {
+    return { kind: "next" };
+  }
+  if (!under(pathname, "/artifacts")) return { kind: "notFound" };
+
+  const segments = pathname.split("/").filter(Boolean);
+  // /artifacts/<name>, plus the two sub-routes the page itself calls.
+  if (segments.length < 2 || segments.length > 3) return { kind: "notFound" };
+  if (segments.length === 3 && segments[2] !== "identity" && segments[2] !== "content") {
+    return { kind: "notFound" };
+  }
+  let name: string;
+  try {
+    name = decodeURIComponent(segments[1]!);
+  } catch {
+    return { kind: "notFound" };
+  }
+  // "open" is the internal viewer, not an artifact name.
+  if (!name || name === "open") return { kind: "notFound" };
+  return { kind: "companionArtifact", name };
+}
+
 export function decideHostRouting(
   host: string | null | undefined,
   pathname: string,
   config: HostRoutingConfig,
+  forwardedHost?: string | null,
 ): HostDecision {
   const { publicHost, internalHost, redirectHosts } = config;
+  if (isCompanionRequest(host, forwardedHost, config)) return decideCompanion(pathname);
+
+  // The proxy did not see /api before the companion host existed; keep that.
+  if (isApiPath(pathname)) return { kind: "next" };
+
   const current = normalizeHost(host);
   if (!publicHost || !current) return { kind: "next" };
 
@@ -135,14 +201,14 @@ export function knownHosts(
   config: HostRoutingConfig,
   env: Record<string, string | undefined> = process.env,
 ): string[] | null {
-  if (!config.publicHost) return null;
+  if (!config.publicHost && !config.companionHost) return null;
   let canonical: string | null = null;
   try {
     canonical = env.NEXTAUTH_URL ? normalizeHost(new URL(env.NEXTAUTH_URL).host) : null;
   } catch {
     canonical = null;
   }
-  return [config.publicHost, config.internalHost, canonical, ...config.redirectHosts].filter(
+  return [config.publicHost, config.internalHost, canonical, ...config.redirectHosts, config.companionHost].filter(
     (h): h is string => !!h,
   );
 }
