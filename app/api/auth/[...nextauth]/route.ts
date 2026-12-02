@@ -29,10 +29,20 @@ function untrustedHost(req: NextRequest): Response | null {
 
 // On the companion host only the password sign-in actions exist; the e-mail
 // code, Google and Microsoft flows and NextAuth's own pages answer 404 there.
+//
+// Without AUTH_TRUST_HOST=true NextAuth builds its URLs from NEXTAUTH_URL,
+// the internal address, and would hand it to external visitors (in
+// /api/auth/providers, in redirects). Then nothing is answered there at all.
 function closedOnCompanion(req: NextRequest): Response | null {
   const config = readHostRoutingConfig();
   if (!isCompanionRequest(req.headers.get("host"), req.headers.get("x-forwarded-host"), config)) {
     return null;
+  }
+  if (process.env.AUTH_TRUST_HOST !== "true") {
+    console.error(
+      "companion host: sign-in is closed (404) because AUTH_TRUST_HOST is not \"true\"; set it so NextAuth derives its URLs from the request host",
+    );
+    return new Response("Not found", { status: 404 });
   }
   if (isCompanionAuthAction(req.method, new URL(req.url).pathname)) return null;
   return new Response("Not found", { status: 404 });
