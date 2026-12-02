@@ -276,7 +276,30 @@
       },
       "never": "Never",
       "empty": "No external users yet.",
-      "addExternalUser": "Add external user"
+      "addExternalUser": "Add external user",
+      "add": {
+        "title": "Add external user",
+        "description": "External users sign in on the companion server with email and password. They see only what is released to their team.",
+        "email": "Email",
+        "team": "Team",
+        "password": "Initial password",
+        "hint": "Pass this password on yourself. It is not sent by email.",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
+        "copyPassword": "Copy password",
+        "cancel": "Cancel",
+        "creating": "Creating…",
+        "submit": "Add external user",
+        "success": "External user created",
+        "failed": "Couldn't create the external user",
+        "errors": {
+          "emailInvalid": "Enter a valid email address.",
+          "teamRequired": "Choose a team.",
+          "passwordTooShort": "Use at least 12 characters.",
+          "roleMissing": "The role “external” does not exist on this instance.",
+          "exists": "An account with this email already exists."
+        }
+      }
     }
   },
   "agentSelection": {

@@ -233,6 +233,8 @@ export function useCreateUser() {
       password?: string;
       type?: string;
       emailVerified?: string;
+      role?: string;
+      team?: string;
     }) => mutate({ variables: input }),
     [mutate],
   );

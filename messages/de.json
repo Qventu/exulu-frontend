@@ -276,7 +276,30 @@
       },
       "never": "Nie",
       "empty": "Noch keine externen Nutzer.",
-      "addExternalUser": "Externen Nutzer hinzufügen"
+      "addExternalUser": "Externen Nutzer hinzufügen",
+      "add": {
+        "title": "Externen Nutzer hinzufügen",
+        "description": "Externe Nutzer melden sich auf dem Companion-Server mit E-Mail und Passwort an. Sie sehen nur, was für ihr Team freigegeben ist.",
+        "email": "E-Mail",
+        "team": "Team",
+        "password": "Initialpasswort",
+        "hint": "Gib dieses Passwort selbst weiter. Es wird nicht per E-Mail verschickt.",
+        "showPassword": "Passwort anzeigen",
+        "hidePassword": "Passwort verbergen",
+        "copyPassword": "Passwort kopieren",
+        "cancel": "Abbrechen",
+        "creating": "Wird erstellt…",
+        "submit": "Externen Nutzer hinzufügen",
+        "success": "Externer Nutzer erstellt",
+        "failed": "Der externe Nutzer konnte nicht erstellt werden",
+        "errors": {
+          "emailInvalid": "Gib eine gültige E-Mail-Adresse ein.",
+          "teamRequired": "Wähle ein Team.",
+          "passwordTooShort": "Verwende mindestens 12 Zeichen.",
+          "roleMissing": "Die Rolle „external“ existiert auf dieser Instanz nicht.",
+          "exists": "Ein Konto mit dieser E-Mail existiert bereits."
+        }
+      }
     }
   },
   "agentSelection": {

@@ -20,6 +20,7 @@ import { useReleasedArtifacts } from "@/lib/companion/use-companion";
 import type { User } from "@EXULU_SHARED/models/user";
 
 import { useRemoveUsers, useTeamsQuery, useUsersQuery } from "../hooks";
+import { AddExternalUserDialog } from "./add-external-user-dialog";
 import { UserDetailPanel } from "./user-detail-panel";
 
 export interface ExternalTabProps {
@@ -36,6 +37,8 @@ type ExternalUser = User & { last_used?: string | null };
 export function ExternalTab({
   viewerId,
   viewerIsSuperAdmin,
+  addOpen,
+  onAddOpenChange,
 }: ExternalTabProps) {
   const t = useTranslations("access.external");
   const router = useRouter();
@@ -199,6 +202,7 @@ export function ExternalTab({
           />
         }
       />
+      <AddExternalUserDialog open={addOpen} onOpenChange={onAddOpenChange} />
     </div>
   );
 }

@@ -29,6 +29,7 @@ vi.mock("@/lib/companion/use-companion", () => ({
   useReleasedArtifacts: (enabled: boolean) => releasedMock(enabled),
 }));
 
+vi.mock("./add-external-user-dialog", () => ({ AddExternalUserDialog: () => null }));
 vi.mock("./user-detail-panel", () => ({ UserDetailPanel: () => null }));
 
 import { ExternalTab } from "./external-tab";
