@@ -7,7 +7,8 @@ import {
   EMAIL_LIMITS,
 } from "@/lib/public-auth/otp-rate-limit";
 
-import { knownHosts, normalizeHost, readHostRoutingConfig } from "@/lib/host-routing";
+import { isCompanionAuthAction } from "@/lib/companion/auth-actions";
+import { isCompanionRequest, knownHosts, normalizeHost, readHostRoutingConfig } from "@/lib/host-routing";
 
 export const dynamic = "force-dynamic";
 
@@ -24,6 +25,17 @@ function untrustedHost(req: NextRequest): Response | null {
   const host = normalizeHost(req.headers.get("x-forwarded-host") ?? req.headers.get("host"));
   if (host && allowed.includes(host)) return null;
   return NextResponse.json({ error: "UnknownHost" }, { status: 400 });
+}
+
+// On the companion host only the password sign-in actions exist; the e-mail
+// code, Google and Microsoft flows and NextAuth's own pages answer 404 there.
+function closedOnCompanion(req: NextRequest): Response | null {
+  const config = readHostRoutingConfig();
+  if (!isCompanionRequest(req.headers.get("host"), req.headers.get("x-forwarded-host"), config)) {
+    return null;
+  }
+  if (isCompanionAuthAction(req.method, new URL(req.url).pathname)) return null;
+  return new Response("Not found", { status: 404 });
 }
 
 async function handler(request: any, response: any) {
@@ -72,12 +84,16 @@ async function limited(req: NextRequest): Promise<Response | null> {
 }
 
 export async function GET(req: NextRequest, ctx: any) {
+  const closed = closedOnCompanion(req);
+  if (closed) return closed;
   const rejected = untrustedHost(req);
   if (rejected) return rejected;
   return handler(req, ctx);
 }
 
 export async function POST(req: NextRequest, ctx: any) {
+  const closed = closedOnCompanion(req);
+  if (closed) return closed;
   const rejected = untrustedHost(req);
   if (rejected) return rejected;
   const blocked = await limited(req);

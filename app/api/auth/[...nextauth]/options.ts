@@ -10,6 +10,8 @@ import { SignJWT, importJWK } from "jose"
 import GoogleProvider from "next-auth/providers/google";
 import AzureADProvider from "next-auth/providers/azure-ad";
 import { Provider } from "next-auth/providers/index";
+import { authorizeCredentials } from "@/lib/auth/authorize-credentials";
+import { readHostRoutingConfig } from "@/lib/host-routing";
 import { isEmailDomainAllowed } from "@/lib/auth/domain-allowlist";
 import { isOAuthProvider, microsoftSettings, oauthDisplayName, oauthEmail } from "@/lib/auth/oauth-providers";
 
@@ -68,36 +70,14 @@ const providers: Provider[] = [
       email: { label: "Email", type: "email" },
       password: { label: "Password", type: "password" },
     },
-    authorize: async (credentials) => {
-
+    authorize: async (credentials, req) => {
       const client = await pool.connect();
-
       try {
-        if (!credentials?.email) {
-          return null;
-        }
-        if (!credentials?.password) {
-          return null;
-        }
-        const res = await client.query('SELECT * FROM users WHERE LOWER(email) = LOWER($1)', [credentials.email])
-        if (!res?.rows?.length) {
-          return null;
-        }
-        for (const user of res.rows) {
-          // Spec §4.2: unverified external accounts are inert. An external row
-          // whose "emailVerified" column (camelCase) is null/undefined has not
-          // proven ownership via OTP, so it must never authenticate — even with
-          // a matching password. Scoped to external users so legacy internal
-          // accounts (which may predate email verification) are unaffected.
-          if (user.type === "external" && user.emailVerified == null) {
-            continue;
-          }
-          const isMatch = await bcrypt.compare(credentials.password, user.password)
-          if (isMatch) {
-            await client.query('UPDATE users SET last_used = $1 WHERE email = $2', [new Date(), user.email])
-            return user;
-          }
-        }
+        return await authorizeCredentials(credentials, req?.headers as Record<string, string | undefined> | undefined, {
+          query: client.query.bind(client) as any,
+          compare: bcrypt.compare,
+          config: readHostRoutingConfig(),
+        });
       } finally {
         client.release();
       }
