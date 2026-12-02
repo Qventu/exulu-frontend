@@ -15,11 +15,11 @@
  * - Chrome (wordmark, cover pane, slim footer with dynamic © year, terms
  *   link, locale toggle) lives in the route-local AuthShell frame.
  */
-import { microsoftSettings } from "@/lib/auth/oauth-providers";
+import { isCompanionRequest, readHostRoutingConfig } from "@/lib/host-routing";
 import "../globals.css";
 import { fontVariables } from "@/lib/fonts";
 import type { Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import * as React from "react";
 
 import { ConfigContextProvider } from "@/components/shell/config-context";
@@ -31,6 +31,7 @@ import { configApi } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
 import { AuthShell } from "./components/auth-shell";
+import { loginConfigFor } from "./login-config";
 
 // viewport-fit=cover so env(safe-area-inset-*) resolves on notched devices —
 // the AuthShell footer pads itself with it (responsive.md V3).
@@ -45,15 +46,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = (cookieStore.get(LOCALE_COOKIE)?.value as Locale) || defaultLocale;
   const messages = (await import(`../../messages/${locale}.json`)).default;
 
-  const config = {
-    backend: process.env.BACKEND || "",
-    google_client_id: process.env.GOOGLE_CLIENT_ID || "",
-    microsoft_enabled: !!microsoftSettings(process.env),
-    auth_mode: process.env.AUTH_MODE || "",
-    public_auth: {
-      otp_available: !!process.env.EMAIL_SERVER_HOST,
-    },
-  };
+  const requestHeaders = await headers();
+  const companion = isCompanionRequest(
+    requestHeaders.get("host"),
+    requestHeaders.get("x-forwarded-host"),
+    readHostRoutingConfig(),
+  );
+  const config = loginConfigFor(process.env, companion);
 
   const themeConfig = await configApi.theme();
 

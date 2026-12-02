@@ -2,6 +2,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getServerSession } from "next-auth";
 
 import { getAuthOptions } from "@/app/api/auth/[...nextauth]/options";
+import { companionOrigin } from "@/lib/companion/server";
+
+import { companionGate } from "../companion-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +36,7 @@ function json(body: unknown, status: number) {
  * data, putting the credential into a document.
  */
 export async function GET(
-  _req: NextRequest,
+  req: NextRequest,
   { params }: { params: Promise<{ artifact_name: string }> },
 ) {
   const { artifact_name } = await params;
@@ -83,6 +86,17 @@ export async function GET(
   const token = session?.user?.jwt as string | undefined;
   if (!token) return empty(401);
 
+  // On the companion host only a companion account gets a token, and the
+  // artifact is pointed at the companion, not at the internal backend.
+  const gate = await companionGate(req.headers, session?.user?.email);
+  if (gate === "denied") return empty(403);
+  let origin = new URL(backend).origin;
+  if (gate === "allowed") {
+    const companion = companionOrigin();
+    if (!companion) return empty(502);
+    origin = companion;
+  }
+
   let accessRes: Response;
   try {
     accessRes = await fetch(
@@ -122,7 +136,7 @@ export async function GET(
       token,
       // The artifact runs in an opaque origin and cannot read BACKEND or infer
       // where to send requests. Not optional.
-      backendOrigin: new URL(backend).origin,
+      backendOrigin: origin,
       user: {
         email: session?.user?.email ?? null,
         name: session?.user?.name ?? null,
