@@ -50,11 +50,42 @@ describe("authorizeCredentials", () => {
     expect(await run([ext], onIntern)).toMatchObject({ id: 7 });
   });
   test("no headers: behaves as internal", async () => {
-    const { run } = setup([staff]);
     expect(await authorizeCredentials({ email: "s@m.de", password: "pw" }, undefined, {
       query: async () => ({ rows: [staff] }), compare: async (a, b) => a === b, config,
     })).toMatchObject({ id: 1 });
-    expect(run).toBeTypeOf("function");
+  });
+  describe("companion: a refusal costs one bcrypt compare, like a real attempt", () => {
+    const attempt = async (rows: any[], headers: Record<string, string | undefined>) => {
+      const compare = vi.fn(async () => false);
+      const result = await authorizeCredentials({ email: "x@y.de", password: "pw" }, headers, {
+        query: async () => ({ rows }),
+        compare,
+        config,
+      });
+      return { result, compare };
+    };
+    const cases: [string, any[]][] = [
+      ["not an external account", [staff]],
+      ["email shared with an internal row", [ext, { ...staff, email: "A@p.de" }]],
+      ["unknown email", []],
+      ["unverified external", [{ ...ext, emailVerified: null }]],
+    ];
+    test.each(cases)("%s: one dummy compare, result null", async (_name, rows) => {
+      const { result, compare } = await attempt(rows, onCompanion);
+      expect(result).toBeNull();
+      expect(compare).toHaveBeenCalledTimes(1);
+      expect(compare.mock.calls[0]![1]).toMatch(/^\$2[aby]\$12\$/);
+    });
+    test("wrong password on an external account: still exactly one compare", async () => {
+      const { result, compare } = await attempt([ext], onCompanion);
+      expect(result).toBeNull();
+      expect(compare).toHaveBeenCalledTimes(1);
+    });
+    test("internal host: refusals run no extra compare", async () => {
+      const { result, compare } = await attempt([], onIntern);
+      expect(result).toBeNull();
+      expect(compare).not.toHaveBeenCalled();
+    });
   });
   test("internal host: unverified external still skipped", async () =>
     expect(await run([{ ...ext, emailVerified: null }], onIntern)).toBeNull());

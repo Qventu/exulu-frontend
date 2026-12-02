@@ -178,6 +178,9 @@ export function ShareArtifactDialog({
   const [shares, setShares] = useState<ExistingShare[]>([]);
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
   const [createdExternalUrl, setCreatedExternalUrl] = useState<string | null>(null);
+  // Released on purpose, but no external link could be made: the companion
+  // was not connected when the share was created.
+  const [externalUnavailable, setExternalUnavailable] = useState(false);
 
   const resetForm = useCallback(() => {
     setName(slugifyShareName(s3Key));
@@ -194,6 +197,7 @@ export function ShareArtifactDialog({
     setView("loading");
     setCreatedUrl(null);
     setCreatedExternalUrl(null);
+    setExternalUnavailable(false);
     resetForm();
     sharedArtifactsApi.listByS3Key(s3Key).then((list) => {
       setShares(list);
@@ -243,6 +247,7 @@ export function ShareArtifactDialog({
       await navigator.clipboard.writeText(externalUrl ?? url).catch(() => {});
       setCreatedUrl(url);
       setCreatedExternalUrl(externalUrl);
+      setExternalUnavailable(authMode === "regular" && externalAccess === true && externalUrl === null);
       // Refresh the list so "View all links" shows the newly created entry.
       const updated = await sharedArtifactsApi.listByS3Key(s3Key);
       setShares(updated);
@@ -396,6 +401,7 @@ export function ShareArtifactDialog({
                   onChange={setExternalAccess}
                   blocker={blocker}
                   disabled={submitting}
+                  status={companionStatus}
                 />
               )}
             </div>
@@ -431,6 +437,12 @@ export function ShareArtifactDialog({
               <p className="text-sm text-muted-foreground">
                 Your shareable link is ready and has been copied to your clipboard.
               </p>
+              {externalUnavailable && (
+                <p className="text-sm text-muted-foreground">
+                  Released externally, but the companion server is not connected right now, so the
+                  external link is not available.
+                </p>
+              )}
               {createdExternalUrl && (
                 <div className="space-y-1.5">
                   <Label>External link</Label>

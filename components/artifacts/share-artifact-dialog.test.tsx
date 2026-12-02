@@ -108,4 +108,32 @@ describe("ShareArtifactDialog external release", () => {
     await createButton();
     expect(screen.queryByRole("switch")).toBeNull();
   });
+
+  test("released while the companion is no longer connected: the success view says so", async () => {
+    mount();
+    const create = await createButton();
+    fireEvent.click(screen.getByRole("switch"));
+    mocks.useCompanionStatus.mockReturnValue({
+      status: { state: "unreachable", host: "cockpit.example.com", checkedAt: "x" },
+      loading: false,
+      error: null,
+      check: () => {},
+    });
+    fireEvent.click(screen.getByText("pick team")); // re-renders with the new status
+    fireEvent.click(create);
+    await screen.findByText("Link created");
+    expect(
+      screen.getByText(
+        "Released externally, but the companion server is not connected right now, so the external link is not available.",
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText("External link")).toBeNull();
+  });
+
+  test("connected, or never released: no such line", async () => {
+    mount();
+    fireEvent.click(await createButton());
+    await screen.findByText("Link created");
+    expect(screen.queryByText(/not connected right now/)).toBeNull();
+  });
 });
