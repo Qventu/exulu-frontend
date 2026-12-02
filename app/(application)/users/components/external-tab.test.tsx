@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -22,6 +22,7 @@ vi.mock("../hooks", () => ({
     ],
   }),
   useRemoveUsers: () => vi.fn(),
+  useUpdateUser: () => vi.fn(),
 }));
 
 const releasedMock = vi.fn();
@@ -30,7 +31,15 @@ vi.mock("@/lib/companion/use-companion", () => ({
 }));
 
 vi.mock("./add-external-user-dialog", () => ({ AddExternalUserDialog: () => null }));
-vi.mock("./user-detail-panel", () => ({ UserDetailPanel: () => null }));
+vi.mock("./reset-password-dialog", () => ({ ResetPasswordDialog: () => null }));
+vi.mock("@/components/widgets/role-selector", () => ({
+  RoleSelector: () => <div data-testid="role-selector" />,
+}));
+vi.mock("@/components/widgets/team-selector", () => ({
+  TeamSelector: ({ excludeNames }: { excludeNames?: string[] }) => (
+    <div data-testid="team-selector" data-exclude={(excludeNames ?? []).join(",")} />
+  ),
+}));
 
 import { ExternalTab } from "./external-tab";
 
@@ -118,5 +127,23 @@ describe("ExternalTab", () => {
     show(false);
     expect(screen.queryByText("Released artifacts")).toBeNull();
     expect(releasedMock).toHaveBeenCalledWith(false);
+  });
+
+  it("opens the real panel without role selector and super-admin toggle", () => {
+    show(true);
+    fireEvent.click(screen.getAllByText("sea-cockpit-pch")[0]);
+    expect(screen.getByTestId("team-selector")).toBeTruthy();
+    expect(screen.queryByTestId("role-selector")).toBeNull();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("excludes the external team from new choices, except for an account already in it", () => {
+    show(true);
+    fireEvent.click(screen.getAllByText("sea-cockpit-pch")[0]);
+    expect(screen.getByTestId("team-selector").getAttribute("data-exclude")).toBe("external");
+    cleanup();
+    show(true);
+    fireEvent.click(screen.getAllByText("guest@example.com")[0]);
+    expect(screen.getByTestId("team-selector").getAttribute("data-exclude")).toBe("");
   });
 });

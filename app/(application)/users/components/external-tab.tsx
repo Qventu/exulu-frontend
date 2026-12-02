@@ -164,6 +164,13 @@ export function ExternalTab({
             user={item}
             viewerId={viewerId}
             viewerIsSuperAdmin={viewerIsSuperAdmin}
+            variant="external"
+            teamExcludeNames={
+              String(teamNameById.get(String(item.team)) ?? "").toLowerCase() ===
+              "external"
+                ? []
+                : ["external"]
+            }
             onDelete={async (id) => {
               const result = await removeUsers([{ id, email: item.email }]);
               if (result.errors.length > 0) {
