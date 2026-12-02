@@ -117,6 +117,31 @@ const isPublicAsset = (pathname: string): boolean =>
 /** `/api` and everything under it. */
 export const isApiPath = (pathname: string): boolean => under(pathname, "/api");
 
+/** Next's image optimizer, `/_next/image`. */
+export const isImageOptimizerPath = (pathname: string): boolean => under(pathname, "/_next/image");
+
+/**
+ * True when the optimizer's `url` parameter is a same-origin path under
+ * PUBLIC_ASSET_ROOTS. The optimizer fetches that path with a header-less
+ * internal request, which no host rule can see, so the check happens on the
+ * outer request: no absolute or protocol-relative URL, no backslash, no dot
+ * segment (raw or percent-encoded), no encoded slash.
+ */
+function isPublicImageSource(search: string | null | undefined): boolean {
+  const url = new URLSearchParams(search ?? "").get("url");
+  if (!url || !url.startsWith("/") || url.startsWith("//")) return false;
+  const path = url.split(/[?#]/, 1)[0]!;
+  if (path.includes("\\") || /%2f|%5c/i.test(path)) return false;
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(path);
+  } catch {
+    return false;
+  }
+  if (decoded.split("/").some((segment) => segment === "." || segment === "..")) return false;
+  return isPublicAsset(path) && isPublicAsset(decoded);
+}
+
 /**
  * True when the request arrived for the companion host, by Host or by
  * X-Forwarded-Host. Either one naming it is enough: this only ever tightens.
@@ -178,16 +203,21 @@ function decideCompanion(pathname: string): HostDecision {
   return { kind: "companionArtifact", name };
 }
 
+/**
+ * `search` is the query string, read only for `/_next/image` (its `url`
+ * parameter); every other path is decided on host and pathname alone.
+ */
 export function decideHostRouting(
   host: string | null | undefined,
   pathname: string,
   config: HostRoutingConfig,
   forwardedHost?: string | null,
+  search?: string | null,
 ): HostDecision {
   if (config.companionHost && normalizeHost(host) === config.companionHost) {
     return decideCompanion(pathname);
   }
-  const hostOnly = decideByHost(host, pathname, config);
+  const hostOnly = decideByHost(host, pathname, config, search);
   if (!isCompanionRequest(host, forwardedHost, config)) return hostOnly;
   // Companion only by X-Forwarded-Host: that header is client-influenced, so
   // it may only close paths. Whatever the Host alone closes or redirects stays
@@ -200,6 +230,7 @@ function decideByHost(
   host: string | null | undefined,
   pathname: string,
   config: HostRoutingConfig,
+  search?: string | null,
 ): HostDecision {
   const { publicHost, internalHost, redirectHosts } = config;
 
@@ -208,6 +239,14 @@ function decideByHost(
 
   const current = normalizeHost(host);
   if (!publicHost || !current) return { kind: "next" };
+
+  // The proxy did not see /_next/image before either. Everywhere but the
+  // public host it stays untouched (no redirect, no 404); on the public host
+  // only the public assets may be optimised.
+  if (isImageOptimizerPath(pathname)) {
+    if (current !== publicHost) return { kind: "next" };
+    return isPublicImageSource(search) ? { kind: "next" } : { kind: "notFound" };
+  }
 
   if (current === publicHost) {
     if (pathname === "/") return { kind: "rewrite", pathname: PUBLIC_ROOT_PATHNAME };

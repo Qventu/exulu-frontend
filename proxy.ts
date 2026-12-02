@@ -4,6 +4,7 @@ import { LOCALE_COOKIE, defaultLocale, locales, type Locale } from './i18n/confi
 import {
     decideHostRouting,
     isApiPath,
+    isImageOptimizerPath,
     localeFromSearch,
     readHostRoutingConfig,
     servedUnderCompanionRules,
@@ -44,7 +45,55 @@ function feedbackOrigin(): string {
     }
 }
 
-export function buildCsp(options: { companionOrigin?: string | null } = {}): string {
+/**
+ * The policy for responses served under the companion rules
+ * (servedUnderCompanionRules), including the 404 on the companion host. It
+ * names no origin from internal configuration — no backend, no Uppy S3, no
+ * Redis, no feedback service — and none of the Google sign-in hosts, which do
+ * not exist there. What stays is what /login and the artifact viewer need:
+ * the artifact runs in a sandboxed srcdoc frame (artifact-frame.tsx) and
+ * inherits this policy, loads scripts from jsdelivr, Google Fonts, Shiki's
+ * wasm, data:/blob: images and media, and makes its /graphql calls to the
+ * companion origin, where 'self' cannot be relied on from an opaque origin.
+ * In development only, 'unsafe-eval' and ws:/wss: for Next's HMR, as in the
+ * full policy below.
+ */
+function buildCompanionCsp(companion: string | null): string {
+    const scriptSrc = [
+        "'self'",
+        "'unsafe-inline'",
+        "'wasm-unsafe-eval'",
+        isDev && "'unsafe-eval'",
+        'https://cdn.jsdelivr.net',
+    ].filter(Boolean).join(' ');
+    const connectSrc = [
+        "'self'",
+        companion,
+        isDev && 'ws:',
+        isDev && 'wss:',
+    ].filter(Boolean).join(' ');
+    return [
+        "default-src 'self'",
+        `script-src ${scriptSrc}`,
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data: https://fonts.gstatic.com",
+        `connect-src ${connectSrc}`,
+        "frame-src 'self' blob:",
+        "media-src 'self' blob:",
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+        'upgrade-insecure-requests',
+    ].join('; ');
+}
+
+export function buildCsp(
+    options: { companion?: boolean; companionOrigin?: string | null } = {},
+): string {
+    if (options.companion) return buildCompanionCsp(options.companionOrigin ?? null);
+
     const backend = backendOrigin();
     const s3 = s3Origin();
     const redis = redisOrigin();
@@ -85,10 +134,6 @@ export function buildCsp(options: { companionOrigin?: string | null } = {}): str
         redis,
         s3,
         feedback,
-        // An artifact runs in an opaque-origin sandbox, where 'self' cannot be
-        // relied on for its /graphql calls; on the companion host they go to
-        // the companion origin.
-        options.companionOrigin,
         isDev && 'ws:',
         isDev && 'wss:',
     ].filter(Boolean).join(' ');
@@ -158,11 +203,14 @@ export default async function proxy(request: NextRequest) {
         request.nextUrl.pathname,
         hostRoutingConfig,
         forwardedHost,
+        request.nextUrl.search,
     );
     // Only a request actually served under the companion rules gets the
-    // companion origin in its CSP; a forwarded host alone does not.
+    // companion policy (and the companion origin in it); a forwarded host
+    // alone does not.
     const companion = servedUnderCompanionRules(host, routing, hostRoutingConfig);
-    const csp = () => buildCsp({ companionOrigin: companion ? companionOrigin() : null });
+    const csp = () =>
+        buildCsp(companion ? { companion: true, companionOrigin: companionOrigin() } : {});
 
     // Fail closed: anything but an explicit release answers 404, never a
     // login redirect.
@@ -179,6 +227,10 @@ export default async function proxy(request: NextRequest) {
     // API responses are not given a CSP or locale handling here, as before the
     // matcher started to include /api.
     if (isApiPath(request.nextUrl.pathname)) return NextResponse.next();
+
+    // Nor is the image optimizer, as before the matcher started to include
+    // /_next/image: a bare pass-through, no CSP, no request headers.
+    if (isImageOptimizerPath(request.nextUrl.pathname)) return NextResponse.next();
 
     if (routing.kind === 'redirect') {
         // Path and query travel along, so a link sent out under the old
@@ -242,8 +294,13 @@ export default async function proxy(request: NextRequest) {
 // `proxyClientMaxBodySize` (default 10 MB). `/api` now passes through here, so
 // a future large upload route under `/api` would be truncated unless this
 // matcher excludes it.
+//
+// `/_next/image` is NOT excluded. The image optimizer fetches its `url` with a
+// header-less internal request, which reaches this proxy without a Host and is
+// therefore let through; the outer request is the only place the companion
+// host can be closed for it (lib/host-routing.ts decides it).
 export const config = {
     matcher: [
-        '/((?!_next/static|_next/image|favicon.ico).*)',
+        '/((?!_next/static|favicon.ico).*)',
     ],
 };

@@ -298,3 +298,76 @@ describe("servedUnderCompanionRules", () => {
     expect(servedUnderCompanionRules("x", { kind: "next" }, config)).toBe(false);
   });
 });
+
+/**
+ * Next's image optimizer fetches its `url` parameter with a header-less
+ * internal request, which no host rule can see. So /_next/image itself is
+ * decided here, by host and by that parameter.
+ */
+describe("host routing — /_next/image", () => {
+  const cfg: HostRoutingConfig = { ...config, companionHost: "cockpit.example.com" };
+  const image = (host: string | null, search: string, forwarded?: string | null) =>
+    decideHostRouting(host, "/_next/image", cfg, forwarded, search);
+
+  it("is closed on the companion host whatever the url", () => {
+    for (const search of [
+      "?url=%2Fartifacts%2Fx%2Fcontent&w=640&q=75",
+      "?url=%2Fassets%2Flogo.png&w=640&q=75",
+      "",
+    ]) {
+      expect(image("cockpit.example.com", search)).toEqual({ kind: "notFound" });
+    }
+  });
+
+  it("is closed under a forwarded companion host", () => {
+    expect(image("newton-intern.example.com", "?url=%2Fassets%2Flogo.png&w=64&q=75", "cockpit.example.com")).toEqual({
+      kind: "notFound",
+    });
+  });
+
+  it.each([
+    "/assets/logo.png",
+    "/fonts/x.png",
+    "/exulu_logo.svg",
+    "/assets/sub/logo.png?v=2",
+  ])("serves %s on the public host", (url) => {
+    expect(image("newton.example.com", `?url=${encodeURIComponent(url)}&w=64&q=75`)).toEqual({ kind: "next" });
+  });
+
+  it.each([
+    "/artifacts/x/content",
+    "/public/agents/abc",
+    "/chat",
+    "//evil.example.com/a.png",
+    "https://newton.example.com/assets/logo.png",
+    "http://localhost/assets/logo.png",
+    "/assets/../artifacts/x/content",
+    "/assets/%2e%2e/artifacts/x/content",
+    "/assets/..%2Fartifacts%2Fx%2Fcontent",
+    "/assets\\..\\artifacts",
+    "/assetsx/logo.png",
+    "",
+  ])("closes url=%s on the public host", (url) => {
+    expect(image("newton.example.com", `?url=${encodeURIComponent(url)}&w=64&q=75`)).toEqual({ kind: "notFound" });
+  });
+
+  it("closes the public host without a url parameter", () => {
+    expect(image("newton.example.com", "?w=64&q=75")).toEqual({ kind: "notFound" });
+    expect(decideHostRouting("newton.example.com", "/_next/image", cfg)).toEqual({ kind: "notFound" });
+  });
+
+  it("is unchanged on the internal host, former hosts, unknown hosts and without a Host", () => {
+    const anyUrl = "?url=%2Fartifacts%2Fx%2Fcontent&w=640&q=75";
+    expect(image("newton-intern.example.com", anyUrl)).toEqual({ kind: "next" });
+    expect(image("old-123.run.app", anyUrl)).toEqual({ kind: "next" });
+    expect(image("localhost", anyUrl)).toEqual({ kind: "next" });
+    expect(image(null, anyUrl)).toEqual({ kind: "next" });
+    expect(decideHostRouting("newton-intern.example.com", "/_next/image", cfg)).toEqual({ kind: "next" });
+  });
+
+  it("decides the optimizer's own header-less inner request as before", () => {
+    // fetchInternalImage builds a mock request with no headers at all.
+    expect(decideHostRouting(null, "/artifacts/x/content", cfg)).toEqual({ kind: "next" });
+    expect(decideHostRouting(undefined, "/assets/logo.png", cfg)).toEqual({ kind: "next" });
+  });
+});
