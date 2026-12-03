@@ -135,8 +135,13 @@ export default async function RootLayout({
         : process.env.BACKEND + "/favicon.png";
 
     return (
-        <html lang={locale} suppressHydrationWarning>
+        // Page translation is switched off: a browser translator (Chrome on Android
+        // does it unasked when the UI language differs from the phone's) rewrites
+        // text nodes behind React's back, and the next streamed update then throws
+        // and replaces the whole page with Next's client-side exception screen.
+        <html lang={locale} translate="no" suppressHydrationWarning>
             <head>
+                <meta name="google" content="notranslate" />
                 <link rel="icon" href={favicon} type="image/png" />
                 <link rel="apple-touch-icon" href={favicon} />
                 <link rel="manifest" href="/manifest.webmanifest" />
