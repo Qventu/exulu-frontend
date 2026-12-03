@@ -19,6 +19,8 @@
  *   stays untouched (item 50).
  */
 
+import { readToolProgress } from "@/components/tool-progress";
+import { ToolProgressBar } from "@/components/ai-elements/tool-progress";
 import { isDemoMode } from "@/lib/demo/flag";
 import { toolLabel } from "@/lib/demo/overlays";
 import type {
@@ -201,6 +203,10 @@ function makeUntypedToolPart(
       );
     }
 
+    // A tool yielding generic progress: its preliminary output is a status,
+    // not a result, so the card stays "running" and shows a bar instead.
+    const progress = readToolProgress(untypedToolPart);
+
     const showProjectLink =
       (untypedToolPart.type as string) === "tool-create_project" && untypedToolPart.state === "output-available";
 
@@ -213,13 +219,13 @@ function makeUntypedToolPart(
             // label is a phrase and must keep its own casing.
             className={isDemoMode() ? undefined : "capitalize"}
             type={styleToolName as `tool-${string}`}
-            state={untypedToolPart.state}
+            state={progress ? "input-available" : untypedToolPart.state}
           />
           <ToolContent>
             <ToolInput input={untypedToolPart.input} />
             <ToolOutput
               output={
-                output ? (
+                output && !progress ? (
                   // chunked: tool outputs can stream in while expanded — only
                   // the growing last markdown block re-parses per tick.
                   <Response chunked>
@@ -237,6 +243,7 @@ function makeUntypedToolPart(
             />
           </ToolContent>
         </Tool>
+          {progress && <ToolProgressBar progress={progress} title={toolTitle ?? ""} />}
           {showProjectLink && (
             <OpenProjectLink output={output} name={describeCreateProjectInput(untypedToolPart.input).name} />
           )}

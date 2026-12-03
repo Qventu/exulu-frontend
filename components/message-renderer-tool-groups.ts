@@ -16,6 +16,8 @@
  * dependency on route-local extractors.
  */
 
+import { isToolProgressPart } from "./tool-progress";
+
 /**
  * Tool types with a bespoke renderer that runs *before* the generic
  * collapsed-tool branch. Grouping them would swallow that renderer.
@@ -63,6 +65,13 @@ export const isRunningDocumentRead = (part: unknown): boolean => {
 };
 
 /**
+ * A call that shows its own progress while it runs: a document read, or any
+ * tool yielding generic progress. It must stay visible on its own card.
+ */
+const showsOwnProgress = (part: unknown): boolean =>
+  isRunningDocumentRead(part) || isToolProgressPart(part);
+
+/**
  * A part list entry to render: either a single part (rendered exactly as
  * before) or a run of same-type tool parts to render as one card.
  */
@@ -92,7 +101,7 @@ const isGroupableToolPart = (part: unknown): boolean => {
   // Any context_search variant (agentic_context_search, …) renders through
   // ContextSearchResults; the renderer matches it by substring, so do the same.
   if (lower.includes("context_search")) return false;
-  if (isRunningDocumentRead(part)) return false;
+  if (showsOwnProgress(part)) return false;
   return true;
 };
 
@@ -126,7 +135,7 @@ export function groupRenderUnits<TPart>(
     while (
       end < parts.length &&
       (parts[end] as { type?: unknown })?.type === type &&
-      !isRunningDocumentRead(parts[end])
+      !showsOwnProgress(parts[end])
     ) {
       end += 1;
     }
@@ -203,7 +212,7 @@ const isTraceableToolPart = (part: unknown): boolean => {
     const lower = type.toLowerCase();
     if (EXCLUDED.has(lower)) return false;
     if (lower.includes("context_search")) return false;
-    if (isRunningDocumentRead(part)) return false;
+    if (showsOwnProgress(part)) return false;
   }
   const state = (part as { state?: unknown }).state;
   return state !== "approval-requested" && state !== "approval-responded";

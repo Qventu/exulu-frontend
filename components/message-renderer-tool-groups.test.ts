@@ -439,3 +439,21 @@ describe("parse_document grouping", () => {
     ]);
   });
 });
+
+describe("generic tool progress grouping", () => {
+  const ingest = (overrides: Record<string, unknown> = {}) => tool("tool-ingest_document", overrides);
+  const progressing = () =>
+    ingest({ preliminary: true, output: { status: "progress", label: "Lines", done: 1, total: 4 } });
+
+  it("keeps a tool that is showing progress standalone, out of groups and traces", () => {
+    expect(shape(groupRenderUnits([ingest(), ingest(), progressing()]))).toEqual([
+      "group:tool-ingest_documentx2",
+      "part:tool-ingest_document",
+    ]);
+    expect(shape(traceRenderUnits(groupRenderUnits([tool("tool-search"), progressing(), tool("tool-search")]), () => true))).toEqual([
+      "part:tool-search",
+      "part:tool-ingest_document",
+      "part:tool-search",
+    ]);
+  });
+});
