@@ -84,6 +84,8 @@ export interface HistoryRailProps {
   activeSessionId?: string;
   /** Public: the agent name is a plain label, no AgentSwitcherDialog. */
   hideAgentSwitcher?: boolean;
+  /** Public: a guest's list never says whose chat a session is. */
+  hideSessionOwners?: boolean;
 }
 
 /** Recents cap — same 20 as the legacy sidebar (chat.md row 13). */
@@ -94,6 +96,7 @@ export function HistoryRail({
   paths,
   activeSessionId,
   hideAgentSwitcher,
+  hideSessionOwners,
 }: HistoryRailProps) {
   const t = useTranslations("chat");
   const tCommon = useTranslations("common");
@@ -131,7 +134,9 @@ export function HistoryRail({
     return () => clearTimeout(id);
   }, [filterInput]);
 
-  const { sessions, itemCount, initialLoading } = useChatSessions({
+  // ownerNames: names for the rows that are not the viewer's own, resolved by
+  // the hook with one lookup per list.
+  const { sessions, itemCount, initialLoading, ownerNames } = useChatSessions({
     agentId: agent.id,
     search: filter,
     limit: RECENTS_LIMIT,
@@ -339,6 +344,8 @@ export function HistoryRail({
                         : undefined
                     }
                     newChatHref={resolvedPaths.newChat}
+                    ownerName={ownerNames?.[String(session.created_by)]}
+                    hideOwner={hideSessionOwners}
                   />
                 </li>
               ))}

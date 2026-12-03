@@ -7,6 +7,8 @@
  * - Truncating title + ALWAYS-visible RelativeTime (`text-xs` muted) — fixes
  *   U6's hover-only timestamps.
  * - Active state by pathname (`bg-muted`).
+ * - A session somebody else created (shared with the viewer) names its owner
+ *   on the meta line; the viewer's own sessions carry no such label.
  * - Write-gated OverflowMenu (`revealOnHover` — the primitive keeps the
  *   trigger visible on touch/focus, T7) with Rename (dialog, Enter submits —
  *   item 14, rail entry; the ChatHeader inline edit is the second entry, both
@@ -40,6 +42,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { checkChatSessionWriteAccess } from "@/lib/check-chat-session-write-access";
+import { isForeignSession } from "@/lib/session-owner";
 import { cn } from "@/lib/utils";
 import type { Agent } from "@/types/models/agent";
 import type { AgentSession } from "@/types/models/agent-session";
@@ -75,6 +78,38 @@ export interface SessionRowProps {
   newChatHref?: string;
   /** Injectable clock for the activity marker (tests pass a fixed now). */
   now?: number;
+  /**
+   * Display name of the session's creator, resolved by the list for all rows
+   * at once (useSessionOwners). Shown only on a session the viewer did not
+   * create; without it such a row says just that the chat is shared.
+   */
+  ownerName?: string;
+  /** Never label the owner (the guest chat's rail). */
+  hideOwner?: boolean;
+}
+
+/**
+ * "· Name" on a session's meta line (or "· Shared" while the name is unknown).
+ * The title attribute carries the whole sentence for a name cut by the rail.
+ */
+export function SessionOwnerLabel({
+  name,
+  separated = true,
+}: {
+  name?: string;
+  /** False when nothing stands before the label, so no separator is drawn. */
+  separated?: boolean;
+}) {
+  const t = useTranslations("chat");
+  return (
+    <span
+      className="min-w-0 truncate"
+      title={name ? t("history.ownedBy", { name }) : t("history.sharedWithYou")}
+    >
+      {separated ? <span aria-hidden="true">· </span> : null}
+      {name ?? t("history.shared")}
+    </span>
+  );
 }
 
 export function SessionRow({
@@ -86,6 +121,8 @@ export function SessionRow({
   active: activeProp,
   newChatHref,
   now,
+  ownerName,
+  hideOwner = false,
 }: SessionRowProps) {
   const t = useTranslations("chat");
   const tCommon = useTranslations("common");
@@ -105,6 +142,7 @@ export function SessionRow({
   const resolvedHref = href ?? `/chat/${agentId}/${session.id}`;
   const activity = visibleSessionActivity(session, { now, isOpen: active });
   const displayTitle = session.title || t("history.untitled");
+  const foreign = !hideOwner && isForeignSession(session, user?.id);
 
   const sessionAgentId =
     typeof session.agent === "string" ? session.agent : session.agent?.id;
@@ -146,19 +184,25 @@ export function SessionRow({
               happening the status matters more than "2d ago", and both do not
               fit the rail's width. The timestamp comes back when the row goes
               quiet (it is otherwise always visible — fixes U6). */}
-          {activity ? (
-            <SessionActivityBadge
-              session={session}
-              now={now}
-              isOpen={active}
-              className="self-start"
-            />
-          ) : session.updatedAt ? (
-            <RelativeTime
-              date={session.updatedAt}
-              className="self-start text-xs text-muted-foreground"
-            />
-          ) : null}
+          <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+            {activity ? (
+              <SessionActivityBadge
+                session={session}
+                now={now}
+                isOpen={active}
+                className="shrink-0"
+              />
+            ) : session.updatedAt ? (
+              <RelativeTime date={session.updatedAt} className="shrink-0" />
+            ) : null}
+            {/* Whose chat it is — only on a chat that is not the viewer's own. */}
+            {foreign ? (
+              <SessionOwnerLabel
+                name={ownerName}
+                separated={Boolean(activity || session.updatedAt)}
+              />
+            ) : null}
+          </span>
         </Link>
 
         {writeAccess ? (

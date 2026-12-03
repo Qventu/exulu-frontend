@@ -38,7 +38,7 @@ const mutations: any = {
   deleting: false,
 };
 
-const show = (session: Record<string, unknown>) =>
+const show = (session: Record<string, unknown>, props: { ownerName?: string; hideOwner?: boolean } = {}) =>
   render(
     <NextIntlClientProvider locale="en" messages={enMessages}>
       <UserContext.Provider value={{ user: { id: 7 } }}>
@@ -57,6 +57,7 @@ const show = (session: Record<string, unknown>) =>
           agentId="agent-1"
           mutations={mutations}
           now={NOW}
+          {...props}
         />
       </UserContext.Provider>
     </NextIntlClientProvider>,
@@ -101,5 +102,45 @@ describe("SessionRow activity", () => {
     const { container } = show({ last_answer_at: at(-120_000), last_seen_at: at(-60_000) });
 
     expect(container.querySelector("time")).toBeTruthy();
+  });
+});
+
+describe("SessionRow owner", () => {
+  it("names the owner of a chat somebody else created", () => {
+    show({ created_by: 8, rights_mode: "public" }, { ownerName: "Alex Example" });
+
+    const label = screen.getByText("Alex Example");
+    expect(label.getAttribute("title")).toBe("Chat by Alex Example");
+  });
+
+  it("says only that the chat is shared while the owner's name is unknown", () => {
+    show({ created_by: 8, rights_mode: "public" });
+
+    const label = screen.getByText(enMessages.chat.history.shared);
+    expect(label.getAttribute("title")).toBe(enMessages.chat.history.sharedWithYou);
+  });
+
+  it("shows no owner on the viewer's own chat, even when a name is passed", () => {
+    show({ created_by: "7" }, { ownerName: "Alex Example" });
+
+    expect(screen.queryByText("Alex Example")).toBeNull();
+    expect(screen.queryByText(enMessages.chat.history.shared)).toBeNull();
+  });
+
+  it("shows no owner when the list hides owners", () => {
+    show({ created_by: 8, rights_mode: "public" }, { ownerName: "Alex Example", hideOwner: true });
+
+    expect(screen.queryByText("Alex Example")).toBeNull();
+    expect(screen.queryByText(enMessages.chat.history.shared)).toBeNull();
+  });
+
+  it("keeps the status and the owner on the same meta line", () => {
+    show(
+      { created_by: 8, rights_mode: "public", generating_since: at(-5_000) },
+      { ownerName: "Alex Example" },
+    );
+
+    expect(screen.getByText(enMessages.chat.history.working)).toBeTruthy();
+    expect(screen.getByText("Alex Example")).toBeTruthy();
   });
 });
