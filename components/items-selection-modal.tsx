@@ -33,6 +33,7 @@ import { toast } from "sonner";
 import { ItemFormFields } from "@/app/(application)/data/components/item-form-fields-shim";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
+import { buildModalCreateFieldInput } from "@/app/(application)/data/[ctx]/components/field-input";
 import { parsePresetItemsForDisplay, validatePresetItems, type PresetValidationResult } from "@/lib/validate-preset-items";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 
@@ -944,12 +945,14 @@ export const NewItemDialog = ({ context, onItemCreated, fieldsToReturn, onSelect
             external_id: formData.external_id || undefined,
         };
 
-        // Add custom fields
-        context.fields?.forEach(field => {
-            if (field.editable !== false && formData[field.name] !== undefined && formData[field.name] !== null && formData[field.name] !== "") {
-                input[field.name] = formData[field.name];
-            }
-        });
+        // Add custom fields (decimals canonicalised, unset ones omitted)
+        Object.assign(
+            input,
+            buildModalCreateFieldInput(
+                context.fields ?? [],
+                formData as Record<string, unknown>,
+            ),
+        );
 
         createItemMutation({
             variables: {

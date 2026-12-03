@@ -284,7 +284,9 @@ function CellEditor({
           cell?.error && "border-destructive",
         )}
         type="text"
-        inputMode={field.type === "number" ? "decimal" : undefined}
+        inputMode={
+          field.type === "number" || field.type === "decimal" ? "decimal" : undefined
+        }
       />
       {errorTitle && <p className="text-xs text-destructive">{errorTitle}</p>}
     </div>

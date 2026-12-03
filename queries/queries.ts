@@ -1805,7 +1805,7 @@ export const GET_AGENT_SESSIONS_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -1817,7 +1817,7 @@ export const GET_WORKFLOW_RUNS_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -1829,7 +1829,7 @@ export const GET_EMBEDDING_JOBS_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -1841,7 +1841,7 @@ export const GET_FUNCTION_CALLS_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -1854,7 +1854,7 @@ export const GET_AGENT_RUN_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -1866,7 +1866,7 @@ export const GET_TOKEN_USAGE_STATISTICS = gql`
       createdAt: { and: [{ gte: $from }, { lte: $to }] }
     }) {
       group
-      count
+      value
     }
   }
 `;
@@ -1888,7 +1888,7 @@ export const GET_TIME_SERIES_STATISTICS = gql`
       }
     ) {
       group
-      count
+      value
     }
   }
 `;
@@ -1907,7 +1907,7 @@ query UserStatistics($from: Date!, $to: Date!, $names: [String!]) {
     }
   ) {
     group
-    count
+    value
   }
 }
 `;
@@ -1924,7 +1924,7 @@ query ProjectStatistics($from: Date!, $to: Date!, $names: [String!]) {
     }
   ) {
     group
-    count
+    value
   }
 }
 `;
@@ -1941,7 +1941,7 @@ query AgentStatistics($from: Date!, $to: Date!, $names: [String!]) {
     }
   ) {
     group
-    count
+    value
   }
 }
 `;
@@ -1975,7 +1975,7 @@ export const GET_DONUT_STATISTICS = gql`
       }
     ) {
       group
-      count
+      value
     }
   }
 `;

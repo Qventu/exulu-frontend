@@ -26,7 +26,7 @@
  */
 
 import { Download, Expand, XCircle } from "lucide-react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { getToken } from "@/lib/api/client";
+import { formatDecimal, isValidDecimalInput } from "@/lib/decimal";
 import { cn } from "@/lib/utils";
 import type { Context } from "@/types/models/context";
 import type { Item } from "@/types/models/item";
@@ -480,6 +481,7 @@ function FieldControl({
   expandLabel: string;
   selectPlaceholder: string;
 }) {
+  const locale = useLocale();
   if (
     field.type === "code" ||
     field.type === "json" ||
@@ -526,6 +528,23 @@ function FieldControl({
         disabled={disabled}
         value={(value as number) ?? ""}
         onChange={(e) => onChange(e.target.value)}
+      />
+    );
+  }
+  if (field.type === "decimal") {
+    const raw = typeof value === "string" ? value : "";
+    return (
+      <Input
+        type="text"
+        inputMode="decimal"
+        disabled={disabled}
+        // Read mode shows grouped digits; editing shows the raw canonical string.
+        value={disabled ? formatDecimal(raw, locale) : raw}
+        onChange={(e) => {
+          const next = e.target.value.trim();
+          if (isValidDecimalInput(next)) onChange(next);
+        }}
+        className="text-right tabular-nums"
       />
     );
   }

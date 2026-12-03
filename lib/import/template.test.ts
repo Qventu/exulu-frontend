@@ -150,4 +150,10 @@ describe("buildErrorReportCsv", () => {
       "name,doc,error\nAlpha,exulu/user_1/uuid-_EXULU_report.pdf,boom\n",
     );
   });
+  it("uses a canonical example for decimal columns", () => {
+    const fields: ImportField[] = [
+      { name: "amount", label: "amount", type: "decimal", required: false, core: false },
+    ];
+    expect(buildCsvTemplate(fields)).toBe("amount\n1234.56\n");
+  });
 });

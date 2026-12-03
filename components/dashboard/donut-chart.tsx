@@ -13,6 +13,7 @@ import * as React from "react";
 import { useQuery } from "@apollo/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { statValue } from "@/lib/statistics";
 import { GET_DONUT_STATISTICS } from "@/queries/queries";
 import { STATISTICS_TYPE } from "@/lib/enums/statistics";
 import { PieChart, Pie, Cell } from 'recharts';
@@ -72,7 +73,7 @@ export function DonutChart({ groupByOptions, dateRange, selectedType, groupBy, o
     const sortedData = data.trackingStatistics
       .map((item: any, index: number) => ({
         name: transformGroupValue(item?.group),
-        value: item?.count,
+        value: statValue(item),
         fill: CHART_COLORS[index % CHART_COLORS.length]
       }))
       .sort((a: any, b: any) => b.value - a.value); // Sort by count descending

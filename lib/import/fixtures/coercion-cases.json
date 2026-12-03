@@ -74,5 +74,12 @@
     "raw": "123e4567-e89b-12d3-a456-426614174000",
     "expect": { "value": "123e4567-e89b-12d3-a456-426614174000" }
   },
-  { "field": { "name": "f", "type": "uuid" }, "raw": "nope", "expect": { "error": "uuid" } }
+  { "field": { "name": "f", "type": "uuid" }, "raw": "nope", "expect": { "error": "uuid" } },
+  { "field": { "name": "f", "type": "decimal" }, "raw": "89,90", "expect": { "value": "89.9" } },
+  { "field": { "name": "f", "type": "decimal" }, "raw": "1234.5600", "expect": { "value": "1234.56" } },
+  { "field": { "name": "f", "type": "decimal" }, "raw": "-4500", "expect": { "value": "-4500" } },
+  { "field": { "name": "f", "type": "decimal" }, "raw": "", "expect": { "value": null } },
+  { "field": { "name": "f", "type": "decimal" }, "raw": "1.234,56", "expect": { "error": "number" } },
+  { "field": { "name": "f", "type": "decimal" }, "raw": "1,500", "expect": { "error": "numberAmbiguous" } },
+  { "field": { "name": "f", "type": "decimal" }, "raw": "1.23456", "expect": { "error": "number" } }
 ]
