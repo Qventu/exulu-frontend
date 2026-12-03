@@ -4921,6 +4921,7 @@
       "messageId": "Message ID",
       "from": "From",
       "subject": "Subject",
+      "routine": "Routine",
       "cron": "Cron",
       "tries": "Attempts",
       "tokensIn": "Input tokens",

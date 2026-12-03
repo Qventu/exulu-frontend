@@ -5,21 +5,23 @@
  *
  * After the editor-dialog removal, this is the canonical edit surface for a
  * routine. Mirrors the agents EditorView shape:
- *  PageShell variant="content"
+ *  PageShell variant="wide" (the runs list uses the whole window width)
  *    RoutineHeader (PageHeader w/ breadcrumb, leading icon, agent + visibility,
  *                   Run primary + OverflowMenu Copy-ID-only)
  *    Separator
  *    grid gap-8 lg:grid-cols-[200px_1fr]
  *      SectionNav (sticky lg+, chip row <lg) wired to useScrollSpy
- *      div.min-w-0 > div.mx-auto.max-w-3xl.space-y-12 >
- *        <BasicsSection />     (id="basics")
- *        <QueueSection />      (id="queue")
- *        <AccessSection />     (id="access")
- *        <StepsSection />      (id="steps")
- *        <TriggersSection />   (id="triggers") — Email · Schedule · API tabs
- *        <WorkStatusesSection /> (id="workStatuses")
- *        <RunsSection />       (id="runs")
- *        <DangerSection />     (id="danger") — Delete (canDelete only)
+ *      div.min-w-0.space-y-12 >
+ *        div.max-w-3xl.space-y-12 >   (forms keep a readable line length)
+ *          <BasicsSection />     (id="basics")
+ *          <QueueSection />      (id="queue")
+ *          <AccessSection />     (id="access")
+ *          <StepsSection />      (id="steps")
+ *          <TriggersSection />   (id="triggers") — Email · Schedule · API tabs
+ *          <WorkStatusesSection /> (id="workStatuses")
+ *        <RunsSection />         (id="runs") — full width of the column
+ *        div.max-w-3xl >
+ *          <DangerSection />     (id="danger") — Delete (canDelete only)
  *    SaveBar + useUnsavedChangesGuard (page-level, for Basics + Access)
  *    Subpage-local overlays (single-overlay invariant):
  *      RunRoutineDialog (Run button + Runs row "Retry")
@@ -158,7 +160,7 @@ export function RoutineWorkbench({ routine }: RoutineWorkbenchProps) {
   const sectionProps = { routine, editor, workbench };
 
   return (
-    <PageShell variant="content">
+    <PageShell variant="wide">
       <MobileTopbarAction>
         <Button asChild size="sm" variant="ghost">
           <Link href="/chat">
@@ -185,8 +187,8 @@ export function RoutineWorkbench({ routine }: RoutineWorkbenchProps) {
           onSelect={handleSelect}
         />
 
-        <div className="min-w-0">
-          <div className="mx-auto max-w-3xl space-y-12">
+        <div className="min-w-0 space-y-12">
+          <div className="max-w-3xl space-y-12">
             <BasicsSection {...sectionProps} />
             <QueueSection {...sectionProps} />
             <AccessSection {...sectionProps} />
@@ -204,11 +206,14 @@ export function RoutineWorkbench({ routine }: RoutineWorkbenchProps) {
               onSaved={setWorkStatuses}
               onDirtyChange={setWorkStatusesDirty}
             />
-            <RunsSection
-              routine={routine}
-              workStatuses={workStatuses}
-              onRetry={(prefill) => workbench.openRun(prefill)}
-            />
+          </div>
+          {/* The runs are long rows, not a form: they take the whole column. */}
+          <RunsSection
+            routine={routine}
+            workStatuses={workStatuses}
+            onRetry={(prefill) => workbench.openRun(prefill)}
+          />
+          <div className="max-w-3xl">
             <DangerSection {...sectionProps} />
           </div>
         </div>

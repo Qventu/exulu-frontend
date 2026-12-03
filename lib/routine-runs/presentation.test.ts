@@ -22,6 +22,7 @@ import {
   partitionSelection,
   RUN_STATE_BADGE,
   RUN_TRIGGERS,
+  runNames,
   runTitle,
   triggerBadge,
 } from "@/lib/routine-runs/presentation";
@@ -130,6 +131,34 @@ describe("row presentation", () => {
       runTitle({ trigger_metadata: {}, workflowName: "Spare parts" }),
     ).toBe("Spare parts");
     expect(runTitle({ trigger_metadata: { subject: "   " } })).toBe("");
+  });
+
+  it("runNames puts the chat name first and the routine name second", () => {
+    const run = {
+      trigger_metadata: { subject: "Order 4711" },
+      workflowName: "Spare parts",
+    };
+    expect(runNames(run, "Renamed chat")).toEqual({
+      chat: "Renamed chat",
+      routine: "Spare parts",
+    });
+    // No session title (none yet, or a session the viewer may not read).
+    expect(runNames(run)).toEqual({ chat: "Order 4711", routine: "Spare parts" });
+    expect(runNames(run, "  ")).toEqual({ chat: "Order 4711", routine: "Spare parts" });
+  });
+
+  it("runNames does not say the routine name twice", () => {
+    expect(runNames({ trigger_metadata: {}, workflowName: "Spare parts" })).toEqual({
+      chat: "Spare parts",
+      routine: null,
+    });
+    expect(
+      runNames({ trigger_metadata: {}, workflowName: "Spare parts" }, "Spare parts"),
+    ).toEqual({ chat: "Spare parts", routine: null });
+    expect(runNames({ trigger_metadata: {}, workflowName: null }, "A chat")).toEqual({
+      chat: "A chat",
+      routine: null,
+    });
   });
 
   it("triggerBadge carries the sender for email runs", () => {

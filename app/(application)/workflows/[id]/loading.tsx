@@ -10,7 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
  */
 export default function Loading() {
   return (
-    <PageShell variant="content">
+    <PageShell variant="wide">
       <div className="space-y-3">
         <Skeleton className="h-4 w-44" />
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
@@ -38,7 +38,7 @@ export default function Loading() {
         </div>
 
         <div className="min-w-0">
-          <div className="mx-auto max-w-3xl space-y-12">
+          <div className="max-w-3xl space-y-12">
             {Array.from({ length: 4 }).map((_, idx) => (
               <div key={idx} className="space-y-3">
                 <Skeleton className="h-6 w-32" />

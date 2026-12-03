@@ -94,6 +94,28 @@ export function runTitle(
   return run.workflowName ?? "";
 }
 
+export interface RunNames {
+  /** Name of the run's chat: session title → email subject → routine name. */
+  chat: string;
+  /** Routine name for the second line; null when the first line already says it. */
+  routine: string | null;
+}
+
+/**
+ * The two names a run row shows. The session title is looked up separately
+ * (the run carries only the session id), so it can be missing: for a run
+ * without a session, while the lookup is under way, and for a session the
+ * viewer may not read.
+ */
+export function runNames(
+  run: Pick<RoutineRun, "trigger_metadata" | "workflowName">,
+  sessionTitle?: string | null,
+): RunNames {
+  const routine = run.workflowName?.trim() ? run.workflowName : null;
+  const title = sessionTitle?.trim() ? sessionTitle : runTitle(run);
+  return { chat: title, routine: routine !== null && routine !== title ? routine : null };
+}
+
 export interface TriggerBadge {
   key: RunTrigger | "none";
   detail?: string;
