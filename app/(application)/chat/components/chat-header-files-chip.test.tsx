@@ -50,6 +50,14 @@ vi.mock("@/components/save-workflow-modal", () => ({
   SaveWorkflowModal: () => null,
 }));
 
+// The control itself is covered by session-work-status.test.tsx; here only
+// whether the header mounts it, and with what.
+vi.mock("@/components/widgets/routine-runs/session-work-status", () => ({
+  SessionWorkStatus: (props: { sessionId: string; refreshSignal?: unknown }) => (
+    <span data-testid="session-work-status" data-session={props.sessionId} data-signal={String(props.refreshSignal)} />
+  ),
+}));
+
 import { ChatHeader } from "./chat-header";
 import { ChatShellContext, type ChatShellContextValue } from "./chat-shell";
 
@@ -137,5 +145,32 @@ describe("ChatHeader files chip", () => {
       projectFiles: { id: "p1", name: "Atlas", canWrite: false, files: [{}] },
     });
     expect(chip().textContent).toContain("1 file");
+  });
+});
+
+describe("ChatHeader work status of a routine run", () => {
+  test("an ordinary conversation has no status control", () => {
+    show({});
+    expect(screen.queryByTestId("session-work-status")).toBeNull();
+  });
+
+  test("the conversation of a routine run shows it, reloading once a turn has ended", () => {
+    show({
+      session: { id: "s1", title: "T", metadata: { job_result_id: "jr-1" } },
+      status: "ready",
+      messages: [{}, {}],
+    });
+    const control = screen.getByTestId("session-work-status");
+    expect(control.getAttribute("data-session")).toBe("s1");
+    expect(control.getAttribute("data-signal")).toBe("2");
+  });
+
+  test("no reload signal while a turn is streaming", () => {
+    show({
+      session: { id: "s1", title: "T", metadata: JSON.stringify({ job_result_id: "jr-1" }) },
+      status: "streaming",
+      messages: [{}, {}, {}],
+    });
+    expect(screen.getByTestId("session-work-status").getAttribute("data-signal")).toBe("undefined");
   });
 });
