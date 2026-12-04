@@ -400,6 +400,23 @@ export const GET_USER_BY_ID = gql`
   }
 `;
 
+/**
+ * Names of the people whose chats appear in a session list next to the
+ * viewer's own (shared sessions). One request for all of them; needs read
+ * access to users, which the caller checks before asking.
+ */
+export const GET_SESSION_OWNERS = gql`
+  query GetSessionOwners($ids: [ID!]!) {
+    userByIds(ids: $ids) {
+      id
+      name
+      firstname
+      lastname
+      email
+    }
+  }
+`;
+
 // ---------------------------------------------------------------------------
 // Prompts (composer ?promptId= deep link + prompt selector)
 // ---------------------------------------------------------------------------

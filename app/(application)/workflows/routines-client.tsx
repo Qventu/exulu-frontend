@@ -16,7 +16,8 @@
  * mobile topbar surfaces a quiet "Open chat" shortcut.
  *
  * The global runs console (design §7.3) renders below the table: the shared
- * RoutineRunsList, unscoped, routine column + needs-attention lens on.
+ * RoutineRunsList, unscoped, needs-attention lens on. The page uses the
+ * whole window width (PageShell `wide`) so a run row has room for its names.
  */
 
 import { MessageSquare } from "lucide-react";
@@ -152,7 +153,7 @@ export function RoutinesClient() {
     ) : null;
 
   return (
-    <PageShell variant="content">
+    <PageShell variant="wide">
       <MobileTopbarAction>
         <Button asChild size="sm" variant="ghost">
           <Link href="/chat">
@@ -213,8 +214,7 @@ export function RoutinesClient() {
       </div>
 
       {/* Global runs console (email-routines design §7.3): every readable
-          routine's runs, routine column on, needs-attention lens on by
-          default. Rendered in both table branches — runs can reference
+          routine's runs, needs-attention lens on by default. Rendered in both table branches — runs can reference
           since-deleted routines. */}
       <section
         aria-labelledby="runs-console-heading"
@@ -228,7 +228,7 @@ export function RoutinesClient() {
             {t("runsConsole.description")}
           </p>
         </div>
-        <RoutineRunsList showRoutineColumn defaultNeedsAttention />
+        <RoutineRunsList defaultNeedsAttention />
       </section>
 
       {/* Run dialog (page-level — Quick-Run + row overflow Run) */}

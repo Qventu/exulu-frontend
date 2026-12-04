@@ -4,11 +4,14 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * PageShell — the page-level layout wrapper with exactly three named widths
+ * PageShell — the page-level layout wrapper with exactly four named widths
  * (design/codebase-structure.md §2.2; design-system audit R2/R3).
  *
  * - `content` (default): centered work area, `max-w-7xl p-4 md:p-8 space-y-8`.
  * - `narrow`: settings-like pages, `max-w-2xl`.
+ * - `wide`: the rhythm and padding of `content` without the width cap, for
+ *   pages whose main content is a list of long rows that should use the
+ *   whole window. The page scrolls as a `content` page does.
  * - `full-bleed`: edge-to-edge, bounded-height work surfaces (chat, explorer,
  *   data); children own their internal scroll (responsive.md V1/V2 — dvh-safe,
  *   one scroll container per region).
@@ -21,6 +24,7 @@ const pageShellVariants = cva("w-full", {
     variant: {
       content: "mx-auto max-w-7xl space-y-8 p-4 md:p-8",
       narrow: "mx-auto max-w-2xl space-y-8 p-4 md:p-8",
+      wide: "space-y-8 p-4 md:p-8",
       "full-bleed": "flex h-full min-h-0 flex-1 flex-col overflow-hidden",
     },
   },

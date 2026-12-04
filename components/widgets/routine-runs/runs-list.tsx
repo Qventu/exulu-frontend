@@ -4,7 +4,8 @@
  * RoutineRunsList — the runs-v2 list (email-triggered routines design
  * §7.2/§7.3): filter bar (state, trigger source, date range, text search,
  * needs-attention lens, show-filtered toggle) above expandable run rows with
- * Open session / Cancel / Retry actions.
+ * Open session / Cancel / Retry actions. A row names the run's chat (the
+ * session title) and, under it, the routine the run belongs to.
  *
  * Lives in the widgets tier and is rendered twice inside the workflows
  * feature: the routines list page's runs console (app/(application)/
@@ -68,7 +69,7 @@ import {
   partitionSelection,
   RUN_STATE_BADGE,
   RUN_TRIGGERS,
-  runTitle,
+  runNames,
   triggerBadge,
   type RunsFilterState,
 } from "@/lib/routine-runs/presentation";
@@ -78,6 +79,12 @@ import {
   RETRY_ROUTINE_RUN,
   ROUTINE_RUNS,
 } from "@/lib/routine-runs/queries";
+import {
+  ROUTINE_RUN_SESSION_TITLES,
+  runSessionIds,
+  sessionTitlesById,
+  type RoutineRunSessionTitlesData,
+} from "@/lib/routine-runs/session-titles";
 import type { RoutineRun, RoutineRunPage } from "@/lib/routine-runs/types";
 import type { WorkStatusConfig } from "@/lib/routine-runs/work-status";
 import { cn } from "@/lib/utils";
@@ -87,8 +94,6 @@ import { WorkStatusBadge } from "./work-status-badge";
 export interface RoutineRunsListProps {
   /** Scope to one routine (per-routine Runs section). Omit = global page. */
   workflow?: string;
-  /** Prefix each row with the routine name (global page only). */
-  showRoutineColumn?: boolean;
   /** Start with the needs-attention lens on (global page default). */
   defaultNeedsAttention?: boolean;
   pageSize?: number;
@@ -102,7 +107,6 @@ export interface RoutineRunsListProps {
 
 export function RoutineRunsList({
   workflow,
-  showRoutineColumn = false,
   defaultNeedsAttention = false,
   pageSize = 20,
   workStatuses,
@@ -288,7 +292,6 @@ export function RoutineRunsList({
           statusFilter={hasStatuses ? statusFilter : NO_STATUS_FILTER}
           workflow={workflow}
           workStatuses={hasStatuses ? workStatuses : undefined}
-          showRoutineColumn={showRoutineColumn}
           pageSize={pageSize}
           refresh={refresh}
           doneSignature={doneSignature}
@@ -310,7 +313,6 @@ interface RunsAreaProps {
   statusFilter: string[];
   workflow?: string;
   workStatuses?: WorkStatusConfig;
-  showRoutineColumn: boolean;
   pageSize: number;
   refresh: { version: number; from: string };
   /** Changes when the routine's done statuses change: the areas reload. */
@@ -331,7 +333,6 @@ function RunsArea({
   statusFilter,
   workflow,
   workStatuses,
-  showRoutineColumn,
   pageSize,
   refresh,
   doneSignature,
@@ -390,6 +391,23 @@ function RunsArea({
   const runs = data?.routineRuns?.items ?? [];
   const total = data?.routineRuns?.total ?? 0;
   const pageCount = Math.max(1, Math.ceil(total / pageSize));
+
+  // The chat names of this page in one request. Without them (no session,
+  // still loading, a session the viewer may not read) a row shows the run's
+  // own title, so a failure here costs the name and nothing else.
+  const sessionIds = runSessionIds(runs);
+  const sessionTitlesQuery = useQuery<RoutineRunSessionTitlesData>(
+    ROUTINE_RUN_SESSION_TITLES,
+    {
+      variables: { ids: sessionIds, limit: Math.max(1, sessionIds.length) },
+      skip: sessionIds.length === 0,
+      fetchPolicy: "cache-and-network",
+      errorPolicy: "ignore",
+    },
+  );
+  const sessionTitles = sessionTitlesById(
+    sessionTitlesQuery.data ?? sessionTitlesQuery.previousData,
+  );
 
   const reload = async () => {
     await refetch();
@@ -595,7 +613,7 @@ function RunsArea({
             <RunRow
               key={run.id}
               run={run}
-              showRoutineColumn={showRoutineColumn}
+              sessionTitle={run.session ? sessionTitles[run.session] : undefined}
               expanded={expandedId === run.id}
               onToggle={() =>
                 setExpandedId((id) => (id === run.id ? null : run.id))
@@ -701,7 +719,8 @@ function RunsArea({
 
 interface RunRowProps {
   run: RoutineRun;
-  showRoutineColumn: boolean;
+  /** Title of the run's chat session, once known. */
+  sessionTitle?: string;
   expanded: boolean;
   onToggle: () => void;
   showRaw: boolean;
@@ -720,7 +739,7 @@ interface RunRowProps {
 
 function RunRow({
   run,
-  showRoutineColumn,
+  sessionTitle,
   expanded,
   onToggle,
   showRaw,
@@ -738,7 +757,7 @@ function RunRow({
 }: RunRowProps) {
   const mapped = mapRunDot(run.state);
   const badge = triggerBadge(run);
-  const title = runTitle(run);
+  const names = runNames(run, sessionTitle);
   const duration = formatRunDuration(run.createdAt, run.updatedAt, run.state);
   const reason = filteredReason(run);
   const reasonLabel = reason
@@ -797,14 +816,18 @@ function RunRow({
           >
             {triggerLabel}
           </Badge>
-          <span className="hidden min-w-0 truncate text-sm sm:block">
-            {showRoutineColumn && run.workflowName ? (
-              <span className="text-muted-foreground">
-                {run.workflowName}
-                {title !== "" && title !== run.workflowName ? " — " : ""}
+          <span className="hidden min-w-0 sm:block">
+            <span className="block truncate text-sm" title={names.chat}>
+              {names.chat}
+            </span>
+            {names.routine ? (
+              <span
+                className="block truncate text-xs text-muted-foreground"
+                title={`${t("row.routine")}: ${names.routine}`}
+              >
+                {names.routine}
               </span>
             ) : null}
-            {title !== run.workflowName || !showRoutineColumn ? title : null}
           </span>
           {run.createdAt ? (
             <RelativeTime
