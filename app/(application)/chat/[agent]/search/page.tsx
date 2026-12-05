@@ -42,10 +42,14 @@ import { cn } from "@/lib/utils";
 import type { AgentSession } from "@/types/models/agent-session";
 
 import { useChatShell } from "../../components/chat-shell";
-import type { SessionListItem } from "../../components/session-row";
+import {
+  SessionOwnerLabel,
+  type SessionListItem,
+} from "../../components/session-row";
 import { SessionActivityBadge } from "@/components/widgets/session-activity-badge";
 import { visibleSessionActivity } from "@/lib/session-activity";
 import { useChatSessions, useSessionMutations } from "../../hooks";
+import { isForeignSession } from "@/lib/session-owner";
 
 /** Same page size as the legacy search page. */
 const PAGE_SIZE = 50;
@@ -71,7 +75,7 @@ export default function SearchPage({
   const [selected, setSelected] = React.useState<Set<string>>(new Set());
   const [confirmOpen, setConfirmOpen] = React.useState(false);
 
-  const { sessions, itemCount, loading, initialLoading } = useChatSessions({
+  const { sessions, itemCount, loading, initialLoading, ownerNames } = useChatSessions({
     agentId,
     search: query,
     limit,
@@ -255,14 +259,27 @@ export default function SearchPage({
                     </p>
                     {/* One meta line, as in the rail's SessionRow: the status
                         stands in for the timestamp while there is one. */}
-                    {visibleSessionActivity(session) ? (
-                      <SessionActivityBadge session={session} />
-                    ) : session.updatedAt ? (
-                      <RelativeTime
-                        date={session.updatedAt}
-                        className="text-xs text-muted-foreground"
-                      />
-                    ) : null}
+                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+                      {visibleSessionActivity(session) ? (
+                        <SessionActivityBadge
+                          session={session}
+                          className="shrink-0"
+                        />
+                      ) : session.updatedAt ? (
+                        <RelativeTime
+                          date={session.updatedAt}
+                          className="shrink-0"
+                        />
+                      ) : null}
+                      {isForeignSession(session, user?.id) ? (
+                        <SessionOwnerLabel
+                          name={ownerNames?.[String(session.created_by)]}
+                          separated={Boolean(
+                            visibleSessionActivity(session) || session.updatedAt,
+                          )}
+                        />
+                      ) : null}
+                    </span>
                   </div>
                 );
 

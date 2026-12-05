@@ -57,7 +57,9 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { SessionWorkStatus } from "@/components/widgets/routine-runs/session-work-status";
 import { type BudgetInfo } from "@/lib/budget";
+import { isRoutineRunSession } from "@/lib/routine-runs/run-session";
 import { cn } from "@/lib/utils";
 import { deriveContextBudget } from "../lib/context-budget";
 
@@ -400,6 +402,18 @@ export function ChatHeader({ controller }: ChatHeaderProps) {
 
         {/* Right cluster */}
         <div className="flex shrink-0 items-center gap-1.5">
+          {/* Work status of the routine run this conversation belongs to —
+              the same control as in the runs list, so a status can be set
+              where the conversation is read. Reloaded after each turn,
+              because the agent may set the status itself. */}
+          {session && isRoutineRunSession(session.metadata) ? (
+            <SessionWorkStatus
+              key={session.id}
+              sessionId={session.id}
+              refreshSignal={controller.status === "ready" ? controller.messages.length : undefined}
+            />
+          ) : null}
+
           {/* Files chip (item 64 direct opener) */}
           {showFilesChip ? (
             <button

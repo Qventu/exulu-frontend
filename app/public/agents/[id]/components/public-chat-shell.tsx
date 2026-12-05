@@ -193,6 +193,7 @@ export function PublicChatShell({
           paths={publicPaths}
           activeSessionId={activeSessionId}
           hideAgentSwitcher
+          hideSessionOwners
         />
         {children}
       </div>

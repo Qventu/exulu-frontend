@@ -58,8 +58,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const themeConfig = await configApi.theme();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    // Page translation is switched off: a browser translator (Chrome on Android
+    // does it unasked when the UI language differs from the phone's) rewrites
+    // text nodes behind React's back, and the next streamed update then throws
+    // and replaces the whole page with Next's client-side exception screen.
+    <html lang={locale} translate="no" suppressHydrationWarning>
       <head>
+        <meta name="google" content="notranslate" />
         <link rel="icon" href={assets.icon} />
         {assets.appleTouchIcon ? <link rel="apple-touch-icon" href={assets.appleTouchIcon} /> : null}
         <link rel="manifest" href="/manifest.webmanifest" />
