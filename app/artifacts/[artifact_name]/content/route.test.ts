@@ -6,6 +6,9 @@ vi.mock("next-auth", () => ({ getServerSession: () => getServerSession() }));
 vi.mock("next/headers", () => ({ cookies: async () => ({ get: cookieGet }) }));
 vi.mock("@/app/api/auth/[...nextauth]/options", () => ({ getAuthOptions: async () => ({}) }));
 
+const viewer = vi.fn();
+vi.mock("@/lib/companion/account", () => ({ isCompanionViewer: (e: unknown) => viewer(e) }));
+
 import { GET } from "./route";
 
 /**
@@ -14,7 +17,8 @@ import { GET } from "./route";
  */
 
 const params = Promise.resolve({ artifact_name: "my artifact" });
-const req = (query = "") => ({ nextUrl: new URL(`http://imp.test/artifacts/my%20artifact/content${query}`) }) as any;
+const req = (query = "", host = "imp.intern") =>
+  ({ nextUrl: new URL(`http://imp.test/artifacts/my%20artifact/content${query}`), headers: new Headers({ host }) }) as any;
 
 function stubFetch(authMode: "public" | "password" | "regular" = "regular", contentStatus = 200) {
   const fetchMock = vi.fn(async (url: string, _init?: { headers?: Record<string, string> }) => {
@@ -36,6 +40,8 @@ describe("/artifacts/[name]/content", () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     vi.stubEnv("BACKEND", "http://backend.test");
+    vi.stubEnv("EXULU_COMPANION_HOST", "cockpit.example.com");
+    viewer.mockReset();
     getServerSession.mockReset().mockResolvedValue({ user: { jwt: "jwt-abc" } });
     cookieGet.mockReset().mockReturnValue({ value: "pw" });
   });
@@ -48,6 +54,27 @@ describe("/artifacts/[name]/content", () => {
     expect(contentCall(fetchMock)[1]?.headers).toEqual({ Authorization: "Bearer jwt-abc" });
     expect(res.headers.get("Content-Type")).toBe("text/html");
     expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  test("an internal session replayed on the companion host is refused, backend content not fetched", async () => {
+    viewer.mockResolvedValue(false);
+    const fetchMock = stubFetch();
+    const res = await GET(req("", "cockpit.example.com"), { params });
+    expect(res.status).toBe(403);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).endsWith("/content"))).toBe(false);
+  });
+
+  test("a companion account on the companion host gets the content", async () => {
+    viewer.mockResolvedValue(true);
+    stubFetch();
+    const res = await GET(req("", "cockpit.example.com"), { params });
+    expect(res.status).toBe(200);
+  });
+
+  test("internal host: no account lookup", async () => {
+    stubFetch();
+    await GET(req(), { params });
+    expect(viewer).not.toHaveBeenCalled();
   });
 
   test("?preview=1 is forwarded to the backend, with the same credential", async () => {

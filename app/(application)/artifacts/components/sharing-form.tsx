@@ -16,6 +16,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { AgentSlot, ShareAuthMode, ShareRbac } from "@/lib/api/shared-artifacts";
 
+import { ExternalReleaseField } from "@/components/artifacts/external-release-field";
+import { externalReleaseBlocker } from "@/components/artifacts/external-release";
+
 import { AgentSlotsField } from "./agent-slots-field";
 
 export type Expiry = "keep" | 1 | 7 | 30 | "never";
@@ -40,6 +43,8 @@ export interface SharingValue {
   rightsMode: RightsMode;
   rbac: ShareRbac;
   agentSlots: AgentSlot[];
+  /** undefined = the form never learned the flag; nothing is sent. */
+  externalAccess?: boolean;
 }
 
 export const EMPTY_RBAC: ShareRbac = { users: [], roles: [], teams: [] };
@@ -56,10 +61,13 @@ export interface SharingFormProps {
   disabled?: boolean;
   /** Whether the artifact is an app (HTML) — gates the agent-assignment field. */
   isApp?: boolean;
+  /** The share's name; the external-release field renders only when given. */
+  shareName?: string;
 }
 
-export function SharingForm({ value, onChange, hasPassword = false, currentExpiry = null, initialRbac = EMPTY_RBAC, disabled = false, isApp = false }: SharingFormProps) {
+export function SharingForm({ value, onChange, hasPassword = false, currentExpiry = null, initialRbac = EMPTY_RBAC, disabled = false, isApp = false, shareName }: SharingFormProps) {
   const t = useTranslations("artifacts");
+  const tr = useTranslations("artifacts.externalRelease");
   const set = (patch: Partial<SharingValue>) => onChange({ ...value, ...patch });
 
   const expiryOptions: Array<{ id: Expiry; label: string }> = [
@@ -102,6 +110,10 @@ export function SharingForm({ value, onChange, hasPassword = false, currentExpir
         </div>
       </div>
 
+      {shareName !== undefined && value.externalAccess === true && value.authMode !== "regular" && (
+        <p className="text-xs text-destructive">{tr("endsOnSave")}</p>
+      )}
+
       {value.authMode === "regular" && (
         <>
           <div className="space-y-1.5">
@@ -117,6 +129,15 @@ export function SharingForm({ value, onChange, hasPassword = false, currentExpir
               onChange={(mode, users, roles, teams) => set({ rightsMode: asRightsMode(mode), rbac: { users, roles, teams } })}
             />
           </div>
+          {shareName !== undefined && (
+            <ExternalReleaseField
+              shareName={shareName}
+              value={value.externalAccess ?? false}
+              onChange={(externalAccess) => set({ externalAccess })}
+              blocker={externalReleaseBlocker({ externalAccess: value.externalAccess, authMode: value.authMode, rightsMode: value.rightsMode, teamCount: value.rbac.teams.length })}
+              disabled={disabled}
+            />
+          )}
           <AgentSlotsField value={value.agentSlots} onChange={(agentSlots) => set({ agentSlots })} disabled={disabled} isApp={isApp} />
         </>
       )}
@@ -131,6 +152,7 @@ export function sharingPayload(value: SharingValue) {
     auth_mode: value.authMode,
     ...(expires !== undefined ? { expires_at: expires } : {}),
     ...(value.authMode === "password" && value.password ? { password: value.password } : {}),
+    ...(value.externalAccess !== undefined ? { external_access: value.authMode === "regular" ? value.externalAccess : false } : {}),
     ...(value.authMode === "regular" ? { rights_mode: value.rightsMode, rbac: value.rbac, agent_slots: value.agentSlots } : {}),
   };
 }

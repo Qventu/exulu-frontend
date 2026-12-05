@@ -4,6 +4,8 @@ import { getServerSession } from "next-auth";
 
 import { getAuthOptions } from "@/app/api/auth/[...nextauth]/options";
 
+import { companionGate } from "../companion-gate";
+
 export const dynamic = "force-dynamic";
 
 /**
@@ -45,6 +47,9 @@ export async function GET(
   if (meta.auth_mode === "regular") {
     const session: any = await getServerSession(await getAuthOptions());
     if (!session?.user?.jwt) return new NextResponse(null, { status: 401 });
+    if ((await companionGate(req.headers, session.user.email)) === "denied") {
+      return new NextResponse(null, { status: 403 });
+    }
     headers["Authorization"] = `Bearer ${session.user.jwt}`;
   } else if (meta.auth_mode === "password") {
     const pw = (await cookies()).get(`share_pw_${artifact_name}`)?.value;

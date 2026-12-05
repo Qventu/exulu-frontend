@@ -44,6 +44,11 @@ import {
   UPDATE_USER_ROLE_BY_ID,
   USERS_PAGE_SIZE,
 } from "./queries";
+import {
+  composeUserFilters,
+  type UserFilters,
+  type UserScope,
+} from "./user-filters";
 
 /* ----------------------------- Shared helpers ----------------------------- */
 
@@ -74,12 +79,7 @@ export function generateSecurePassword(length = 12): string {
 
 /* --------------------------------- Users --------------------------------- */
 
-/** Combined filter shape passed to GET_USERS' `[FilterUser]` variable. */
-export interface UserFilters {
-  email?: string;
-  role?: string;
-  team?: string;
-}
+export type { UserFilters } from "./user-filters";
 
 interface UsersConnection {
   pageInfo: PageInfo;
@@ -92,25 +92,23 @@ interface UsersConnection {
  * whenever the filters change (U10). The mandatory `{ type: { ne: "api" } }`
  * predicate is appended here and is never optional (architect risk).
  */
-export function useUsersQuery(filters: UserFilters) {
+export function useUsersQuery(
+  filters: UserFilters,
+  scope: UserScope = "internal",
+) {
   const [page, setPage] = React.useState(1);
 
   // Reset to page 1 whenever filters change (U10).
-  const filtersKey = JSON.stringify(filters);
+  const filtersKey = JSON.stringify([filters, scope]);
   React.useEffect(() => {
     setPage(1);
   }, [filtersKey]);
 
-  const composedFilters = React.useMemo(() => {
-    const out: Array<Record<string, unknown>> = [];
-    if (filters.email && filters.email.trim().length > 0) {
-      out.push({ email: { contains: filters.email.trim() } });
-    }
-    if (filters.role) out.push({ role: { eq: filters.role } });
-    if (filters.team) out.push({ team: { eq: filters.team } });
-    out.push({ type: { ne: "api" } });
-    return out;
-  }, [filters.email, filters.role, filters.team]);
+  const composedFilters = React.useMemo(
+    () => composeUserFilters(filters, scope),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [filters.email, filters.role, filters.team, scope],
+  );
 
   const { data, previousData, loading, error, refetch } = useQuery(GET_USERS, {
     fetchPolicy: "cache-and-network",
@@ -235,6 +233,8 @@ export function useCreateUser() {
       password?: string;
       type?: string;
       emailVerified?: string;
+      role?: string;
+      team?: string;
     }) => mutate({ variables: input }),
     [mutate],
   );

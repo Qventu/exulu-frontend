@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useContext } from "react";
 import { toast } from "sonner";
 import { Copy, Check, Trash2, ExternalLink, Plus } from "lucide-react";
 
@@ -14,7 +14,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UserContext } from "@/app/(application)/authenticated";
+import { externalReleaseBlocker } from "@/components/artifacts/external-release";
+import { ExternalReleaseField } from "@/components/artifacts/external-release-field";
 import { RBACControl } from "@/components/rbac";
+import { externalArtifactUrl } from "@/lib/api/companion";
+import { useCompanionStatus } from "@/lib/companion/use-companion";
 import {
   sharedArtifactsApi,
   type ShareAuthMode,
@@ -163,11 +168,19 @@ export function ShareArtifactDialog({
   const [expiryDays, setExpiryDays] = useState<number | null>(7);
   const [rightsMode, setRightsMode] = useState("private");
   const [rbac, setRbac] = useState<ShareRbac>({ users: [], roles: [], teams: [] });
+  // undefined = the switch was never touched; nothing is sent.
+  const [externalAccess, setExternalAccess] = useState<boolean | undefined>(undefined);
   const [submitting, setSubmitting] = useState(false);
+  const viewerIsSuperAdmin = useContext(UserContext)?.user?.super_admin === true;
+  const { status: companionStatus } = useCompanionStatus(viewerIsSuperAdmin);
 
   const [view, setView] = useState<"loading" | "list" | "create" | "success">("loading");
   const [shares, setShares] = useState<ExistingShare[]>([]);
   const [createdUrl, setCreatedUrl] = useState<string | null>(null);
+  const [createdExternalUrl, setCreatedExternalUrl] = useState<string | null>(null);
+  // Released on purpose, but no external link could be made: the companion
+  // was not connected when the share was created.
+  const [externalUnavailable, setExternalUnavailable] = useState(false);
 
   const resetForm = useCallback(() => {
     setName(slugifyShareName(s3Key));
@@ -176,12 +189,15 @@ export function ShareArtifactDialog({
     setExpiryDays(7);
     setRightsMode("private");
     setRbac({ users: [], roles: [], teams: [] });
+    setExternalAccess(undefined);
   }, [s3Key]);
 
   useEffect(() => {
     if (!open) return;
     setView("loading");
     setCreatedUrl(null);
+    setCreatedExternalUrl(null);
+    setExternalUnavailable(false);
     resetForm();
     sharedArtifactsApi.listByS3Key(s3Key).then((list) => {
       setShares(list);
@@ -200,6 +216,13 @@ export function ShareArtifactDialog({
     });
   };
 
+  const blocker = externalReleaseBlocker({
+    externalAccess,
+    authMode,
+    rightsMode,
+    teamCount: rbac.teams.length,
+  });
+
   const submit = async () => {
     setSubmitting(true);
     try {
@@ -211,10 +234,20 @@ export function ShareArtifactDialog({
         content_type: contentType ?? null,
         ...(authMode === "password" ? { password } : {}),
         ...(authMode === "regular" ? { rights_mode: rightsMode, rbac } : {}),
+        ...(authMode === "regular" && externalAccess !== undefined
+          ? { external_access: externalAccess }
+          : {}),
       });
       const url = `${window.location.origin}/artifacts/${encodeURIComponent(created)}`;
-      await navigator.clipboard.writeText(url).catch(() => {});
+      // The host comes from the companion status, never from window.location.
+      const externalUrl =
+        authMode === "regular" && externalAccess === true && companionStatus?.state === "connected"
+          ? externalArtifactUrl(companionStatus.host, created)
+          : null;
+      await navigator.clipboard.writeText(externalUrl ?? url).catch(() => {});
       setCreatedUrl(url);
+      setCreatedExternalUrl(externalUrl);
+      setExternalUnavailable(authMode === "regular" && externalAccess === true && externalUrl === null);
       // Refresh the list so "View all links" shows the newly created entry.
       const updated = await sharedArtifactsApi.listByS3Key(s3Key);
       setShares(updated);
@@ -360,6 +393,17 @@ export function ShareArtifactDialog({
                   />
                 </div>
               )}
+
+              {authMode === "regular" && (
+                <ExternalReleaseField
+                  shareName={name}
+                  value={externalAccess ?? false}
+                  onChange={setExternalAccess}
+                  blocker={blocker}
+                  disabled={submitting}
+                  status={companionStatus}
+                />
+              )}
             </div>
 
             <DialogFooter>
@@ -374,7 +418,9 @@ export function ShareArtifactDialog({
               </Button>
               <Button
                 onClick={submit}
-                disabled={submitting || !name || (authMode === "password" && !password)}
+                disabled={
+                  submitting || !name || (authMode === "password" && !password) || blocker !== null
+                }
               >
                 {submitting ? "Creating…" : "Create link"}
               </Button>
@@ -391,6 +437,18 @@ export function ShareArtifactDialog({
               <p className="text-sm text-muted-foreground">
                 Your shareable link is ready and has been copied to your clipboard.
               </p>
+              {externalUnavailable && (
+                <p className="text-sm text-muted-foreground">
+                  Released externally, but the companion server is not connected right now, so the
+                  external link is not available.
+                </p>
+              )}
+              {createdExternalUrl && (
+                <div className="space-y-1.5">
+                  <Label>External link</Label>
+                  <CopyableUrl url={createdExternalUrl} />
+                </div>
+              )}
               <div className="space-y-1.5">
                 <Label>Share link</Label>
                 <CopyableUrl url={createdUrl} />

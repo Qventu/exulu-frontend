@@ -16,6 +16,7 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { Dropzone } from "@/components/primitives/dropzone";
+import { externalReleaseBlocker } from "@/components/artifacts/external-release";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -84,6 +85,7 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated, collection
 
   const slug = slugifyShareName(name);
   const busy = phase.kind !== "idle";
+  const releaseBlocked = externalReleaseBlocker({ externalAccess: sharing.externalAccess, authMode: sharing.authMode, rightsMode: sharing.rightsMode, teamCount: sharing.rbac.teams.length }) !== null;
   const needsPassword = sharing.authMode === "password" && !sharing.password;
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const type = file ? artifactType(file.name, file.type, { kind: library.template ? "template" : null }) : null;
@@ -157,7 +159,7 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated, collection
 
           {!legacy && <LibraryFields idPrefix="artifact-create" value={library} onChange={setLibrary} titlePlaceholder={slug || undefined} collections={collections} tags={tags} disabled={busy} />}
 
-          <SharingForm value={sharing} onChange={setSharing} disabled={busy} />
+          <SharingForm value={sharing} onChange={setSharing} disabled={busy} shareName={slug} />
 
           {phase.kind === "uploading" && (
             <div className="space-y-1" aria-live="polite">
@@ -178,7 +180,7 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated, collection
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             {t("cancel")}
           </Button>
-          <Button type="button" onClick={() => void publish()} disabled={busy || !file || !slug || needsPassword}>
+          <Button type="button" onClick={() => void publish()} disabled={busy || !file || !slug || needsPassword || releaseBlocked}>
             {t("publish")}
           </Button>
         </DialogFooter>

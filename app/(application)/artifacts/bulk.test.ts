@@ -120,11 +120,11 @@ describe("bulk operations", () => {
 
   it("never sends expiry or agent slots with bulk sharing", async () => {
     const rbac = { users: [{ id: 7, rights: "read" as const }], roles: [], teams: [] };
-    expect(bulkSharingPayload({ authMode: "regular", password: "ignored", rightsMode: "users", rbac })).toEqual({ auth_mode: "regular", rights_mode: "users", rbac });
-    expect(bulkSharingPayload({ authMode: "password", password: "s3cret", rightsMode: "users", rbac })).toEqual({ auth_mode: "password", password: "s3cret" });
-    expect(bulkSharingPayload({ authMode: "public", password: "x", rightsMode: "users", rbac })).toEqual({ auth_mode: "public" });
+    expect(bulkSharingPayload({ authMode: "regular", password: "ignored", rightsMode: "users", rbac })).toEqual({ auth_mode: "regular", rights_mode: "users", rbac, external_access: false });
+    expect(bulkSharingPayload({ authMode: "password", password: "s3cret", rightsMode: "users", rbac })).toEqual({ auth_mode: "password", password: "s3cret", external_access: false });
+    expect(bulkSharingPayload({ authMode: "public", password: "x", rightsMode: "users", rbac })).toEqual({ auth_mode: "public", external_access: false });
     await applySharing([item("a"), item("b", { canManage: false })], { authMode: "public", password: "", rightsMode: "private", rbac });
-    expect(api.update.mock.calls).toEqual([["a", { auth_mode: "public" }]]);
+    expect(api.update.mock.calls).toEqual([["a", { auth_mode: "public", external_access: false }]]);
   });
 
   it("deletes only what the viewer may manage", async () => {
