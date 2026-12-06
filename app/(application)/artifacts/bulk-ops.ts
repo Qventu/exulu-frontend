@@ -49,11 +49,24 @@ export interface BulkSharing {
   rbac: ShareRbac;
 }
 
+/** Whether applying this choice ends the release of every released artifact it touches. */
+export function bulkSharingClearsRelease(value: Pick<BulkSharing, "authMode" | "rightsMode">): boolean {
+  return value.authMode !== "regular" || value.rightsMode !== "teams";
+}
+
+/** Login + teams with no team would make the backend refuse every released item. */
+export function bulkSharingBlocker(value: Pick<BulkSharing, "authMode" | "rightsMode" | "rbac">): "needs_team" | null {
+  return value.authMode === "regular" && value.rightsMode === "teams" && value.rbac.teams.length === 0 ? "needs_team" : null;
+}
+
 export function bulkSharingPayload(value: BulkSharing) {
   return {
     auth_mode: value.authMode,
     ...(value.authMode === "password" ? { password: value.password } : {}),
     ...(value.authMode === "regular" ? { rights_mode: value.rightsMode, rbac: value.rbac } : {}),
+    // A bulk change never releases, but moving a share off login or off teams
+    // must clear the release in the same request or the backend answers 400.
+    ...(bulkSharingClearsRelease(value) ? { external_access: false } : {}),
   };
 }
 

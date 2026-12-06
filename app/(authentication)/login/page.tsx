@@ -6,26 +6,18 @@
  * P1-only accounts to /chat and elevated accounts to Home. (The historical
  * `/dashboard` target no longer exists as a route; "/" is its successor.)
  * Only same-origin paths are honored — never an absolute URL (no open
- * redirect).
+ * redirect). On the companion host "/" is a 404, so a signed-in visitor
+ * without a destination sees a short signed-in state (loginLanding).
  */
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import Login from "@/app/(authentication)/login/login";
+import { loginLanding } from "@/app/(authentication)/login-config";
+import { isCompanionRequest, readHostRoutingConfig } from "@/lib/host-routing";
 import { serverSideAuthCheck } from "@/lib/server-side-auth-check";
+import { SignedIn } from "./components/signed-in";
 
 export const dynamic = "force-dynamic";
-
-function safeDestination(raw: string | undefined): string {
-  if (!raw) return "/";
-  let destination = raw;
-  try {
-    destination = decodeURIComponent(raw);
-  } catch {
-    // keep the raw value — same tolerance as the client side
-  }
-  // Same-origin paths only: must start with "/" but not "//" (protocol-relative).
-  if (!destination.startsWith("/") || destination.startsWith("//")) return "/";
-  return destination;
-}
 
 export default async function LoginPage({
   searchParams,
@@ -33,9 +25,15 @@ export default async function LoginPage({
   searchParams: Promise<{ destination?: string }>;
 }) {
   const user = await serverSideAuthCheck();
-  if (user) {
-    const { destination } = await searchParams;
-    redirect(safeDestination(destination));
-  }
-  return <Login />;
+  const { destination } = await searchParams;
+  const requestHeaders = await headers();
+  const companion = isCompanionRequest(
+    requestHeaders.get("host"),
+    requestHeaders.get("x-forwarded-host"),
+    readHostRoutingConfig(),
+  );
+  const landing = loginLanding({ signedIn: !!user, destination, companion });
+  if (landing.kind === "redirect") redirect(landing.to);
+  if (landing.kind === "signedIn") return <SignedIn />;
+  return <Login companion={companion} />;
 }

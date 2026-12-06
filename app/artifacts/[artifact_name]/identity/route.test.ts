@@ -6,10 +6,13 @@ vi.mock("@/app/api/auth/[...nextauth]/options", () => ({
   getAuthOptions: async () => ({}),
 }));
 
+const viewer = vi.fn();
+vi.mock("@/lib/companion/account", () => ({ isCompanionViewer: (e: unknown) => viewer(e) }));
+
 import { GET } from "./route";
 
 const params = Promise.resolve({ artifact_name: "my-artifact" });
-const req = {} as any;
+const req = { headers: new Headers({ host: "imp.intern" }) } as any;
 
 /** meta + access responses, in the order the handler fetches them. */
 function stubFetch(
@@ -44,10 +47,45 @@ describe("/artifacts/[name]/identity", () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
     vi.stubEnv("BACKEND", "http://backend.test");
+    vi.stubEnv("EXULU_COMPANION_HOST", "cockpit.example.com");
+    viewer.mockReset();
     getServerSession.mockReset();
     getServerSession.mockResolvedValue({
       user: { jwt: "jwt-abc", email: "a@b.test", name: "A B" },
     });
+  });
+
+  const companionReq = { headers: new Headers({ host: "cockpit.example.com" }) } as any;
+
+  test("on the companion host the artifact talks to the companion", async () => {
+    viewer.mockResolvedValue(true);
+    stubFetch(grantingMeta);
+    const res = await GET(companionReq, { params });
+    expect((await res.json()).backendOrigin).toBe("https://cockpit.example.com");
+  });
+
+  test("an internal session replayed on the companion host gets no token", async () => {
+    viewer.mockResolvedValue(false);
+    stubFetch(grantingMeta);
+    const res = await GET(companionReq, { params });
+    expect(res.status).toBe(403);
+    expect(await res.text()).toBe("");
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  test("on the companion host an unusable companion origin answers 502", async () => {
+    viewer.mockResolvedValue(true);
+    vi.stubEnv("EXULU_COMPANION_HOST", "bad_host.example.com");
+    stubFetch(grantingMeta);
+    const res = await GET({ headers: new Headers({ host: "bad_host.example.com" }) } as any, { params });
+    expect(res.status).toBe(502);
+    expect(res.headers.get("Cache-Control")).toBe("private, no-store");
+  });
+
+  test("internal host: backend origin as before, no account lookup", async () => {
+    stubFetch(grantingMeta);
+    expect((await (await GET(req, { params })).json()).backendOrigin).toBe("http://backend.test");
+    expect(viewer).not.toHaveBeenCalled();
   });
 
   test("grants the token, the backend origin and the user", async () => {

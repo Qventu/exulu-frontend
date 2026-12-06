@@ -26,6 +26,8 @@ interface TeamSelectorProps {
   placeholder?: string
   className?: string
   disabled?: boolean
+  /** Team names (case-insensitive) that must not be offered. */
+  excludeNames?: string[]
 }
 
 export function TeamSelector({
@@ -34,6 +36,7 @@ export function TeamSelector({
   placeholder = "Select team...",
   className,
   disabled,
+  excludeNames,
 }: TeamSelectorProps) {
   const [open, setOpen] = useState(false)
 
@@ -42,7 +45,10 @@ export function TeamSelector({
     fetchPolicy: "cache-first",
   })
 
-  const teams: Team[] = data?.teamsPagination?.items || []
+  const excluded = excludeNames?.map((n) => n.toLowerCase())
+  const teams: Team[] = (data?.teamsPagination?.items || []).filter(
+    (team: Team) => !excluded?.includes(team.name.toLowerCase())
+  )
   const selectedTeam = teams.find((team) => team.id === value)
 
   return (

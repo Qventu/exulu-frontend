@@ -30,6 +30,8 @@ export interface CreateShareInput {
   tags?: string[];
   collection?: string | null;
   kind?: "template" | null;
+  /** Release to external companion users; needs a login share granted to a team. */
+  external_access?: boolean;
 }
 
 /** A person as the overview resolves them; `name` falls back to "User <id>" server side. */
@@ -110,6 +112,8 @@ export interface ShareSettings {
   created_by: number | null;
   rbac: ShareRbac;
   agent_slots: AgentSlot[];
+  /** Released to external companion users. */
+  external_access: boolean;
   /** Library fields; absent on a backend without the artifact library. */
   title?: string | null;
   description?: string | null;
@@ -144,6 +148,8 @@ export interface UpdateShareInput {
   kind?: "template" | null;
   /** true stamps archived_at, false clears it. Archiving never deletes. */
   archived?: boolean;
+  /** Super admin only; moving a share off login/teams must send false. */
+  external_access?: boolean;
 }
 
 export interface SignedUpload {

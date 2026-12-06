@@ -42,6 +42,14 @@ export interface UserDetailPanelProps {
   onDelete: (id: string | number) => Promise<unknown>;
   /** Called after a successful delete so the parent can clear selection. */
   onDeleted: () => void;
+  /**
+   * "external" (companion accounts): no role selector and no super-admin
+   * toggle are rendered, and no role or super_admin value can be sent — the
+   * backend ties the external restrictions to the role named `external`.
+   */
+  variant?: "internal" | "external";
+  /** Team names the team selector must not offer as a new choice. */
+  teamExcludeNames?: string[];
 }
 
 /**
@@ -70,6 +78,8 @@ export function UserDetailPanel({
   viewerIsSuperAdmin,
   onDelete,
   onDeleted,
+  variant = "internal",
+  teamExcludeNames,
 }: UserDetailPanelProps) {
   const t = useTranslations("access.users.detail");
   const tConfirm = useTranslations("access.users");
@@ -91,6 +101,7 @@ export function UserDetailPanel({
     [locale],
   );
 
+  const external = variant === "external";
   const isViewer =
     viewerId !== undefined && String(viewerId) === String(user.id);
   const verified = Boolean((user as User & { emailVerified?: unknown }).emailVerified);
@@ -134,23 +145,26 @@ export function UserDetailPanel({
 
       {/* Access */}
       <FormSection title={t("access")} description={t("accessDescription")}>
-        <div className="space-y-2">
-          <p className="text-xs font-medium text-muted-foreground">
-            {t("role")}
-          </p>
-          <RoleSelector
-            value={user.role ?? ""}
-            onChange={(roleId) => {
-              if (roleId && roleId !== user.role) setPendingRoleId(roleId);
-            }}
-          />
-        </div>
+        {external ? null : (
+          <div className="space-y-2">
+            <p className="text-xs font-medium text-muted-foreground">
+              {t("role")}
+            </p>
+            <RoleSelector
+              value={user.role ?? ""}
+              onChange={(roleId) => {
+                if (roleId && roleId !== user.role) setPendingRoleId(roleId);
+              }}
+            />
+          </div>
+        )}
         <div className="space-y-2">
           <p className="text-xs font-medium text-muted-foreground">
             {t("team")}
           </p>
           <TeamSelector
             value={user.team ?? ""}
+            excludeNames={teamExcludeNames}
             onChange={(teamId) => {
               if (teamId && teamId !== user.team) setPendingTeamId(teamId);
             }}
@@ -181,7 +195,7 @@ export function UserDetailPanel({
         >
           {t("dangerZone")}
         </h2>
-        {viewerIsSuperAdmin ? (
+        {viewerIsSuperAdmin && !external ? (
           <SuperAdminToggle
             user={{
               id: user.id,
@@ -246,7 +260,7 @@ export function UserDetailPanel({
         })}
         confirmLabel={tConfirm("confirmRoleChangeConfirm")}
         onConfirm={async () => {
-          if (!pendingRoleId) return;
+          if (external || !pendingRoleId) return;
           try {
             await updateUser({ id: user.id, role: pendingRoleId });
             toast.success(tConfirm("roleChangedTitle"));

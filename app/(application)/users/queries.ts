@@ -136,6 +136,8 @@ export const CREATE_USER = gql`
     $password: String
     $type: String
     $emailVerified: String
+    $role: String
+    $team: String
   ) {
     usersCreateOne(
       input: {
@@ -143,6 +145,8 @@ export const CREATE_USER = gql`
         password: $password
         type: $type
         emailVerified: $emailVerified
+        role: $role
+        team: $team
       }
     ) {
       item {
