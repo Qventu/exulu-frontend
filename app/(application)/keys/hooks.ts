@@ -19,6 +19,8 @@ import { useMutation, useQuery } from "@apollo/client";
 import bcrypt from "bcryptjs";
 import * as React from "react";
 
+import { UserContext } from "@/app/(application)/authenticated";
+
 import type { PageInfo } from "@/components/primitives/data-table";
 
 import {
@@ -32,13 +34,19 @@ import {
   UPDATE_API_KEY_ATTRIBUTION,
   UPDATE_API_KEY_ROLE,
 } from "./queries";
+import {
+  issuerCapabilities,
+  keyCreateGrants,
+  type IssuerCapabilities,
+  type KeyScopeMode,
+} from "./issuer";
 
 export const KEYS_PAGE_SIZE = 10;
 const POLL_INTERVAL_MS = 30_000;
 const SALT_ROUNDS = 12;
 // We never decrypt — the plain key is shown exactly once at creation.
 
-export type KeyScopeMode = "admin" | "agents";
+export type { KeyScopeMode } from "./issuer";
 
 // NOTE: no `email` — the synthetic email embeds the bcrypt credential hash
 // and must never be selected by GET_API_KEYS (keys-token.md §4 / U4b).
@@ -124,8 +132,15 @@ interface ApiKeysConnection {
   items: ApiKeyRow[];
 }
 
+/** What the signed-in user may do with API keys (see ./issuer.ts). */
+export function useKeyIssuer(): IssuerCapabilities {
+  const { user } = React.useContext(UserContext) ?? { user: null };
+  return React.useMemo(() => issuerCapabilities(user), [user]);
+}
+
 export function useApiKeys() {
   const [page, setPage] = React.useState(1);
+  const issuer = useKeyIssuer();
 
   const { data, previousData, loading, error, refetch } = useQuery(
     GET_API_KEYS,
@@ -171,9 +186,11 @@ export function useApiKeys() {
           type: "api",
           apikey: `${hash}${postfix}`,
           email: `${hash}@exulu-api-user.com`,
-          role:
-            input.scopeMode === "admin" ? input.roleId || undefined : undefined,
-          super_admin: input.scopeMode === "admin",
+          // super_admin + role: a super admin's admin key is a super-admin
+          // key as before; nobody else ever asks for super admin, and gets
+          // their own role unless they may assign roles (./issuer.ts — the
+          // backend enforces the same rules).
+          ...keyCreateGrants(issuer, input.scopeMode, input.roleId),
           scope_mode: input.scopeMode,
           agent_ids: input.scopeMode === "agents" ? input.agentIds : undefined,
           team: input.teamId || undefined,
@@ -183,7 +200,7 @@ export function useApiKeys() {
       await refetch();
       return `${plainKey}${postfix}`;
     },
-    [createApiKey, refetch],
+    [createApiKey, refetch, issuer],
   );
 
   const updateRole = React.useCallback(
