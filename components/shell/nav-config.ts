@@ -21,6 +21,7 @@ import {
   Cpu,
   FileAudio,
   FolderOpen,
+  Globe,
   House,
   Inbox,
   Key,
@@ -340,6 +341,14 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     i18nKey: "navigation.configuration",
     icon: Palette,
     // Label canon: "Configuration", not "Theme" (it owns more than theming).
+    requires: "super_admin",
+  },
+  {
+    id: "companion",
+    group: "administration",
+    route: "/companion",
+    i18nKey: "navigation.companion",
+    icon: Globe,
     requires: "super_admin",
   },
 

@@ -5,7 +5,8 @@
     "tabs": {
       "users": "Users",
       "roles": "Roles",
-      "teams": "Teams"
+      "teams": "Teams",
+      "external": "External"
     },
     "users": {
       "searchPlaceholder": "Search by email…",
@@ -264,6 +265,41 @@
         "filteredTitle": "No teams match",
         "filteredDescription": "Try a different search."
       }
+    },
+    "external": {
+      "add": {
+        "title": "Add external user",
+        "description": "External users sign in on the companion server with email and password. They see only what is released to their team.",
+        "email": "Email",
+        "team": "Team",
+        "password": "Initial password",
+        "hint": "Pass this password on yourself. It is not sent by email.",
+        "showPassword": "Show password",
+        "hidePassword": "Hide password",
+        "copyPassword": "Copy password",
+        "cancel": "Cancel",
+        "creating": "Creating…",
+        "submit": "Add external user",
+        "success": "External user created",
+        "failed": "Couldn't create the external user",
+        "errors": {
+          "emailInvalid": "Enter a valid email address.",
+          "teamRequired": "Choose a team.",
+          "passwordTooShort": "Use at least 12 characters.",
+          "roleMissing": "The role “external” does not exist on this instance.",
+          "exists": "An account with this email already exists."
+        }
+      },
+      "searchPlaceholder": "Search by email…",
+      "columns": {
+        "email": "Email",
+        "team": "Team",
+        "artifacts": "Released artifacts",
+        "lastLogin": "Last login"
+      },
+      "never": "Never",
+      "empty": "No external users yet.",
+      "addExternalUser": "Add external user"
     }
   },
   "agentSelection": {
@@ -1162,6 +1198,10 @@
       "subtitle": "We sent a 6-digit code to <strong>{email}</strong>. It expires in 3 minutes.",
       "title": "Check your email"
     },
+    "signedIn": {
+      "message": "You are signed in. Open the link to the artifact you were given.",
+      "signOut": "Sign out"
+    },
     "signIn": {
       "continueWithGoogle": "Continue with Google",
       "continueWithMicrosoft": "Continue with Microsoft",
@@ -1724,6 +1764,9 @@
       "seeAllCount": "See all ({count})",
       "sheetDescription": "Browse, start, and manage your conversations with this agent.",
       "switchAgent": "Switch agent",
+      "ownedBy": "Chat by {name}",
+      "shared": "Shared",
+      "sharedWithYou": "A chat somebody else shared",
       "unreadAnswer": "New answer",
       "working": "Answering…",
       "switchAgentDescription": "Choose an agent to start a new chat with.",
@@ -2098,6 +2141,45 @@
     "queueInputs": "Inputs",
     "queueNoInputs": "No inputs",
     "copyId": "Copy ID"
+  },
+  "companion": {
+    "title": "Companion server",
+    "description": "Makes selected artifacts reachable outside your network.",
+    "checkConnection": "Check connection",
+    "loading": "Loading",
+    "loadFailed": "Could not load the companion status.",
+    "needsLicence": "External release requires the RBAC licence.",
+    "notConfigured": {
+      "heading": "Not set up",
+      "body": "A companion server makes selected artifacts reachable outside your network. Nothing else on this instance becomes visible.",
+      "step1": "Run on a public server:",
+      "step1Command": "./deploy.sh {hostname}",
+      "step2": "Set on this instance (backend and frontend):",
+      "step2Host": "EXULU_COMPANION_HOST={hostname}",
+      "step2Key": "EXULU_COMPANION_KEY={key}",
+      "step3": "Restart, then"
+    },
+    "unreachable": {
+      "heading": "Not reachable · {host}",
+      "body": "The companion server does not answer. Check that it is running and that {host} points to it. A wrong key looks the same, so check that the key is the same on both sides."
+    },
+    "noTunnel": {
+      "heading": "No tunnel · {host}",
+      "body": "The companion server answers but cannot reach this instance. Check the tunnel container next to this instance."
+    },
+    "connected": "Connected · {host} · checked <time></time> · v{version}",
+    "released": {
+      "heading": "Released externally ({count})",
+      "team": "Team {name} ({users, plural, one {# user} other {# users}})",
+      "copyUrl": "Copy URL",
+      "off": "Off",
+      "footer": "Only what is in this list is reachable from outside.",
+      "empty": "Nothing is released externally.",
+      "offTitle": "Stop external release of {name}?",
+      "offDescription": "The artifact stops being reachable on the companion server at once. Its sharing inside this instance stays as it is.",
+      "offConfirm": "Turn off",
+      "offFailed": "Could not turn off the external release"
+    }
   },
   "evals": {
     "cases": {
@@ -3998,6 +4080,7 @@
     "budgets": "Budgets",
     "chat": "Chat",
     "collapseSidebar": "Collapse sidebar — ⌘B",
+    "companion": "Companion server",
     "configuration": "Theme",
     "error": {
       "description": "Something went wrong loading the navigation. Please refresh the page.",
@@ -4928,6 +5011,7 @@
       "messageId": "Message ID",
       "from": "From",
       "subject": "Subject",
+      "routine": "Routine",
       "cron": "Cron",
       "tries": "Attempts",
       "tokensIn": "Input tokens",
@@ -6129,6 +6213,18 @@
     "openAgentNamed": "Open {name} beside this artifact",
     "openRequestFailed": "Could not prepare everything for this agent",
     "sharingSave": "Save",
+    "externalRelease": {
+      "label": "Release externally via companion server",
+      "reachableAt": "Reachable outside your network at:",
+      "notConnected": "The companion server is not connected.",
+      "openSettings": "Open companion server settings",
+      "needsTeam": "External release requires at least one team under “Who can access”.",
+      "needsLicence": "External release requires the RBAC licence.",
+      "onlySuperAdmin": "This artifact is released externally. Only a super admin can change that release.",
+      "endsOnSave": "This artifact is released externally. Saving with this access mode ends the external release.",
+      "bulkKeeps": "Externally released artifacts in this selection stay released and will be reachable by the teams you choose here.",
+      "bulkEnds": "Externally released artifacts in this selection will no longer be released."
+    },
     "sharingSaved": "Sharing updated",
     "sharingFailed": "Could not update sharing",
     "sharingLoadFailed": "Could not load the sharing settings",

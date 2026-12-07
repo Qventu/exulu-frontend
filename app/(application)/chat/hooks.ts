@@ -90,6 +90,7 @@ import { answerTextOf, collectSources, hasPendingToolApproval, parseClaimCheckTr
 import type { ClaimCheckState } from "./components/claim-check";
 import { createProjectCallIds } from "./lib/create-project";
 import { useChatProjectFiles, type ChatProjectFiles } from "./use-project-files";
+import { useSessionOwners, type SessionOwnerNames } from "./use-session-owners";
 
 // ---------------------------------------------------------------------------
 // Shared types (binding contracts)
@@ -1619,6 +1620,12 @@ export interface UseChatSessionsResult {
    *  (returnPartialData semantics kept from the legacy sidebar). */
   initialLoading: boolean;
   refetch: () => void;
+  /**
+   * Creator id (as string) → display name, for the sessions of the list that
+   * are not the viewer's own. One lookup for the whole list; empty when there
+   * is nothing to resolve or the viewer may not read user records.
+   */
+  ownerNames: SessionOwnerNames;
 }
 
 export function useChatSessions({
@@ -1698,6 +1705,8 @@ export function useChatSessions({
     };
   }, [refetch]);
 
+  const ownerNames = useSessionOwners(sessions);
+
   const pollMs = listPollIntervalMs(sessions);
   React.useEffect(() => {
     if (pollMs > 0) {
@@ -1715,6 +1724,7 @@ export function useChatSessions({
     refetch: () => {
       sessionsQuery.refetch();
     },
+    ownerNames,
   };
 }
 

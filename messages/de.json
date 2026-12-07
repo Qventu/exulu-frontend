@@ -5,7 +5,8 @@
     "tabs": {
       "users": "Benutzer",
       "roles": "Rollen",
-      "teams": "Teams"
+      "teams": "Teams",
+      "external": "Extern"
     },
     "users": {
       "searchPlaceholder": "Nach E-Mail suchen…",
@@ -264,6 +265,41 @@
         "filteredTitle": "Keine Teams gefunden",
         "filteredDescription": "Andere Suche versuchen."
       }
+    },
+    "external": {
+      "add": {
+        "title": "Externen Nutzer hinzufügen",
+        "description": "Externe Nutzer melden sich auf dem Companion-Server mit E-Mail und Passwort an. Sie sehen nur, was für ihr Team freigegeben ist.",
+        "email": "E-Mail",
+        "team": "Team",
+        "password": "Initialpasswort",
+        "hint": "Gib dieses Passwort selbst weiter. Es wird nicht per E-Mail verschickt.",
+        "showPassword": "Passwort anzeigen",
+        "hidePassword": "Passwort verbergen",
+        "copyPassword": "Passwort kopieren",
+        "cancel": "Abbrechen",
+        "creating": "Wird erstellt…",
+        "submit": "Externen Nutzer hinzufügen",
+        "success": "Externer Nutzer erstellt",
+        "failed": "Der externe Nutzer konnte nicht erstellt werden",
+        "errors": {
+          "emailInvalid": "Gib eine gültige E-Mail-Adresse ein.",
+          "teamRequired": "Wähle ein Team.",
+          "passwordTooShort": "Verwende mindestens 12 Zeichen.",
+          "roleMissing": "Die Rolle „external“ existiert auf dieser Instanz nicht.",
+          "exists": "Ein Konto mit dieser E-Mail existiert bereits."
+        }
+      },
+      "searchPlaceholder": "Nach E-Mail suchen…",
+      "columns": {
+        "email": "E-Mail",
+        "team": "Team",
+        "artifacts": "Freigegebene Artefakte",
+        "lastLogin": "Letzter Login"
+      },
+      "never": "Nie",
+      "empty": "Noch keine externen Nutzer.",
+      "addExternalUser": "Externen Nutzer hinzufügen"
     }
   },
   "agentSelection": {
@@ -1162,6 +1198,10 @@
       "subtitle": "Wir haben einen 6-stelligen Code an <strong>{email}</strong> gesendet. Er läuft in 3 Minuten ab.",
       "title": "Prüfen Sie Ihr E-Mail-Postfach"
     },
+    "signedIn": {
+      "message": "Sie sind angemeldet. Öffnen Sie den Link zu dem Artefakt, den Sie erhalten haben.",
+      "signOut": "Abmelden"
+    },
     "signIn": {
       "continueWithGoogle": "Mit Google fortfahren",
       "continueWithMicrosoft": "Mit Microsoft fortfahren",
@@ -1724,6 +1764,9 @@
       "seeAllCount": "Alle anzeigen ({count})",
       "sheetDescription": "Durchsuchen, starten und verwalten Sie Ihre Unterhaltungen mit diesem Agenten.",
       "switchAgent": "Agent wechseln",
+      "ownedBy": "Chat von {name}",
+      "shared": "Geteilt",
+      "sharedWithYou": "Ein Chat, den eine andere Person geteilt hat",
       "unreadAnswer": "Neue Antwort",
       "working": "Antwortet…",
       "switchAgentDescription": "Wählen Sie einen Agenten, um einen neuen Chat zu starten.",
@@ -2098,6 +2141,45 @@
     "queueInputs": "Eingaben",
     "queueNoInputs": "Keine Eingaben",
     "copyId": "ID kopieren"
+  },
+  "companion": {
+    "title": "Companion-Server",
+    "description": "Macht ausgewählte Artefakte außerhalb deines Netzwerks erreichbar.",
+    "checkConnection": "Verbindung prüfen",
+    "loading": "Wird geladen",
+    "loadFailed": "Der Status des Companion-Servers konnte nicht geladen werden.",
+    "needsLicence": "Die externe Freigabe setzt die RBAC-Lizenz voraus.",
+    "notConfigured": {
+      "heading": "Nicht eingerichtet",
+      "body": "Ein Companion-Server macht ausgewählte Artefakte außerhalb deines Netzwerks erreichbar. Sonst wird nichts von dieser Instanz sichtbar.",
+      "step1": "Auf einem öffentlichen Server ausführen:",
+      "step1Command": "./deploy.sh {hostname}",
+      "step2": "Auf dieser Instanz setzen (Backend und Frontend):",
+      "step2Host": "EXULU_COMPANION_HOST={hostname}",
+      "step2Key": "EXULU_COMPANION_KEY={key}",
+      "step3": "Neu starten, dann"
+    },
+    "unreachable": {
+      "heading": "Nicht erreichbar · {host}",
+      "body": "Der Companion-Server antwortet nicht. Prüfe, ob er läuft und ob {host} auf ihn zeigt. Ein falscher Schlüssel sieht genauso aus, prüfe also, ob der Schlüssel auf beiden Seiten derselbe ist."
+    },
+    "noTunnel": {
+      "heading": "Kein Tunnel · {host}",
+      "body": "Der Companion-Server antwortet, erreicht aber diese Instanz nicht. Prüfe den Tunnel-Container neben dieser Instanz."
+    },
+    "connected": "Verbunden · {host} · geprüft <time></time> · v{version}",
+    "released": {
+      "heading": "Extern freigegeben ({count})",
+      "team": "Team {name} ({users, plural, one {# Nutzer} other {# Nutzer}})",
+      "copyUrl": "URL kopieren",
+      "off": "Aus",
+      "footer": "Von außen erreichbar ist nur, was in dieser Liste steht.",
+      "empty": "Nichts ist extern freigegeben.",
+      "offTitle": "Externe Freigabe von {name} beenden?",
+      "offDescription": "Das Artefakt ist auf dem Companion-Server sofort nicht mehr erreichbar. Die Freigabe innerhalb dieser Instanz bleibt unverändert.",
+      "offConfirm": "Ausschalten",
+      "offFailed": "Die externe Freigabe konnte nicht ausgeschaltet werden"
+    }
   },
   "evals": {
     "cases": {
@@ -3998,6 +4080,7 @@
     "budgets": "Budgets",
     "chat": "Chat",
     "collapseSidebar": "Seitenleiste einklappen — ⌘B",
+    "companion": "Companion-Server",
     "configuration": "Theme",
     "error": {
       "description": "Beim Laden der Navigation ist ein Fehler aufgetreten. Bitte laden Sie die Seite neu.",
@@ -4928,6 +5011,7 @@
       "messageId": "Message-ID",
       "from": "Von",
       "subject": "Betreff",
+      "routine": "Routine",
       "cron": "Cron",
       "tries": "Versuche",
       "tokensIn": "Eingabe-Tokens",
@@ -6129,6 +6213,18 @@
     "openAgentNamed": "{name} neben diesem Artefakt öffnen",
     "openRequestFailed": "Konnte nicht alles für diesen Agenten vorbereiten",
     "sharingSave": "Speichern",
+    "externalRelease": {
+      "label": "Über den Companion-Server extern freigeben",
+      "reachableAt": "Außerhalb deines Netzwerks erreichbar unter:",
+      "notConnected": "Der Companion-Server ist nicht verbunden.",
+      "openSettings": "Companion-Server-Einstellungen öffnen",
+      "needsTeam": "Für die externe Freigabe ist mindestens ein Team unter „Wer Zugriff hat“ nötig.",
+      "needsLicence": "Für die externe Freigabe ist die RBAC-Lizenz nötig.",
+      "onlySuperAdmin": "Dieses Artefakt ist extern freigegeben. Nur ein Super-Admin kann diese Freigabe ändern.",
+      "endsOnSave": "Dieses Artefakt ist extern freigegeben. Mit diesem Zugriffsmodus endet die externe Freigabe beim Speichern.",
+      "bulkKeeps": "Extern freigegebene Artefakte in dieser Auswahl bleiben freigegeben und sind für die Teams erreichbar, die du hier auswählst.",
+      "bulkEnds": "Extern freigegebene Artefakte in dieser Auswahl sind danach nicht mehr extern freigegeben."
+    },
     "sharingSaved": "Freigabe aktualisiert",
     "sharingFailed": "Freigabe konnte nicht aktualisiert werden",
     "sharingLoadFailed": "Freigabeeinstellungen konnten nicht geladen werden",

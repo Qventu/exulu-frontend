@@ -16,6 +16,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { sharedArtifactsApi, type ShareSettings } from "@/lib/api/shared-artifacts";
 import { artifactType, displayFilename } from "@/lib/artifacts/artifact-type";
 
+import { externalReleaseBlocker } from "@/components/artifacts/external-release";
+
 import { asRightsMode, EMPTY_RBAC, SharingForm, sharingPayload, type SharingValue } from "./sharing-form";
 
 export interface SharingDialogProps {
@@ -55,6 +57,7 @@ export function SharingDialog({ name, onOpenChange, onSaved }: SharingDialogProp
           // backend's `readAgentSlots`) — which would throw while rendering
           // the dialog, with no way back to a saveable state.
           agentSlots: Array.isArray(s.agent_slots) ? s.agent_slots : [],
+          externalAccess: typeof s.external_access === "boolean" ? s.external_access : undefined,
         });
       })
       .catch(() => {
@@ -67,6 +70,7 @@ export function SharingDialog({ name, onOpenChange, onSaved }: SharingDialogProp
 
   const hasPassword = settings?.auth_mode === "password";
   const needsPassword = value.authMode === "password" && !hasPassword && !value.password;
+  const blocked = externalReleaseBlocker({ externalAccess: value.externalAccess, authMode: value.authMode, rightsMode: value.rightsMode, teamCount: value.rbac.teams.length }) !== null;
   const isApp = settings ? artifactType(displayFilename(settings.s3key), settings.content_type).kind === "app" : false;
 
   const save = async () => {
@@ -101,14 +105,14 @@ export function SharingDialog({ name, onOpenChange, onSaved }: SharingDialogProp
             <Skeleton className="h-24 w-full" />
           </div>
         ) : (
-          <SharingForm value={value} onChange={setValue} hasPassword={hasPassword} currentExpiry={unexpired(settings.expires_at)} initialRbac={settings.rbac} disabled={saving} isApp={isApp} />
+          <SharingForm value={value} onChange={setValue} hasPassword={hasPassword} currentExpiry={unexpired(settings.expires_at)} initialRbac={settings.rbac} disabled={saving} isApp={isApp} shareName={name ?? undefined} />
         )}
 
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             {t("cancel")}
           </Button>
-          <Button type="button" onClick={() => void save()} disabled={saving || !settings || needsPassword}>
+          <Button type="button" onClick={() => void save()} disabled={saving || !settings || needsPassword || blocked}>
             {t("sharingSave")}
           </Button>
         </DialogFooter>

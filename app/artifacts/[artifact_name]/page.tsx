@@ -1,5 +1,5 @@
 import { redirect, notFound } from "next/navigation";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { getServerSession } from "next-auth";
 
 import { serverSideAuthCheck } from "@/lib/server-side-auth-check";
@@ -8,6 +8,7 @@ import { getAuthOptions } from "@/app/api/auth/[...nextauth]/options";
 import { Centered, AutoDownload } from "./ui";
 import { PasswordGate } from "./password-gate";
 import { ArtifactFrame } from "./artifact-frame";
+import { companionGate } from "./companion-gate";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,9 @@ export default async function ArtifactPage({
     const session: any = await getServerSession(await getAuthOptions());
     const jwt = session?.user?.jwt as string | undefined;
     if (!jwt) return <Centered title="You don't have access to this artifact" />;
+    if ((await companionGate(await headers(), session?.user?.email)) === "denied") {
+      return <Centered title="You don't have access to this artifact" />;
+    }
     credHeaders["Authorization"] = `Bearer ${jwt}`;
   } else if (meta.auth_mode === "password") {
     const pw = (await cookies()).get(`share_pw_${artifact_name}`)?.value;

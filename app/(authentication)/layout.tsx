@@ -15,11 +15,11 @@
  * - Chrome (wordmark, cover pane, slim footer with dynamic © year, terms
  *   link, locale toggle) lives in the route-local AuthShell frame.
  */
-import { microsoftSettings } from "@/lib/auth/oauth-providers";
+import { isCompanionRequest, readHostRoutingConfig } from "@/lib/host-routing";
 import "../globals.css";
 import { fontVariables } from "@/lib/fonts";
 import type { Viewport } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import * as React from "react";
 
 import { ConfigContextProvider } from "@/components/shell/config-context";
@@ -31,6 +31,7 @@ import { configApi } from "@/lib/api/config";
 import { cn } from "@/lib/utils";
 
 import { AuthShell } from "./components/auth-shell";
+import { loginAssetsFor, loginConfigFor } from "./login-config";
 
 // viewport-fit=cover so env(safe-area-inset-*) resolves on notched devices —
 // the AuthShell footer pads itself with it (responsive.md V3).
@@ -45,23 +46,27 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const locale = (cookieStore.get(LOCALE_COOKIE)?.value as Locale) || defaultLocale;
   const messages = (await import(`../../messages/${locale}.json`)).default;
 
-  const config = {
-    backend: process.env.BACKEND || "",
-    google_client_id: process.env.GOOGLE_CLIENT_ID || "",
-    microsoft_enabled: !!microsoftSettings(process.env),
-    auth_mode: process.env.AUTH_MODE || "",
-    public_auth: {
-      otp_available: !!process.env.EMAIL_SERVER_HOST,
-    },
-  };
+  const requestHeaders = await headers();
+  const companion = isCompanionRequest(
+    requestHeaders.get("host"),
+    requestHeaders.get("x-forwarded-host"),
+    readHostRoutingConfig(),
+  );
+  const config = loginConfigFor(process.env, companion);
+  const assets = loginAssetsFor(process.env, companion);
 
   const themeConfig = await configApi.theme();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
+    // Page translation is switched off: a browser translator (Chrome on Android
+    // does it unasked when the UI language differs from the phone's) rewrites
+    // text nodes behind React's back, and the next streamed update then throws
+    // and replaces the whole page with Next's client-side exception screen.
+    <html lang={locale} translate="no" suppressHydrationWarning>
       <head>
-        <link rel="icon" href={process.env.BACKEND + "/favicon.png"} type="image/png" />
-        <link rel="apple-touch-icon" href={process.env.BACKEND + "/favicon.png"} />
+        <meta name="google" content="notranslate" />
+        <link rel="icon" href={assets.icon} />
+        {assets.appleTouchIcon ? <link rel="apple-touch-icon" href={assets.appleTouchIcon} /> : null}
         <link rel="manifest" href="/manifest.webmanifest" />
         <style
           dangerouslySetInnerHTML={{
@@ -96,7 +101,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
               disableTransitionOnChange
             >
               <AuthShell
-                coverUrl={process.env.BACKEND ? `${process.env.BACKEND}/cover.jpg` : undefined}
+                coverUrl={assets.cover}
                 termsHref={process.env.TERMS_URL || undefined}
               >
                 {children}

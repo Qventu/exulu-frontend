@@ -1,7 +1,15 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
 import { LOCALE_COOKIE, defaultLocale, locales, type Locale } from './i18n/config';
-import { decideHostRouting, localeFromSearch, readHostRoutingConfig } from './lib/host-routing';
+import {
+    decideHostRouting,
+    isApiPath,
+    isImageOptimizerPath,
+    localeFromSearch,
+    readHostRoutingConfig,
+    servedUnderCompanionRules,
+} from './lib/host-routing';
+import { companionOrigin, isReleasedExternally } from './lib/companion/server';
 
 const isDev = process.env.NODE_ENV !== 'production';
 
@@ -37,7 +45,60 @@ function feedbackOrigin(): string {
     }
 }
 
-export function buildCsp(): string {
+/**
+ * The policy for responses served under the companion rules
+ * (servedUnderCompanionRules), including the 404 on the companion host. It
+ * names no origin from internal configuration — no backend, no Uppy S3, no
+ * Redis, no feedback service — and none of the Google sign-in hosts, which do
+ * not exist there. What stays is what /login and the artifact viewer need:
+ * the artifact runs in a sandboxed srcdoc frame (artifact-frame.tsx) and
+ * inherits this policy, loads scripts from jsdelivr, Google Fonts, Shiki's
+ * wasm, data:/blob: images and media, and makes its /graphql calls to the
+ * companion origin, where 'self' cannot be relied on from an opaque origin.
+ * In development only, 'unsafe-eval' and ws:/wss: for Next's HMR, as in the
+ * full policy below.
+ */
+function buildCompanionCsp(companion: string | null): string {
+    const scriptSrc = [
+        "'self'",
+        "'unsafe-inline'",
+        "'wasm-unsafe-eval'",
+        isDev && "'unsafe-eval'",
+        'https://cdn.jsdelivr.net',
+    ].filter(Boolean).join(' ');
+    const connectSrc = [
+        "'self'",
+        companion,
+        isDev && 'ws:',
+        isDev && 'wss:',
+    ].filter(Boolean).join(' ');
+    // An artifact's backendOrigin is the companion origin, and inside the
+    // opaque sandboxed frame 'self' cannot be relied on to match it.
+    const imgSrc = ["'self'", 'data:', 'blob:', companion].filter(Boolean).join(' ');
+    const frameSrc = ["'self'", 'blob:', companion].filter(Boolean).join(' ');
+    const mediaSrc = ["'self'", 'blob:', companion].filter(Boolean).join(' ');
+    return [
+        "default-src 'self'",
+        `script-src ${scriptSrc}`,
+        "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+        `img-src ${imgSrc}`,
+        "font-src 'self' data: https://fonts.gstatic.com",
+        `connect-src ${connectSrc}`,
+        `frame-src ${frameSrc}`,
+        `media-src ${mediaSrc}`,
+        "frame-ancestors 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "object-src 'none'",
+        'upgrade-insecure-requests',
+    ].join('; ');
+}
+
+export function buildCsp(
+    options: { companion?: boolean; companionOrigin?: string | null } = {},
+): string {
+    if (options.companion) return buildCompanionCsp(options.companionOrigin ?? null);
+
     const backend = backendOrigin();
     const s3 = s3Origin();
     const redis = redisOrigin();
@@ -134,23 +195,47 @@ export function buildCsp(): string {
     ].join('; ');
 }
 
-export default function proxy(request: NextRequest) {
+export default async function proxy(request: NextRequest) {
     // Which part of the product this hostname serves (lib/host-routing.ts).
-    // Decided on the Host header alone: it is what the platform routed on,
-    // whereas X-Forwarded-Host can be supplied by the caller, and this decision
-    // is what keeps the internal application off the public hostname.
+    // Decided on the Host header; X-Forwarded-Host is passed too, but a
+    // forwarded host can only close paths, never open them (see the header
+    // comment of lib/host-routing.ts).
+    const hostRoutingConfig = readHostRoutingConfig();
+    const host = request.headers.get('host');
+    const forwardedHost = request.headers.get('x-forwarded-host');
     const routing = decideHostRouting(
-        request.headers.get('host'),
+        host,
         request.nextUrl.pathname,
-        readHostRoutingConfig(),
+        hostRoutingConfig,
+        forwardedHost,
+        request.nextUrl.search,
     );
+    // Only a request actually served under the companion rules gets the
+    // companion policy (and the companion origin in it); a forwarded host
+    // alone does not.
+    const companion = servedUnderCompanionRules(host, routing, hostRoutingConfig);
+    const csp = () =>
+        buildCsp(companion ? { companion: true, companionOrigin: companionOrigin() } : {});
 
-    if (routing.kind === 'notFound') {
+    // Fail closed: anything but an explicit release answers 404, never a
+    // login redirect.
+    if (
+        routing.kind === 'notFound' ||
+        (routing.kind === 'companionArtifact' && !(await isReleasedExternally(routing.name)))
+    ) {
         return new NextResponse('Not found', {
             status: 404,
-            headers: { 'Content-Security-Policy': buildCsp() },
+            headers: { 'Content-Security-Policy': csp() },
         });
     }
+
+    // API responses are not given a CSP or locale handling here, as before the
+    // matcher started to include /api.
+    if (isApiPath(request.nextUrl.pathname)) return NextResponse.next();
+
+    // Nor is the image optimizer, as before the matcher started to include
+    // /_next/image: a bare pass-through, no CSP, no request headers.
+    if (isImageOptimizerPath(request.nextUrl.pathname)) return NextResponse.next();
 
     if (routing.kind === 'redirect') {
         // Path and query travel along, so a link sent out under the old
@@ -205,13 +290,22 @@ export default function proxy(request: NextRequest) {
         });
     }
 
-    response.headers.set('Content-Security-Policy', buildCsp());
+    response.headers.set('Content-Security-Policy', csp());
 
     return response;
 }
 
+// Next buffers the body of every request that passes the proxy, up to
+// `proxyClientMaxBodySize` (default 10 MB). `/api` now passes through here, so
+// a future large upload route under `/api` would be truncated unless this
+// matcher excludes it.
+//
+// `/_next/image` is NOT excluded. The image optimizer fetches its `url` with a
+// header-less internal request, which reaches this proxy without a Host and is
+// therefore let through; the outer request is the only place the companion
+// host can be closed for it (lib/host-routing.ts decides it).
 export const config = {
     matcher: [
-        '/((?!api|_next/static|_next/image|favicon.ico).*)',
+        '/((?!_next/static|favicon.ico).*)',
     ],
 };
