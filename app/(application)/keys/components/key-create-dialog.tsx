@@ -48,7 +48,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-import type { CreateKeyInput, KeyScopeMode } from "../hooks";
+import { useKeyIssuer, type CreateKeyInput, type KeyScopeMode } from "../hooks";
 import { KeyAttributionSelects } from "./key-attribution-selects";
 import { KeysRoleSelector } from "./keys-role-selector";
 
@@ -70,6 +70,11 @@ export function KeyCreateDialog({
 }: KeyCreateDialogProps) {
   const t = useTranslations("keys");
   const tCommon = useTranslations("common");
+  // A non-super-admin's "admin" scope is a role-bounded key: it acts with a
+  // role (their own, unless they may assign roles) and is never a super
+  // admin. The backend enforces this; the dialog just says and offers it.
+  const issuer = useKeyIssuer();
+  const lockedRoleId = issuer.canPickRole ? "" : (issuer.ownRoleId ?? "");
 
   const [step, setStep] = React.useState<Step>("form");
   const [name, setName] = React.useState("");
@@ -89,7 +94,7 @@ export function KeyCreateDialog({
       setStep("form");
       setName("");
       setScopeMode("admin");
-      setRoleId("");
+      setRoleId(issuer.superAdmin ? "" : (issuer.ownRoleId ?? ""));
       setAgentIds([]);
       setTeamId(null);
       setProjectId(null);
@@ -98,7 +103,7 @@ export function KeyCreateDialog({
       setNameTouched(false);
       setAgentsTouched(false);
     }
-  }, [open]);
+  }, [open, issuer.superAdmin, issuer.ownRoleId]);
 
   const nameError = name.trim().length === 0;
   const agentsError = scopeMode === "agents" && agentIds.length === 0;
@@ -195,8 +200,16 @@ export function KeyCreateDialog({
                   <ScopeCard
                     value="admin"
                     selected={scopeMode === "admin"}
-                    title={t("create.scopeAdminTitle")}
-                    description={t("create.scopeAdminDescription")}
+                    title={t(
+                      issuer.superAdmin
+                        ? "create.scopeAdminTitle"
+                        : "create.scopeRoleTitle",
+                    )}
+                    description={t(
+                      issuer.superAdmin
+                        ? "create.scopeAdminDescription"
+                        : "create.scopeRoleDescription",
+                    )}
                   />
                   <ScopeCard
                     value="agents"
@@ -217,12 +230,21 @@ export function KeyCreateDialog({
                 <div className="flex flex-col gap-2">
                   <Label>{t("create.roleLabel")}</Label>
                   <KeysRoleSelector
-                    value={roleId}
+                    value={lockedRoleId || roleId}
                     onChange={setRoleId}
                     placeholder={t("create.rolePlaceholder")}
+                    disabled={!issuer.canPickRole}
                   />
-                  {/* Honest scope copy until the backend U1 decision lands. */}
-                  <p className="text-xs text-warning">{t("adminRoleNotice")}</p>
+                  {issuer.superAdmin ? (
+                    /* A super admin's admin key is a super-admin key. */
+                    <p className="text-xs text-warning">
+                      {t("adminRoleNotice")}
+                    </p>
+                  ) : !issuer.canPickRole ? (
+                    <p className="text-xs text-muted-foreground">
+                      {t("create.roleLockedHint")}
+                    </p>
+                  ) : null}
                 </div>
               ) : (
                 /* Allowlist builder (Agents scope only) */

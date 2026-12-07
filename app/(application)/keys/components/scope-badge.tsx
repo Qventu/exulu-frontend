@@ -34,7 +34,8 @@ export function ScopeBadge({ apiKey }: { apiKey: ApiKeyRow }) {
         aria-hidden="true"
         className="inline-block size-1.5 shrink-0 rounded-full bg-foreground"
       />
-      {t("scopeAdmin")}
+      {/* Only a super-admin key is "Admin"; otherwise it acts with a role. */}
+      {t(apiKey.super_admin === true ? "scopeAdmin" : "scopeRole")}
     </Badge>
   );
 }

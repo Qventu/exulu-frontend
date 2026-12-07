@@ -32,8 +32,10 @@ import {
   legacyPostfix,
   slugifyPostfix,
   useAgentNames,
+  useKeyIssuer,
   useKeyRoles,
 } from "../hooks";
+import { canManageKey } from "../issuer";
 import { KeyAttributionSelects } from "./key-attribution-selects";
 import { KeysRoleSelector } from "./keys-role-selector";
 import { ScopeBadge } from "./scope-badge";
@@ -62,6 +64,10 @@ export function KeyDetailPanel({
   const locale = useLocale();
   const { agentName } = useAgentNames();
   const { roleName } = useKeyRoles();
+  const issuer = useKeyIssuer();
+  // Super-admin keys are read-only below super admin (backend-enforced).
+  const readOnly = !canManageKey(issuer, apiKey);
+  const isSuperAdminKey = apiKey.super_admin === true;
 
   const [pendingRoleId, setPendingRoleId] = React.useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -142,7 +148,15 @@ export function KeyDetailPanel({
             ))}
           </ul>
         ) : (
-          <p className="text-xs text-warning">{t("detail.adminScopeNote")}</p>
+          <p
+            className={
+              isSuperAdminKey
+                ? "text-xs text-warning"
+                : "text-xs text-muted-foreground"
+            }
+          >
+            {t(isSuperAdminKey ? "detail.adminScopeNote" : "detail.roleScopeNote")}
+          </p>
         )}
       </Section>
 
@@ -158,18 +172,20 @@ export function KeyDetailPanel({
               ? t("detail.roleNotUsed")
               : t("create.rolePlaceholder")
           }
-          disabled={isAgentsScoped}
+          disabled={isAgentsScoped || readOnly || !issuer.canPickRole}
         />
         <p
           className={
-            isAgentsScoped
+            isAgentsScoped || !isSuperAdminKey
               ? "text-xs text-muted-foreground"
               : "text-xs text-warning"
           }
         >
           {isAgentsScoped
             ? t("detail.roleNotUsedCaption")
-            : t("adminRoleNotice")}
+            : isSuperAdminKey
+              ? t("adminRoleNotice")
+              : t("detail.roleScopeCaption")}
         </p>
       </Section>
 
@@ -184,6 +200,7 @@ export function KeyDetailPanel({
           onProjectChange={(projectId) =>
             void saveAttribution({ teamId: apiKey.team ?? null, projectId })
           }
+          disabled={readOnly}
         />
         <p className="text-xs text-muted-foreground">
           {t("detail.attributionCaption")}
@@ -218,11 +235,17 @@ export function KeyDetailPanel({
           type="button"
           variant="outline"
           onClick={() => setDeleteOpen(true)}
+          disabled={readOnly}
           className="w-full justify-center text-destructive hover:bg-destructive/10 hover:text-destructive"
         >
           <Trash2 aria-hidden="true" className="mr-2 size-4" />
           {t("detail.deleteKey")}
         </Button>
+        {readOnly ? (
+          <p className="text-xs text-muted-foreground">
+            {t("detail.superAdminKeyReadOnly")}
+          </p>
+        ) : null}
       </Section>
 
       {/* Role change confirmation (fixes U9) */}
