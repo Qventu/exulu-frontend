@@ -98,11 +98,18 @@ export interface ExternalMarkedUser {
  * True for an account that must never enter the internal application: a
  * customer reaching a published agent, not a colleague.
  *
- * Both markers count, and the ROLE is the load-bearing one. The gate in the
- * (application) layout used to test `type` alone, but that column is written
- * only by public self-registration — every account an admin creates by hand
- * leaves it empty, so external accounts walked straight into the internal
- * shell and were offered Projects, Artifacts and Transcripts.
+ * The ROLE decides whenever one is joined, which is the criterion the backend
+ * uses on its own (`external-rate-limit`). `type` is only the fallback for a
+ * row without a joined role.
+ *
+ * Two failures shaped this. The gate in the (application) layout used to test
+ * `type` alone, but that column is written only by public self-registration —
+ * every account an admin creates by hand leaves it empty, so external accounts
+ * walked straight into the internal shell. Then `type` counted alongside the
+ * role, and a colleague who had once registered on a public agent stayed
+ * locked out after an admin gave them an internal role: nothing in the UI
+ * clears `type`. Public sign-up always assigns the external role, so another
+ * role on such a row is an admin's deliberate decision.
  *
  * Deliberately NOT "a role without rights": an internal colleague on a role
  * with no elevated area is a normal user who still gets the workspace. Only
@@ -112,11 +119,11 @@ export function isExternalUser(
   user: ExternalMarkedUser | null | undefined,
 ): boolean {
   if (!user) return false;
-  if (user.type === EXTERNAL_MARKER) return true;
   const role = user.role;
-  return (
-    typeof role === "object" && role !== null && role.name === EXTERNAL_MARKER
-  );
+  if (typeof role === "object" && role !== null && role.name) {
+    return role.name === EXTERNAL_MARKER;
+  }
+  return user.type === EXTERNAL_MARKER;
 }
 
 /** The one predicate every surface (nav, guards, palette, Home) consumes. */
