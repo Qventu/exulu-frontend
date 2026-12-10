@@ -144,6 +144,23 @@ describe("isExternalUser", () => {
     expect(isExternalUser({ type: "external", role: { name: "external" } })).toBe(true);
   });
 
+  it("lets an assigned internal role win over the self-registration marker", () => {
+    // A colleague who once registered on a public agent keeps type
+    // "external" on the row. Public sign-up always assigns the external role,
+    // so any other role on such a row was given by an admin on purpose, and
+    // there is no way to clear the type column from the UI.
+    expect(
+      isExternalUser({ type: "external", role: { name: "Projectmanager" } }),
+    ).toBe(false);
+    expect(isExternalUser({ type: "external", role: { name: "default" } })).toBe(false);
+  });
+
+  it("falls back to the row marker when no role is joined", () => {
+    expect(isExternalUser({ type: "external", role: null })).toBe(true);
+    expect(isExternalUser({ type: "external", role: { name: null } })).toBe(true);
+    expect(isExternalUser({ type: "external", role: "2d15ff4c" })).toBe(true);
+  });
+
   it("leaves ordinary internal accounts alone", () => {
     expect(isExternalUser({ type: "user", role: { name: "admin" } })).toBe(false);
     expect(isExternalUser({ type: "api", role: { name: "default" } })).toBe(false);
