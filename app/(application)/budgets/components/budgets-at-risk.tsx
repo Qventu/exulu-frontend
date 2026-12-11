@@ -58,7 +58,7 @@ export function BudgetsAtRisk({ enabled }: BudgetsAtRiskProps) {
               }),
         meta: alert.resetAt ? <RelativeTime date={alert.resetAt} /> : undefined,
         // Deep-link target: budgets-view reads ?type= and ?search= on mount.
-        href: `/budgets?type=${alert.entityType}&search=${encodeURIComponent(alert.name)}`,
+        href: `/budgets?type=${alert.entityType}&search=${encodeURIComponent(alert.searchTerm)}`,
       };
     });
   }, [alerts, t]);

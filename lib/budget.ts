@@ -24,6 +24,34 @@ export const BUDGET_ENTITY_TYPES: {
   { type: "routine", label: "Routine", labelPlural: "Routines" },
 ];
 
+/**
+ * A tab on /budgets. API keys are `users` rows of type "api", so their budget
+ * IS a user budget (LiteLLM tag `user_id_<id>`) — but nobody looks for a key
+ * under "Users", and the users search targets `email`, which for a key is a
+ * synthetic hash. "key" is therefore its own tab over the same backend entity
+ * type: it never reaches the API, `budgetTabEntityType` maps it back to "user".
+ */
+export type BudgetTab = BudgetEntityType | "key";
+
+export const BUDGET_TABS: BudgetTab[] = [
+  "user",
+  "key",
+  "role",
+  "team",
+  "project",
+  "agent",
+  "routine",
+];
+
+export function isBudgetTab(value: string | null | undefined): value is BudgetTab {
+  return !!value && (BUDGET_TABS as string[]).includes(value);
+}
+
+/** The backend entity type a tab reads and writes budgets for. */
+export function budgetTabEntityType(tab: BudgetTab): BudgetEntityType {
+  return tab === "key" ? "user" : tab;
+}
+
 export type BudgetDuration = "1d" | "7d" | "30d";
 
 export const BUDGET_DURATIONS: { value: BudgetDuration; label: string }[] = [

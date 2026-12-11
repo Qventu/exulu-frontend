@@ -29,20 +29,13 @@ import { MobileTopbarAction } from "@/components/shell/mobile-topbar";
 import { Button } from "@/components/ui/button";
 import { UserContext } from "@/app/(application)/authenticated";
 import { can } from "@/lib/rights";
-import {
-  BUDGET_ENTITY_TYPES,
-  type BudgetEntityType,
-} from "@/lib/budget";
+import { isBudgetTab, type BudgetTab } from "@/lib/budget";
 
 import { useBudgetSettings } from "../hooks";
 import { BudgetsAtRisk } from "./budgets-at-risk";
 import { DefaultPolicyChip } from "./default-policy-chip";
 import { DefaultPolicyDialog } from "./default-policy-dialog";
 import { EntityConfigSection } from "./entity-config-section";
-
-function isBudgetEntityType(value: string | null): value is BudgetEntityType {
-  return !!value && BUDGET_ENTITY_TYPES.some((meta) => meta.type === value);
-}
 
 export function BudgetsView() {
   const t = useTranslations("budgets");
@@ -57,13 +50,11 @@ export function BudgetsView() {
 
   // URL state (single source of truth for the L2 section).
   const typeParam = searchParams.get("type");
-  const activeType: BudgetEntityType = isBudgetEntityType(typeParam)
-    ? typeParam
-    : "user";
+  const activeType: BudgetTab = isBudgetTab(typeParam) ? typeParam : "user";
   const search = searchParams.get("search") ?? "";
 
   const updateUrl = React.useCallback(
-    (next: { type?: BudgetEntityType; search?: string | null }) => {
+    (next: { type?: BudgetTab; search?: string | null }) => {
       const params = new URLSearchParams(searchParams.toString());
       if (next.type !== undefined) {
         if (next.type === "user") params.delete("type");
@@ -83,7 +74,7 @@ export function BudgetsView() {
   );
 
   const handleActiveTypeChange = React.useCallback(
-    (next: BudgetEntityType) => {
+    (next: BudgetTab) => {
       // Tab change resets search (budgets.md item 15).
       updateUrl({ type: next, search: null });
     },

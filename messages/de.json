@@ -1288,6 +1288,7 @@
     },
     "entityType": {
       "user": "Benutzer",
+      "key": "API-Schlüssel",
       "role": "Rolle",
       "team": "Team",
       "project": "Projekt",
@@ -1296,6 +1297,7 @@
     },
     "entityTypePlural": {
       "user": "Benutzer",
+      "key": "API-Schlüssel",
       "role": "Rollen",
       "team": "Teams",
       "project": "Projekte",
@@ -1304,6 +1306,7 @@
     },
     "entityTypeSwitcherAria": "Entitätstyp",
     "search": {
+      "placeholderByKeyName": "API-Schlüssel nach Name suchen…",
       "placeholderByEmail": "Benutzer nach E-Mail suchen…",
       "placeholderByNameOrEmail": "Benutzer nach Name oder E-Mail suchen…",
       "placeholderByName": "{type} nach Name suchen…"
@@ -2966,6 +2969,13 @@
     "createKey": "Schlüssel erstellen",
     "description": "Dienst-Zugangsdaten für diese Organisation.",
     "detail": {
+      "budget": "Budget",
+      "budgetNone": "Für diesen Schlüssel ist kein Ausgabenlimit festgelegt.",
+      "budgetCaption": "Das Limit gilt für Anfragen mit diesem Schlüssel, zusätzlich zu Team- und Projektbudgets.",
+      "budgetOpenInBudgets": "In Budgets öffnen",
+      "budgetSet": "Budget festlegen",
+      "budgetEdit": "Budget bearbeiten",
+      "budgetLoadFailed": "Das Budget dieses Schlüssels konnte nicht geladen werden.",
       "activity": "Aktivität",
       "adminScopeNote": "Dieser Schlüssel hat vollen Zugriff – er agiert derzeit als Super-Admin.",
       "attribution": "Zuordnung",

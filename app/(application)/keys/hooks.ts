@@ -23,8 +23,11 @@ import { UserContext } from "@/app/(application)/authenticated";
 
 import type { PageInfo } from "@/components/primitives/data-table";
 
+import type { BudgetInfo } from "@/lib/budget";
+
 import {
   CREATE_API_KEY,
+  GET_API_KEY_BUDGET,
   GET_API_KEYS,
   GET_KEY_AGENTS,
   GET_KEY_PROJECTS,
@@ -138,9 +141,32 @@ export function useKeyIssuer(): IssuerCapabilities {
   return React.useMemo(() => issuerCapabilities(user), [user]);
 }
 
-export function useApiKeys() {
-  const [page, setPage] = React.useState(1);
+/**
+ * `search` filters on the server, across every page — a key's name is stored
+ * in `firstname` (see createKey). Filtering the loaded page in the browser
+ * would miss every key on another page.
+ */
+export function useApiKeys(search = "") {
   const issuer = useKeyIssuer();
+  const term = search.trim();
+
+  // The page belongs to the search it was chosen under: a new term starts on
+  // page 1 in the same render, so page 3 of the old result set is never
+  // requested against the new one.
+  const [paging, setPaging] = React.useState({ term, page: 1 });
+  const page = paging.term === term ? paging.page : 1;
+  const setPage = React.useCallback(
+    (next: number) => setPaging({ term, page: next }),
+    [term],
+  );
+
+  const filters = React.useMemo(
+    () => [
+      { type: { eq: "api" } },
+      ...(term ? [{ firstname: { contains: term } }] : []),
+    ],
+    [term],
+  );
 
   const { data, previousData, loading, error, refetch } = useQuery(
     GET_API_KEYS,
@@ -150,7 +176,7 @@ export function useApiKeys() {
       variables: {
         page,
         limit: KEYS_PAGE_SIZE,
-        filters: [{ type: { eq: "api" } }],
+        filters,
       },
       // Unchanged data behavior (keys-token.md row 13): keeps last_used and
       // the list fresh; polls re-request the CURRENT page's variables.
@@ -239,7 +265,7 @@ export function useApiKeys() {
         await refetch();
       }
     },
-    [removeApiKey, refetch, keys, page],
+    [removeApiKey, refetch, keys, page, setPage],
   );
 
   return {
@@ -318,4 +344,20 @@ export function useKeyRoles() {
   );
 
   return { roles, roleName };
+}
+
+/**
+ * One key's budget (a user budget — the key is a users row). Skipped unless
+ * the viewer holds the budget right: the backend resolves `budget` to null
+ * for everyone else, which would read as "no limit" when there is one.
+ */
+export function useKeyBudget(keyId: string, enabled: boolean) {
+  const { data, loading, error, refetch } = useQuery(GET_API_KEY_BUDGET, {
+    variables: { filters: [{ id: { eq: Number(keyId) } }] },
+    fetchPolicy: "network-only",
+    skip: !enabled,
+  });
+  const budget: BudgetInfo | null =
+    data?.usersPagination?.items?.[0]?.budget ?? null;
+  return { budget, loading, error, refetch };
 }

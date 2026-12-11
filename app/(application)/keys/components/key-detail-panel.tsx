@@ -4,7 +4,13 @@
  * Key detail content (L2) — keys-token.md §3 ladder rows 15–18 + "NEW: detail
  * panel". Rendered by ListDetail as a full-height right Sheet at md+ and a
  * bottom Sheet <md (detailPresentation="sheet", responsive.md T2 — 2026-06-11
- * QA decision). Sections: Identity → Scope → Role → Activity → Danger zone.
+ * QA decision). Sections: Identity → Scope → Role → Attribution → Budget →
+ * Activity → Danger zone.
+ *
+ * - Budget: a key's spending limit is the USER budget of its users row (the
+ *   LiteLLM error names it `user_id_<key id>`), so without this section there
+ *   is no hint on /keys that a limit exists or where it is set. Shown only to
+ *   holders of the budget right; editing reuses the shared BudgetEditor.
  *
  * - Scope allowlist is plain text with copyable IDs — the hover-only tooltip
  *   is gone everywhere (T7, mobile-safe).
@@ -16,15 +22,28 @@
  */
 
 import { Trash2 } from "lucide-react";
+import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
+import { UserContext } from "@/app/(application)/authenticated";
+import { BudgetBar } from "@/components/budget-bar";
+import { BudgetEditor } from "@/components/budget-editor";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { CopyButton } from "@/components/primitives/copy-button";
 import { CopyField } from "@/components/primitives/copy-field";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
+import { can } from "@/lib/rights";
 
 import {
   type ApiKeyRow,
@@ -32,6 +51,7 @@ import {
   legacyPostfix,
   slugifyPostfix,
   useAgentNames,
+  useKeyBudget,
   useKeyIssuer,
   useKeyRoles,
 } from "../hooks";
@@ -71,6 +91,21 @@ export function KeyDetailPanel({
 
   const [pendingRoleId, setPendingRoleId] = React.useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [budgetOpen, setBudgetOpen] = React.useState(false);
+
+  // Same RBAC predicate as /budgets — the backend returns no budget without it.
+  const { user } = React.useContext(UserContext) ?? { user: null };
+  const canReadBudget =
+    !!user && can(user, { area: "budget_management", level: "read" });
+  const canWriteBudget =
+    !!user && can(user, { area: "budget_management", level: "write" });
+  const {
+    budget,
+    loading: budgetLoading,
+    error: budgetError,
+    refetch: refetchBudget,
+  } = useKeyBudget(apiKey.id, canReadBudget);
+  const hasBudget = budget?.max_budget != null && budget.max_budget > 0;
 
   const saveAttribution = React.useCallback(
     async (next: { teamId?: string | null; projectId?: string | null }) => {
@@ -207,6 +242,46 @@ export function KeyDetailPanel({
         </p>
       </Section>
 
+      {/* Budget — the key's own spending limit (a user budget in LiteLLM). */}
+      {canReadBudget ? (
+        <Section label={t("detail.budget")}>
+          {budgetLoading && !budget ? (
+            <Skeleton className="h-8 w-full" />
+          ) : budgetError ? (
+            <p className="text-xs text-destructive" role="alert">
+              {t("detail.budgetLoadFailed")}
+            </p>
+          ) : hasBudget ? (
+            <BudgetBar budget={budget} />
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {t("detail.budgetNone")}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            {t("detail.budgetCaption")}{" "}
+            <Link
+              href={`/budgets?type=key&search=${encodeURIComponent(name)}`}
+              className="underline underline-offset-2 transition-colors duration-150 hover:text-foreground"
+            >
+              {t("detail.budgetOpenInBudgets")}
+            </Link>
+          </p>
+          {canWriteBudget && !budgetError ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="self-start"
+              disabled={budgetLoading && !budget}
+              onClick={() => setBudgetOpen(true)}
+            >
+              {t(hasBudget ? "detail.budgetEdit" : "detail.budgetSet")}
+            </Button>
+          ) : null}
+        </Section>
+      ) : null}
+
       {/* Activity — exact timestamps (ladder row 17). */}
       <Section label={t("detail.activity")}>
         <dl className="flex flex-col gap-2 text-sm">
@@ -247,6 +322,33 @@ export function KeyDetailPanel({
           </p>
         ) : null}
       </Section>
+
+      {/* Budget editor — removal stays on /budgets, behind its confirm. */}
+      <Dialog open={budgetOpen} onOpenChange={setBudgetOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {t(hasBudget ? "detail.budgetEdit" : "detail.budgetSet")}
+            </DialogTitle>
+            <DialogDescription>{name}</DialogDescription>
+          </DialogHeader>
+          {budgetOpen ? (
+            <BudgetEditor
+              mode="single"
+              entityType="user"
+              entityId={apiKey.id}
+              initial={budget}
+              label={name}
+              hideRemove
+              onCancel={() => setBudgetOpen(false)}
+              onDone={() => {
+                setBudgetOpen(false);
+                void refetchBudget();
+              }}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       {/* Role change confirmation (fixes U9) */}
       <ConfirmDialog

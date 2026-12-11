@@ -19,13 +19,13 @@ import * as React from "react";
 import { BudgetBar } from "@/components/budget-bar";
 import { DataTable, type PageInfo } from "@/components/primitives/data-table";
 import { Button } from "@/components/ui/button";
-import type { BudgetEntityType } from "@/lib/budget";
+import type { BudgetTab } from "@/lib/budget";
 
 import type { EntityRow } from "../hooks";
 import { BudgetBarWithDetails } from "./budget-bar-with-details";
 
 export interface EntityBudgetTableProps {
-  entityType: BudgetEntityType;
+  entityType: BudgetTab;
   rows: EntityRow[];
   pageInfo: PageInfo;
   loading: boolean;

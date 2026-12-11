@@ -1288,6 +1288,7 @@
     },
     "entityType": {
       "user": "User",
+      "key": "API key",
       "role": "Role",
       "team": "Team",
       "project": "Project",
@@ -1296,6 +1297,7 @@
     },
     "entityTypePlural": {
       "user": "Users",
+      "key": "API keys",
       "role": "Roles",
       "team": "Teams",
       "project": "Projects",
@@ -1304,6 +1306,7 @@
     },
     "entityTypeSwitcherAria": "Entity type",
     "search": {
+      "placeholderByKeyName": "Search API keys by name…",
       "placeholderByEmail": "Search users by email…",
       "placeholderByNameOrEmail": "Search users by name or email…",
       "placeholderByName": "Search {type} by name…"
@@ -2966,6 +2969,13 @@
     "createKey": "Create key",
     "description": "Service credentials for this organization.",
     "detail": {
+      "budget": "Budget",
+      "budgetNone": "No spending limit set for this key.",
+      "budgetCaption": "The limit applies to requests made with this key, on top of any team or project budget.",
+      "budgetOpenInBudgets": "Open in Budgets",
+      "budgetSet": "Set budget",
+      "budgetEdit": "Edit budget",
+      "budgetLoadFailed": "Couldn't load this key's budget.",
       "activity": "Activity",
       "adminScopeNote": "This key has full access — it currently acts as a super admin.",
       "attribution": "Attribution",

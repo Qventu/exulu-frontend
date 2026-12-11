@@ -12,8 +12,8 @@
  * column is gone (it conveyed nothing) — the mask lives in the panel where it
  * has context. Creation moved into the L3 dialog behind the page's single
  * purple action. Pagination is wired to pageInfo (fixes U2), search filters
- * the loaded page client-side, loading renders skeleton rows and errors
- * render the shared error state with Retry (fixes U5).
+ * on the server across all pages (by key name), loading renders skeleton
+ * rows and errors render the shared error state with Retry (fixes U5).
  *
  * Below `md` (T1): rows become tappable cards (line 1 name + scope badge,
  * line 2 "Last used · Created") — revoke is open card → Danger zone →
@@ -56,6 +56,10 @@ export function KeysView() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  // Search runs on the server, across every page (Toolbar debounces it).
+  const [query, setQuery] = React.useState("");
+  const searching = query.trim().length > 0;
+
   const {
     keys,
     pageInfo,
@@ -67,7 +71,7 @@ export function KeysView() {
     updateRole,
     updateAttribution,
     deleteKey,
-  } = useApiKeys();
+  } = useApiKeys(query);
   const { agents } = useAgentNames();
   const { teams, projects } = useKeyEntities();
 
@@ -81,7 +85,6 @@ export function KeysView() {
     [projects],
   );
 
-  const [query, setQuery] = React.useState("");
   const [createOpen, setCreateOpen] = React.useState(false);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
 
@@ -99,16 +102,6 @@ export function KeysView() {
     () => keys?.find((key) => key.id === selectedId) ?? null,
     [keys, selectedId],
   );
-
-  const searching = query.trim().length > 0;
-  const filteredKeys = React.useMemo(() => {
-    if (!keys) return undefined;
-    if (!searching) return keys;
-    const needle = query.trim().toLowerCase();
-    return keys.filter((key) =>
-      keyDisplayName(key).toLowerCase().includes(needle),
-    );
-  }, [keys, query, searching]);
 
   const createdFormatter = React.useMemo(
     () => new Intl.DateTimeFormat(locale, { dateStyle: "medium" }),
@@ -242,7 +235,7 @@ export function KeysView() {
 
         <ListDetail<ApiKeyRow>
           detailPresentation="sheet"
-          items={filteredKeys}
+          items={keys}
           selected={selected}
           onSelect={(item) => setSelectedId(item ? item.id : null)}
           detailTitle={(item) => keyDisplayName(item)}
@@ -258,7 +251,7 @@ export function KeysView() {
           list={
             <DataTable<ApiKeyRow>
               columns={columns}
-              data={filteredKeys}
+              data={keys}
               loading={loading}
               error={
                 // Only replace the table when there is nothing to show — a

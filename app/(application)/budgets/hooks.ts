@@ -28,9 +28,9 @@ import * as React from "react";
 import { budgetsApi, type BudgetSettings } from "@/lib/api/budgets";
 import {
   computeBudgetProjection,
-  type BudgetEntityType,
   type BudgetInfo,
   type BudgetLevel,
+  type BudgetTab,
 } from "@/lib/budget";
 
 import {
@@ -78,10 +78,33 @@ interface EntitySourceMeta {
   root: string;
   /** Server-side filter field for the search box. */
   searchField: string;
+  /** Filters every request for this tab carries, search or not. */
+  baseFilters?: Record<string, unknown>[];
 }
 
-const ENTITY_SOURCES: Record<BudgetEntityType, EntitySourceMeta> = {
-  user: { query: GET_USERS_WITH_BUDGETS, root: "usersPagination", searchField: "email" },
+/**
+ * API keys are `users` rows of type "api": the Users tab leaves them out and
+ * the API keys tab shows only them. `ne` compiles to IS DISTINCT FROM, so
+ * users whose `type` is NULL stay in the Users tab.
+ */
+const NOT_API_KEY = [{ type: { ne: "api" } }];
+const ONLY_API_KEYS = [{ type: { eq: "api" } }];
+
+const ENTITY_SOURCES: Record<BudgetTab, EntitySourceMeta> = {
+  user: {
+    query: GET_USERS_WITH_BUDGETS,
+    root: "usersPagination",
+    searchField: "email",
+    baseFilters: NOT_API_KEY,
+  },
+  // A key's name is stored in `firstname` (keys/hooks.ts createKey); its email
+  // is a synthetic hash, so email is neither searched nor shown here.
+  key: {
+    query: GET_USERS_WITH_BUDGETS,
+    root: "usersPagination",
+    searchField: "firstname",
+    baseFilters: ONLY_API_KEYS,
+  },
   role: { query: GET_ROLES_WITH_BUDGETS, root: "rolesPagination", searchField: "name" },
   team: { query: GET_TEAMS_WITH_BUDGETS, root: "teamsPagination", searchField: "name" },
   project: { query: GET_PROJECTS_WITH_BUDGETS, root: "projectsPagination", searchField: "name" },
@@ -114,8 +137,10 @@ function entityLabel(item: EntityItem): string {
 
 export interface BudgetAlert {
   id: string;
-  entityType: BudgetEntityType;
+  entityType: BudgetTab;
   name: string;
+  /** What the row's deep link puts in ?search= — the tab's search field value. */
+  searchTerm: string;
   level: Exclude<BudgetLevel, "ok">;
   percentUsed: number;
   resetAt: string | null;
@@ -128,13 +153,18 @@ interface BudgetEntitiesResult {
 }
 
 const BUDGET_SCAN_VARIABLES = { page: 1, limit: 20, filters: [] };
+const scanVariables = (filters: Record<string, unknown>[]) => ({
+  ...BUDGET_SCAN_VARIABLES,
+  filters,
+});
 
 const BUDGET_SOURCES: Array<{
-  entityType: BudgetEntityType;
+  entityType: BudgetTab;
   query: DocumentNode;
   root: string;
 }> = [
   { entityType: "user", query: GET_USERS_WITH_BUDGETS, root: "usersPagination" },
+  { entityType: "key", query: GET_USERS_WITH_BUDGETS, root: "usersPagination" },
   { entityType: "role", query: GET_ROLES_WITH_BUDGETS, root: "rolesPagination" },
   { entityType: "team", query: GET_TEAMS_WITH_BUDGETS, root: "teamsPagination" },
   { entityType: "project", query: GET_PROJECTS_WITH_BUDGETS, root: "projectsPagination" },
@@ -155,17 +185,24 @@ export function useBudgetsAtRisk(enabled: boolean): {
   error: boolean;
 } {
   const options = { variables: BUDGET_SCAN_VARIABLES, skip: !enabled };
-  const users = useQuery<BudgetEntitiesResult>(GET_USERS_WITH_BUDGETS, options);
+  const users = useQuery<BudgetEntitiesResult>(GET_USERS_WITH_BUDGETS, {
+    ...options,
+    variables: scanVariables(NOT_API_KEY),
+  });
+  const keys = useQuery<BudgetEntitiesResult>(GET_USERS_WITH_BUDGETS, {
+    ...options,
+    variables: scanVariables(ONLY_API_KEYS),
+  });
   const roles = useQuery<BudgetEntitiesResult>(GET_ROLES_WITH_BUDGETS, options);
   const teams = useQuery<BudgetEntitiesResult>(GET_TEAMS_WITH_BUDGETS, options);
   const projects = useQuery<BudgetEntitiesResult>(GET_PROJECTS_WITH_BUDGETS, options);
   const agents = useQuery<BudgetEntitiesResult>(GET_AGENTS_WITH_BUDGETS, options);
   const routines = useQuery<BudgetEntitiesResult>(GET_WORKFLOW_TEMPLATES_WITH_BUDGETS, options);
-  const results = [users, roles, teams, projects, agents, routines];
+  const results = [users, keys, roles, teams, projects, agents, routines];
 
   const alerts = React.useMemo<BudgetAlert[]>(() => {
     if (!enabled) return [];
-    const data = [users.data, roles.data, teams.data, projects.data, agents.data, routines.data];
+    const data = [users.data, keys.data, roles.data, teams.data, projects.data, agents.data, routines.data];
     const rows: BudgetAlert[] = [];
     BUDGET_SOURCES.forEach(({ entityType, root }, index) => {
       const items = data[index]?.[root]?.items ?? [];
@@ -177,6 +214,12 @@ export function useBudgetsAtRisk(enabled: boolean): {
           id: `${entityType}-${item.id}`,
           entityType,
           name: entityLabel(item),
+          // The Users tab searches `email`; every other tab searches the name
+          // the row is labelled with.
+          searchTerm:
+            entityType === "user" && item.email
+              ? item.email
+              : entityLabel(item),
           level: projection.level,
           percentUsed: Math.round(projection.percentUsed),
           resetAt: item.budget.budget_reset_at ?? null,
@@ -191,7 +234,7 @@ export function useBudgetsAtRisk(enabled: boolean): {
           ? -1
           : 1,
     );
-  }, [enabled, users.data, roles.data, teams.data, projects.data, agents.data, routines.data]);
+  }, [enabled, users.data, keys.data, roles.data, teams.data, projects.data, agents.data, routines.data]);
 
   return {
     alerts,
@@ -272,7 +315,7 @@ export interface UseEntityListResult {
 }
 
 export function useEntityList(
-  activeType: BudgetEntityType,
+  activeType: BudgetTab,
   page: number,
   search: string,
   enabled: boolean,
@@ -287,7 +330,10 @@ export function useEntityList(
     if (!enabled) return;
     const meta = ENTITY_SOURCES[activeType];
     const term = search.trim();
-    const filters = term ? [{ [meta.searchField]: { contains: term } }] : [];
+    const filters = [
+      ...(meta.baseFilters ?? []),
+      ...(term ? [{ [meta.searchField]: { contains: term } }] : []),
+    ];
     setLoading(true);
     setError(null);
     try {

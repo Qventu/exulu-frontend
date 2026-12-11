@@ -39,7 +39,11 @@ import {
   BUDGETS_STATUS_FILTER_SUPPORTED,
   BUDGETS_USER_SEARCH_NAME_OR_EMAIL_SUPPORTED,
 } from "@/lib/budget-supported";
-import { BUDGET_ENTITY_TYPES, type BudgetEntityType } from "@/lib/budget";
+import {
+  BUDGET_TABS,
+  budgetTabEntityType,
+  type BudgetTab,
+} from "@/lib/budget";
 
 import { useEntityList } from "../hooks";
 import { BudgetEditorDialog, type EditorState } from "./budget-editor-dialog";
@@ -49,8 +53,8 @@ export interface EntityConfigSectionProps {
   enabled: boolean;
   canWrite: boolean;
   /** URL-derived (source of truth). */
-  activeType: BudgetEntityType;
-  onActiveTypeChange: (type: BudgetEntityType) => void;
+  activeType: BudgetTab;
+  onActiveTypeChange: (type: BudgetTab) => void;
   search: string;
   onSearchChange: (search: string) => void;
 }
@@ -130,9 +134,11 @@ export function EntityConfigSection({
       ? BUDGETS_USER_SEARCH_NAME_OR_EMAIL_SUPPORTED
         ? t("search.placeholderByNameOrEmail")
         : t("search.placeholderByEmail")
-      : t("search.placeholderByName", {
-          type: t(`entityTypePlural.${activeType}`).toLowerCase(),
-        });
+      : activeType === "key"
+        ? t("search.placeholderByKeyName")
+        : t("search.placeholderByName", {
+            type: t(`entityTypePlural.${activeType}`).toLowerCase(),
+          });
 
   return (
     <div className="space-y-4">
@@ -140,15 +146,15 @@ export function EntityConfigSection({
       <div className="md:hidden">
         <Select
           value={activeType}
-          onValueChange={(value) => onActiveTypeChange(value as BudgetEntityType)}
+          onValueChange={(value) => onActiveTypeChange(value as BudgetTab)}
         >
           <SelectTrigger aria-label={t("entityTypeSwitcherAria")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            {BUDGET_ENTITY_TYPES.map((meta) => (
-              <SelectItem key={meta.type} value={meta.type}>
-                {t(`entityTypePlural.${meta.type}`)}
+            {BUDGET_TABS.map((tab) => (
+              <SelectItem key={tab} value={tab}>
+                {t(`entityTypePlural.${tab}`)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -157,12 +163,12 @@ export function EntityConfigSection({
       <div className="hidden md:block">
         <Tabs
           value={activeType}
-          onValueChange={(value) => onActiveTypeChange(value as BudgetEntityType)}
+          onValueChange={(value) => onActiveTypeChange(value as BudgetTab)}
         >
           <TabsList>
-            {BUDGET_ENTITY_TYPES.map((meta) => (
-              <TabsTrigger key={meta.type} value={meta.type}>
-                {t(`entityTypePlural.${meta.type}`)}
+            {BUDGET_TABS.map((tab) => (
+              <TabsTrigger key={tab} value={tab}>
+                {t(`entityTypePlural.${tab}`)}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -224,7 +230,8 @@ export function EntityConfigSection({
 
       <BudgetEditorDialog
         state={editor}
-        entityType={activeType}
+        // The API keys tab writes user budgets — a key is a users row.
+        entityType={budgetTabEntityType(activeType)}
         onClose={() => setEditor(null)}
         onDone={() => {
           void handleEditorDone();

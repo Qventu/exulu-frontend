@@ -204,3 +204,20 @@ export const REMOVE_API_KEY = gql`
     }
   }
 `;
+
+/**
+ * The budget of ONE key, for the detail panel. A key is a users row, so its
+ * budget is the user budget the backend resolves from LiteLLM (tag
+ * `user_id_<id>`). Kept out of GET_API_KEYS on purpose: that list polls, and
+ * `budget` costs a live LiteLLM lookup per row.
+ */
+export const GET_API_KEY_BUDGET = gql`
+  query GetApiKeyBudget($filters: [FilterUser]) {
+    usersPagination(page: 1, limit: 1, filters: $filters) {
+      items {
+        id
+        budget
+      }
+    }
+  }
+`;
