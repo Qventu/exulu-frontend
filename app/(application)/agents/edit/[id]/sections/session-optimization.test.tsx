@@ -123,12 +123,11 @@ describe("SessionOptimizationSection", () => {
     expect(screen.queryByRole("checkbox")).toBeNull();
   });
 
-  it("keeps the controls disabled while the instance values load", () => {
+  it("shows the choice but no controls while the instance values load", () => {
     hooks.settings = undefined;
     render(<Harness initial={{ mode: "own", measures: {} }} />);
-    expect(
-      screen.getByRole("checkbox", { name: /Do not resend hits/ }).hasAttribute("disabled"),
-    ).toBe(true);
+    expect(checked(radio(/Own values/))).toBe(true);
+    expect(screen.queryByRole("checkbox")).toBeNull();
     expect(screen.queryByTestId("session-optimization-effect")).toBeNull();
   });
 

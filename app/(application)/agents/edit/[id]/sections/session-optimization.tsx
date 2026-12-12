@@ -14,7 +14,6 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { useOptimizationSettings } from "@/app/(application)/session-optimization/hooks";
-import type { MeasureValues } from "@/app/(application)/session-optimization/types";
 import { MeasureControls } from "@/components/session-optimization/measure-controls";
 import { ConfigContext } from "@/components/shell/config-context";
 import { Label } from "@/components/ui/label";
@@ -25,13 +24,6 @@ import type { EditorSectionProps } from "./types";
 type Choice = "instance" | "excluded" | "own";
 
 const CHOICES: Choice[] = ["instance", "excluded", "own"];
-
-// Shown (disabled) only while the instance values are still loading.
-const PLACEHOLDER_VALUES: MeasureValues = {
-  dedupe_search_hits: true,
-  search_result_cap_tokens: 20000,
-};
-const PLACEHOLDER_RANGE = { min: 5000, max: 60000, step: 1000 };
 
 export function SessionOptimizationSection(props: EditorSectionProps) {
   const entitled =
@@ -76,7 +68,7 @@ function SessionOptimizationBody({ editor }: EditorSectionProps) {
             <RadioGroupItem
               value={c}
               id={`session-optimization-${c}`}
-              // The shared radio paints with the primary colour (violet here).
+              // The shared radio primitive paints with `primary`.
               className="mt-0.5 border-foreground text-foreground"
             />
             <div>
@@ -97,12 +89,11 @@ function SessionOptimizationBody({ editor }: EditorSectionProps) {
         </p>
       ) : null}
 
-      {value?.mode === "own" ? (
+      {value?.mode === "own" && settings ? (
         <MeasureControls
           // Instance values overlaid with this agent's own.
-          values={{ ...(settings?.measures ?? PLACEHOLDER_VALUES), ...value.measures }}
-          capRange={settings?.capRange ?? PLACEHOLDER_RANGE}
-          disabled={!settings}
+          values={{ ...settings.measures, ...value.measures }}
+          capRange={settings.capRange}
           onChange={(patch) =>
             editor.setSessionOptimization({
               mode: "own",
