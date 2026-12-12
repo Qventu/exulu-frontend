@@ -42,6 +42,7 @@ import { DeveloperSection } from "../sections/developer";
 import { InstructionsSection } from "../sections/instructions";
 import { KnowledgeSection } from "../sections/knowledge";
 import { SafetySection } from "../sections/safety";
+import { SessionOptimizationSection } from "../sections/session-optimization";
 import { ToolsSection } from "../sections/tools";
 import { EditorHeader } from "./editor-header";
 
@@ -55,6 +56,7 @@ const ALL_SECTION_IDS = [
   "tools",
   "knowledge",
   "chat-experience",
+  "session-optimization",
   "access",
   "guest-access",
   "channels",
@@ -68,8 +70,16 @@ const SECTION_IDS = ALL_SECTION_IDS.filter(
 
 // The channels section needs the "channels" entitlement from the backend
 // config; ChannelsSection hides itself without it, and so does the nav entry.
-function sectionIdsFor(channelsEntitled: boolean): readonly string[] {
-  return SECTION_IDS.filter((id) => id !== "channels" || channelsEntitled);
+// Session optimization works the same way with its own entitlement.
+function sectionIdsFor(
+  channelsEntitled: boolean,
+  optimizationEntitled: boolean,
+): readonly string[] {
+  return SECTION_IDS.filter(
+    (id) =>
+      (id !== "channels" || channelsEntitled) &&
+      (id !== "session-optimization" || optimizationEntitled),
+  );
 }
 
 export function EditorView({ agent }: { agent: Agent }) {
@@ -79,9 +89,11 @@ export function EditorView({ agent }: { agent: Agent }) {
   const refs = useEditorReferenceData(agent.id);
   const channelsEntitled =
     React.useContext(ConfigContext)?.entitlements?.channels === true;
+  const optimizationEntitled =
+    React.useContext(ConfigContext)?.entitlements?.["session-optimization"] === true;
   const sectionIds = React.useMemo(
-    () => sectionIdsFor(channelsEntitled) as string[],
-    [channelsEntitled],
+    () => sectionIdsFor(channelsEntitled, optimizationEntitled) as string[],
+    [channelsEntitled, optimizationEntitled],
   );
   const activeId = useScrollSpy(sectionIds);
   const { confirmIfDirty, guardDialog } = useUnsavedChangesGuard(editor.dirty);
@@ -129,6 +141,7 @@ export function EditorView({ agent }: { agent: Agent }) {
             <ToolsSection {...sectionProps} />
             <KnowledgeSection {...sectionProps} />
             <ChatExperienceSection {...sectionProps} />
+            <SessionOptimizationSection {...sectionProps} />
             <AccessSection {...sectionProps} />
             <GuestAccessSection {...sectionProps} />
             <ChannelsSection {...sectionProps} />

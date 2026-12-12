@@ -1131,6 +1131,7 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
       // the fixture object itself — same "not authored, defaults apply" story
       // as the wizard's own agentic-retrieval config below.
       memory_config: null,
+      session_optimization: null,
       tools: [CONTEXT_SEARCH_TOOL],
       skills: [],
       capabilities: {
@@ -1236,6 +1237,7 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
           instructions: submitted("instructions", agent.instructions),
           memory: submitted("memory", null),
           memory_config: submitted("memory_config", null),
+          session_optimization: submitted("session_optimization", null),
           category: submitted("category", null),
           animation_idle: submitted("animation_idle", null),
           animation_responding: submitted("animation_responding", null),

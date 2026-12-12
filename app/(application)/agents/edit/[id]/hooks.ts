@@ -40,6 +40,11 @@ import type { ExuluTool } from "@/types/models/tool";
 import type { Variable } from "@/types/models/variable";
 import { GET_VARIABLES_LITE } from "@/queries/queries";
 
+import {
+  parseAgentOptimization,
+  serializeAgentOptimization,
+  type AgentOptimizationSetting,
+} from "./sections/session-optimization-model";
 import { normalizeMemoryConfig, type MemoryConfig } from "./components/memory-section-data";
 
 import {
@@ -212,6 +217,9 @@ export interface UseAgentEditor {
   setMemory: (id: string) => void;
   memoryConfig: MemoryConfig;
   setMemoryConfig: (c: MemoryConfig) => void;
+  /** agents.session_optimization: null = follow the instance setting. */
+  sessionOptimization: AgentOptimizationSetting;
+  setSessionOptimization: (s: AgentOptimizationSetting) => void;
   /** The agent's own id — excludes it from the memory-base "used by" map. */
   agentId: string;
   model: string;
@@ -274,6 +282,10 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
   const [memoryConfig, setMemoryConfig] = React.useState<MemoryConfig>(() =>
     normalizeMemoryConfig((agent as any).memory_config),
   );
+  const [sessionOptimization, setSessionOptimization] =
+    React.useState<AgentOptimizationSetting>(() =>
+      parseAgentOptimization((agent as any).session_optimization),
+    );
   const [model, setModel] = React.useState<string>(agent.model ?? "");
   const [animationIdle, setAnimationIdle] = React.useState<string>(
     (agent as any).animation_idle ?? "",
@@ -301,6 +313,9 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
     }),
     memory: (agent as any).memory ?? "",
     memoryConfig: JSON.stringify(normalizeMemoryConfig((agent as any).memory_config)),
+    sessionOptimization: JSON.stringify(
+      parseAgentOptimization((agent as any).session_optimization),
+    ),
     model: agent.model ?? "",
     animationIdle: (agent as any).animation_idle ?? "",
     animationResponding: (agent as any).animation_responding ?? "",
@@ -321,6 +336,7 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
     JSON.stringify(rbac) !== snapshot.rbac ||
     memory !== snapshot.memory ||
     JSON.stringify(memoryConfig) !== snapshot.memoryConfig ||
+    JSON.stringify(sessionOptimization) !== snapshot.sessionOptimization ||
     model !== snapshot.model ||
     animationIdle !== snapshot.animationIdle ||
     animationResponding !== snapshot.animationResponding ||
@@ -384,6 +400,8 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
       // it pre-stringified is equivalent and keeps this json-column field
       // consistent with its siblings in the same mutation.
       memory_config: memory ? JSON.stringify(memoryConfig) : null,
+      // Stringified like memory_config; null = follow the instance setting.
+      session_optimization: serializeAgentOptimization(sessionOptimization),
       feedback: values.feedback,
       suggestions_enabled: values.suggestions_enabled ?? false,
       sandbox_enabled: values.sandbox_enabled ?? false,
@@ -431,6 +449,7 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
         rbac: JSON.stringify(rbac),
         memory,
         memoryConfig: JSON.stringify(memoryConfig),
+        sessionOptimization: JSON.stringify(sessionOptimization),
         model,
         animationIdle,
         animationResponding,
@@ -455,6 +474,7 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
     memoryConfig,
     model,
     rbac,
+    sessionOptimization,
     skills,
     t,
     tCommon,
@@ -490,6 +510,7 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
     });
     setMemory((agent as any).memory ?? "");
     setMemoryConfig(normalizeMemoryConfig((agent as any).memory_config));
+    setSessionOptimization(parseAgentOptimization((agent as any).session_optimization));
     setModel(agent.model ?? "");
     setAnimationIdle((agent as any).animation_idle ?? "");
     setAnimationResponding((agent as any).animation_responding ?? "");
@@ -533,6 +554,8 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
     setMemory,
     memoryConfig,
     setMemoryConfig,
+    sessionOptimization,
+    setSessionOptimization,
     agentId: agent?.id ?? "",
     model,
     setModel,

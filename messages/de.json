@@ -937,7 +937,8 @@
         "instructions": "Anweisungen",
         "knowledge": "Wissen & Gedächtnis",
         "safety": "Sicherheit",
-        "tools": "Werkzeuge & Fähigkeiten"
+        "tools": "Werkzeuge & Fähigkeiten",
+        "sessionOptimization": "Session-Optimierung"
       },
       "tools": {
         "allCategories": "Alle Kategorien",
@@ -991,7 +992,26 @@
         "pickerSelected": "{selected} ausgewählt · {addable} verfügbar",
         "pickerAdd": "{count} hinzufügen"
       },
-      "unsavedChanges": "Ungespeicherte Änderungen an diesem Agenten"
+      "unsavedChanges": "Ungespeicherte Änderungen an diesem Agenten",
+      "sessionOptimization": {
+        "description": "Senkt den Tokenverbrauch in den Chats dieses Agenten. In seltenen Fällen können Antworten leicht abweichen.",
+        "instance": {
+          "label": "Einstellung der Instanz verwenden",
+          "hint": "Der Agent folgt dem Schalter und den Werten, die für die ganze Instanz gelten."
+        },
+        "excluded": {
+          "label": "Diesen Agenten ausnehmen",
+          "hint": "Dieser Agent wird nie optimiert, egal was die Instanz eingestellt hat."
+        },
+        "own": {
+          "label": "Eigene Werte",
+          "hint": "Dieser Agent wird mit den Werten unten optimiert, auch wenn der Schalter der Instanz aus ist."
+        },
+        "effectInstanceOn": "Der Schalter der Instanz ist an: Dieser Agent wird mit den Werten der Instanz optimiert.",
+        "effectInstanceOff": "Der Schalter der Instanz ist aus: Dieser Agent wird nicht optimiert.",
+        "effectExcluded": "Dieser Agent wird nie optimiert.",
+        "effectOwn": "Für diesen Agenten an, mit eigenen Werten, auch wenn der Schalter der Instanz aus ist."
+      }
     },
     "emptyDescription": "Agenten sind KI-Assistenten, die für die Arbeit Ihres Teams konfiguriert werden.",
     "emptyReadOnlyDescription": "Für Sie sind noch keine Agenten verfügbar – fragen Sie Ihren Workspace-Admin.",
@@ -6382,7 +6402,6 @@
     "bulkDeleteTitle": "{count, plural, one {# Artefakt} other {# Artefakte}} löschen?",
     "bulkDeleteDescription": "Ihre Freigabelinks funktionieren dann für niemanden mehr. Die Dateien selbst bleiben im Speicher. Sollen sie nur aus der Liste verschwinden, archiviere sie stattdessen."
   },
-
   "sessionOptimization": {
     "title": "Session-Optimierung",
     "description": "Senkt den Token-Verbrauch automatisch. Antworten können in seltenen Fällen leicht abweichen.",

@@ -73,6 +73,7 @@ export const AGENT_EDITOR_FIELDS = `
   max_tool_steps
   memory
   memory_config
+  session_optimization
   instructions
   welcomemessage
   welcomemessage_translations
@@ -359,6 +360,7 @@ export const UPDATE_AGENT_EDITOR = gql`
     $defaultagent: Boolean
     $memory: String
     $memory_config: JSON
+    $session_optimization: JSON
     $instructions: String
     $rights_mode: String
     $animation_idle: String
@@ -389,6 +391,7 @@ export const UPDATE_AGENT_EDITOR = gql`
         defaultagent: $defaultagent
         memory: $memory
         memory_config: $memory_config
+        session_optimization: $session_optimization
         category: $category
         instructions: $instructions
         animation_idle: $animation_idle
@@ -420,6 +423,7 @@ export const UPDATE_AGENT_EDITOR = gql`
         instructions
         memory
         memory_config
+        session_optimization
         category
         animation_idle
         animation_responding
