@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -52,6 +52,14 @@ describe("MeasureControls", () => {
     for (const [patch] of onChange.mock.calls) {
       expect(patch.search_result_cap_tokens % 5000).toBe(0);
     }
+  });
+
+  it("swallows a rejecting onChange and falls back to the stored value", async () => {
+    const onChange = vi.fn().mockRejectedValue(new Error("nope"));
+    show({ onChange });
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+    await waitFor(() => expect(screen.getByText("20k tokens")).toBeTruthy());
+    expect(onChange).toHaveBeenCalledTimes(1);
   });
 
   it("renders shares as -N % and null as 'no data yet'", () => {

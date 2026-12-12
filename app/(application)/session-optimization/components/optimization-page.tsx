@@ -31,16 +31,18 @@ export function OptimizationPage() {
   const entitled = React.useContext(ConfigContext)?.entitlements?.["session-optimization"] === true;
   const { data: settings, loading, save } = useOptimizationSettings();
   const { data: savings } = useOptimizationSavings({ days: DAYS });
-  const [pending, setPending] = React.useState(false);
+  // Count in-flight saves: overlapping saves must not re-enable the controls early.
+  const [inFlight, setInFlight] = React.useState(0);
+  const pending = inFlight > 0;
 
   const run = async (patch: OptimizationSettingsPatch) => {
-    setPending(true);
+    setInFlight((n) => n + 1);
     try {
       await save(patch);
     } catch {
       toast.error(t("saveError"));
     } finally {
-      setPending(false);
+      setInFlight((n) => n - 1);
     }
   };
 
@@ -88,6 +90,8 @@ export function OptimizationPage() {
           <Label htmlFor="session-optimization-enabled">{t("switchLabel")}</Label>
           <Switch
             id="session-optimization-enabled"
+            // The shared Switch paints with the primary colour (violet); neutral instead.
+            className="data-[state=checked]:bg-foreground focus-visible:ring-foreground"
             checked={licensed && settings.enabled}
             disabled={!licensed || pending}
             onCheckedChange={(enabled) => void run({ enabled })}
@@ -105,7 +109,9 @@ export function OptimizationPage() {
         <p className="text-sm">
           <span className="text-muted-foreground">{t("lastDays", { days: DAYS })}: </span>
           {hasData ? (
-            <span className="font-medium text-success">{t("inputTokensSaved", { percent })}</span>
+            <span className="font-medium text-success">
+              {percent > 0 ? t("inputTokensSaved", { percent }) : t("inputTokensSavedZero")}
+            </span>
           ) : (
             <span className="text-muted-foreground">{t("noData")}</span>
           )}

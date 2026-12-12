@@ -85,7 +85,9 @@ export function MeasureControls({
 
         <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4">
           <div className="min-w-0 flex-1 space-y-0.5">
-            <Label id={capId}>{t("measures.search_result_cap.label")}</Label>
+            <span id={capId} className="text-sm font-medium leading-none">
+              {t("measures.search_result_cap.label")}
+            </span>
             <p className="text-xs text-muted-foreground">
               {t("measures.search_result_cap.description")}
             </p>
@@ -102,8 +104,10 @@ export function MeasureControls({
               thumbProps={[{ "aria-labelledby": capId, "aria-valuetext": amount }]}
               onValueChange={([next]) => setDraft(next)}
               onValueCommit={([next]) => {
-                void Promise.resolve(onChange({ search_result_cap_tokens: next })).finally(() =>
-                  setDraft(null),
+                // A rejecting owner is the owner's to report; never leave it unhandled.
+                void Promise.resolve(onChange({ search_result_cap_tokens: next })).then(
+                  () => setDraft(null),
+                  () => setDraft(null),
                 );
               }}
             />

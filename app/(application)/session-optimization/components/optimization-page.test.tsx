@@ -83,6 +83,20 @@ describe("OptimizationPage", () => {
     expect(screen.queryByText(en.sessionOptimization.licenceNote)).toBeNull();
   });
 
+  it("the switch carries no primary (violet) class", () => {
+    show();
+    const sw = screen.getByRole("switch");
+    expect(sw.className).toContain("data-[state=checked]:bg-foreground");
+    expect(sw.className).not.toMatch(/primary/);
+  });
+
+  it("a share that rounds to zero reads 0 %, not -0 %", () => {
+    hooks.savings = savings({ savedShare: 0.001 });
+    show();
+    expect(screen.getByText("0 % input tokens")).toBeTruthy();
+    expect(screen.queryByText(/-0 %/)).toBeNull();
+  });
+
   it("the switch saves only { enabled }", async () => {
     hooks.settings = { ...hooks.settings, data: settings({ enabled: false }) };
     show();

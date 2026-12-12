@@ -6393,6 +6393,7 @@
     "saveError": "Die Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.",
     "lastDays": "Letzte {days} Tage",
     "inputTokensSaved": "-{percent} % Eingabe-Tokens",
+    "inputTokensSavedZero": "0 % Eingabe-Tokens",
     "noData": "noch keine Daten",
     "details": "Details",
     "share": "-{percent} %",

@@ -6393,6 +6393,7 @@
     "saveError": "The setting could not be saved. Please try again.",
     "lastDays": "Last {days} days",
     "inputTokensSaved": "-{percent} % input tokens",
+    "inputTokensSavedZero": "0 % input tokens",
     "noData": "no data yet",
     "details": "Details",
     "share": "-{percent} %",
