@@ -4118,6 +4118,7 @@
     "routines": "Routines",
     "search": "Search…",
     "sendFeedback": "Send feedback",
+    "sessionOptimization": "Session optimization",
     "settings": "Settings",
     "skills": "Skills",
     "transcriptions": "Transcripts",
@@ -6380,5 +6381,44 @@
     "bulkSharingSave": "Apply",
     "bulkDeleteTitle": "Delete {count, plural, one {# artifact} other {# artifacts}}?",
     "bulkDeleteDescription": "Their share links stop working for everyone. The files themselves stay in storage. If you only want them out of the list, archive them instead."
+  },
+
+  "sessionOptimization": {
+    "title": "Session optimization",
+    "description": "Lowers token consumption automatically. Answers may differ slightly in rare cases.",
+    "switchLabel": "Session optimization",
+    "offHint": "The switch is off. These values apply once you turn it on, and to agents with their own settings.",
+    "licenceNote": "Session optimization needs a licence that includes it. The always-on measures below still apply.",
+    "loadError": "Session optimization could not be loaded.",
+    "saveError": "The setting could not be saved. Please try again.",
+    "lastDays": "Last {days} days",
+    "inputTokensSaved": "-{percent} % input tokens",
+    "noData": "no data yet",
+    "details": "Details",
+    "share": "-{percent} %",
+    "shareZero": "0 %",
+    "tokens": "{amount} tokens",
+    "groups": {
+      "search": "Search results",
+      "alwaysOn": "Always on"
+    },
+    "measures": {
+      "dedupe_search_hits": {
+        "label": "Do not resend hits already delivered",
+        "description": "A search hit that was already sent earlier in the session is not sent to the model again."
+      },
+      "search_result_cap": {
+        "label": "Size per search",
+        "description": "The most tokens a single search may hand to the model."
+      },
+      "slim_search_output": {
+        "label": "Slimmer search results",
+        "description": "Search results are sent without fields the model does not need."
+      },
+      "stable_prompt": {
+        "label": "Stable prompt for provider caching",
+        "description": "Lowers cost through the provider's cache rather than by removing tokens, so there is no token figure."
+      }
+    }
   }
 }

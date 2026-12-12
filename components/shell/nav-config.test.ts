@@ -83,6 +83,7 @@ describe("the table itself (§1.2)", () => {
       "variables",
       "configuration",
       "companion",
+      "session-optimization",
       "send-feedback",
       "settings",
     ]);
@@ -270,11 +271,11 @@ describe("persona matrix (§1.3)", () => {
     ]);
     expect(tree.suppressGroupHeaders).toBe(false);
     // Administration after the keys/feedback moves: users, models, budgets,
-    // analytics, variables, configuration, companion.
+    // analytics, variables, configuration, companion, session-optimization.
     expect(
       tree.groups.find((group) => group.group === "administration")?.entries
         .length,
-    ).toBe(7);
+    ).toBe(8);
     expect(
       tree.groups
         .find((group) => group.group === "build")

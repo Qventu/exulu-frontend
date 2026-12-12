@@ -21,6 +21,7 @@ import {
   Cpu,
   FileAudio,
   FolderOpen,
+  Gauge,
   Globe,
   House,
   Inbox,
@@ -349,6 +350,14 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     route: "/companion",
     i18nKey: "navigation.companion",
     icon: Globe,
+    requires: "super_admin",
+  },
+  {
+    id: "session-optimization",
+    group: "administration",
+    route: "/session-optimization",
+    i18nKey: "navigation.sessionOptimization",
+    icon: Gauge,
     requires: "super_admin",
   },
 

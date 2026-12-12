@@ -1,0 +1,74 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import en from "@/messages/en.json";
+
+import { MeasureControls, type MeasureControlsProps } from "./measure-controls";
+
+// Radix measures the slider track; jsdom has no ResizeObserver.
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+const base: MeasureControlsProps = {
+  values: { dedupe_search_hits: true, search_result_cap_tokens: 20000 },
+  capRange: { min: 5000, max: 50000, step: 5000 },
+  onChange: () => {},
+};
+
+function show(props: Partial<MeasureControlsProps> = {}) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <MeasureControls {...base} {...props} />
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("MeasureControls", () => {
+  afterEach(cleanup);
+
+  it("reports a toggled checkbox with only that key", () => {
+    const onChange = vi.fn();
+    show({ onChange });
+    fireEvent.click(screen.getByRole("checkbox", { name: "Do not resend hits already delivered" }));
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ dedupe_search_hits: false });
+  });
+
+  it("shows the cap as k tokens and commits slider values on the step grid", () => {
+    const onChange = vi.fn();
+    show({ onChange });
+    expect(screen.getByText("20k tokens")).toBeTruthy();
+    const thumb = screen.getByRole("slider", { name: "Size per search" });
+    expect(thumb.getAttribute("aria-valuenow")).toBe("20000");
+    fireEvent.keyDown(thumb, { key: "ArrowRight" });
+    expect(onChange).toHaveBeenCalledWith({ search_result_cap_tokens: 25000 });
+    fireEvent.keyDown(thumb, { key: "End" });
+    expect(onChange).toHaveBeenLastCalledWith({ search_result_cap_tokens: 50000 });
+    for (const [patch] of onChange.mock.calls) {
+      expect(patch.search_result_cap_tokens % 5000).toBe(0);
+    }
+  });
+
+  it("renders shares as -N % and null as 'no data yet'", () => {
+    show({ shares: { dedupe_search_hits: 4, search_result_cap: null } });
+    expect(screen.getByText("-4 %").className).toContain("text-success");
+    expect(screen.getByText("no data yet")).toBeTruthy();
+  });
+
+  it("renders no share figures when shares is not passed", () => {
+    show();
+    expect(screen.queryByText("no data yet")).toBeNull();
+    expect(screen.queryByText(/ %$/)).toBeNull();
+  });
+
+  it("disables both controls", () => {
+    show({ disabled: true });
+    expect(screen.getByRole("checkbox").hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("slider").getAttribute("data-disabled")).not.toBeNull();
+  });
+});

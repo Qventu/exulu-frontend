@@ -4118,6 +4118,7 @@
     "routines": "Routinen",
     "search": "Suchen…",
     "sendFeedback": "Feedback senden",
+    "sessionOptimization": "Session-Optimierung",
     "settings": "Einstellungen",
     "skills": "Skills",
     "transcriptions": "Transkripte",
@@ -6380,5 +6381,44 @@
     "bulkSharingSave": "Anwenden",
     "bulkDeleteTitle": "{count, plural, one {# Artefakt} other {# Artefakte}} löschen?",
     "bulkDeleteDescription": "Ihre Freigabelinks funktionieren dann für niemanden mehr. Die Dateien selbst bleiben im Speicher. Sollen sie nur aus der Liste verschwinden, archiviere sie stattdessen."
+  },
+
+  "sessionOptimization": {
+    "title": "Session-Optimierung",
+    "description": "Senkt den Token-Verbrauch automatisch. Antworten können in seltenen Fällen leicht abweichen.",
+    "switchLabel": "Session-Optimierung",
+    "offHint": "Der Schalter ist aus. Diese Werte gelten, sobald er eingeschaltet wird, und für Agenten mit eigenen Einstellungen.",
+    "licenceNote": "Die Session-Optimierung benötigt eine Lizenz, die sie enthält. Die immer aktiven Maßnahmen unten gelten trotzdem.",
+    "loadError": "Die Session-Optimierung konnte nicht geladen werden.",
+    "saveError": "Die Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.",
+    "lastDays": "Letzte {days} Tage",
+    "inputTokensSaved": "-{percent} % Eingabe-Tokens",
+    "noData": "noch keine Daten",
+    "details": "Details",
+    "share": "-{percent} %",
+    "shareZero": "0 %",
+    "tokens": "{amount} Tokens",
+    "groups": {
+      "search": "Suchergebnisse",
+      "alwaysOn": "Immer aktiv"
+    },
+    "measures": {
+      "dedupe_search_hits": {
+        "label": "Bereits gelieferte Treffer nicht erneut senden",
+        "description": "Ein Suchtreffer, der in der Sitzung schon gesendet wurde, geht nicht noch einmal an das Modell."
+      },
+      "search_result_cap": {
+        "label": "Größe pro Suche",
+        "description": "So viele Tokens darf eine einzelne Suche höchstens an das Modell weitergeben."
+      },
+      "slim_search_output": {
+        "label": "Schlankere Suchergebnisse",
+        "description": "Suchergebnisse werden ohne Felder gesendet, die das Modell nicht braucht."
+      },
+      "stable_prompt": {
+        "label": "Stabiler Prompt für das Caching des Anbieters",
+        "description": "Senkt die Kosten über den Cache des Anbieters, nicht durch weniger Tokens. Darum gibt es keine Token-Angabe."
+      }
+    }
   }
 }

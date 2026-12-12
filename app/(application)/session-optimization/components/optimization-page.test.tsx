@@ -1,0 +1,154 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { NextIntlClientProvider } from "next-intl";
+import { toast } from "sonner";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { ConfigContext } from "@/components/shell/config-context";
+import en from "@/messages/en.json";
+
+import type { OptimizationSavings, OptimizationSettings } from "../types";
+import { OptimizationPage } from "./optimization-page";
+
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
+const hooks = vi.hoisted(() => ({
+  settings: { data: undefined as unknown, loading: false, save: vi.fn() },
+  savings: undefined as unknown,
+}));
+
+vi.mock("../hooks", async (orig) => ({
+  ...(await orig<typeof import("../hooks")>()),
+  useOptimizationSettings: () => hooks.settings,
+  useOptimizationSavings: () => ({ data: hooks.savings, loading: false }),
+}));
+vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+
+const settings = (over: Partial<OptimizationSettings> = {}): OptimizationSettings => ({
+  licensed: true,
+  enabled: true,
+  measures: { dedupe_search_hits: true, search_result_cap_tokens: 20000 },
+  capRange: { min: 5000, max: 50000, step: 5000 },
+  ...over,
+});
+
+const savings = (over: Partial<OptimizationSavings> = {}): OptimizationSavings => ({
+  days: 30,
+  inputTokens: 880,
+  savedTokens: 120,
+  savedShare: 0.12,
+  measures: [
+    { measure: "dedupe_search_hits", tokens: 40, alwaysOn: false },
+    { measure: "search_result_cap", tokens: 60, alwaysOn: false },
+    { measure: "slim_search_output", tokens: 20, alwaysOn: true },
+  ],
+  ...over,
+});
+
+function show(entitled = true) {
+  return render(
+    <NextIntlClientProvider locale="en" messages={en}>
+      <ConfigContext.Provider
+        value={{ entitlements: { "session-optimization": entitled } } as never}
+      >
+        <OptimizationPage />
+      </ConfigContext.Provider>
+    </NextIntlClientProvider>,
+  );
+}
+
+describe("OptimizationPage", () => {
+  beforeEach(() => {
+    hooks.settings = { data: settings(), loading: false, save: vi.fn().mockResolvedValue(undefined) };
+    hooks.savings = savings();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.clearAllMocks();
+  });
+
+  it("shows the header figure, per-measure shares and the always-on rows", () => {
+    show();
+    expect(screen.getByText("Session optimization", { selector: "h1" })).toBeTruthy();
+    expect(screen.getByText("-12 % input tokens").className).toContain("text-success");
+    expect(screen.getByText("-4 %")).toBeTruthy();
+    expect(screen.getByText("-6 %")).toBeTruthy();
+    expect(screen.getByText("-2 %")).toBeTruthy();
+    expect(screen.getByText("Slimmer search results")).toBeTruthy();
+    expect(screen.getByText("Stable prompt for provider caching")).toBeTruthy();
+    expect(screen.queryByText(en.sessionOptimization.licenceNote)).toBeNull();
+  });
+
+  it("the switch saves only { enabled }", async () => {
+    hooks.settings = { ...hooks.settings, data: settings({ enabled: false }) };
+    show();
+    expect(screen.getByText(en.sessionOptimization.offHint)).toBeTruthy();
+    fireEvent.click(screen.getByRole("switch"));
+    await waitFor(() => expect(hooks.settings.save).toHaveBeenCalledWith({ enabled: true }));
+  });
+
+  it("a measure change saves only that key", async () => {
+    show();
+    fireEvent.click(screen.getByRole("checkbox"));
+    await waitFor(() =>
+      expect(hooks.settings.save).toHaveBeenCalledWith({ measures: { dedupe_search_hits: false } }),
+    );
+  });
+
+  it("the slider saves on release with only the cap", async () => {
+    show();
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+    await waitFor(() =>
+      expect(hooks.settings.save).toHaveBeenCalledWith({
+        measures: { search_result_cap_tokens: 25000 },
+      }),
+    );
+  });
+
+  it("a failed save shows a toast and the control keeps the stored value", async () => {
+    hooks.settings.save = vi.fn().mockRejectedValue(new Error("boom"));
+    show();
+    fireEvent.keyDown(screen.getByRole("slider"), { key: "ArrowRight" });
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(en.sessionOptimization.saveError));
+    await waitFor(() => expect(screen.getByText("20k tokens")).toBeTruthy());
+  });
+
+  it("without traffic every figure says no data yet, never 0 %", () => {
+    hooks.savings = savings({ inputTokens: 0, savedTokens: 0, savedShare: 0, measures: [] });
+    show();
+    expect(screen.getAllByText("no data yet").length).toBe(4);
+    expect(screen.queryByText(/0 %/)).toBeNull();
+  });
+
+  it("unlicensed: note shown, switch and controls disabled, always-on rows still shown", () => {
+    hooks.settings = { ...hooks.settings, data: settings({ licensed: false, enabled: false }) };
+    show(false);
+    expect(screen.getByText(en.sessionOptimization.licenceNote)).toBeTruthy();
+    expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("checkbox").hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("slider").getAttribute("data-disabled")).not.toBeNull();
+    expect(screen.getByText("Slimmer search results")).toBeTruthy();
+    expect(screen.getByText("-2 %")).toBeTruthy();
+  });
+
+  it("trusts the query over the context for the licence", () => {
+    hooks.settings = { ...hooks.settings, data: settings({ licensed: false }) };
+    show(true);
+    expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true);
+  });
+
+  it("shows a loading state without settings, an error when the load failed", () => {
+    hooks.settings = { data: undefined, loading: true, save: vi.fn() };
+    const { unmount } = show();
+    expect(screen.queryByRole("switch")).toBeNull();
+    expect(screen.queryByText(en.sessionOptimization.loadError)).toBeNull();
+    unmount();
+    hooks.settings = { data: undefined, loading: false, save: vi.fn() };
+    show();
+    expect(screen.getByText(en.sessionOptimization.loadError)).toBeTruthy();
+  });
+});
