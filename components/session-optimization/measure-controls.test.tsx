@@ -15,7 +15,11 @@ globalThis.ResizeObserver ??= class {
 };
 
 const base: MeasureControlsProps = {
-  values: { dedupe_search_hits: true, search_result_cap_tokens: 20000 },
+  values: {
+    dedupe_search_hits: true,
+    search_result_cap_enabled: true,
+    search_result_cap_tokens: 20000,
+  },
   capRange: { min: 5000, max: 50000, step: 5000 },
   onChange: () => {},
 };
@@ -74,9 +78,65 @@ describe("MeasureControls", () => {
     expect(screen.queryByText(/ %$/)).toBeNull();
   });
 
-  it("disables both controls", () => {
+  it("disables all controls", () => {
     show({ disabled: true });
-    expect(screen.getByRole("checkbox").hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("slider").getAttribute("data-disabled")).not.toBeNull();
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect(box.hasAttribute("disabled")).toBe(true);
+    }
+    expect(
+      screen.getByRole("slider").getAttribute("data-disabled"),
+    ).not.toBeNull();
+  });
+
+  const off = {
+    dedupe_search_hits: true,
+    search_result_cap_enabled: false,
+    search_result_cap_tokens: 20000,
+  };
+
+  it("with the cap off the slider is disabled, keeps the budget and no share shows", () => {
+    show({
+      values: off,
+      shares: { dedupe_search_hits: 4, search_result_cap: 9 },
+    });
+    const box = screen.getByRole("checkbox", {
+      name: "Limit the size per search",
+    });
+    expect(box.getAttribute("aria-checked")).toBe("false");
+    expect(
+      screen.getByRole("slider").getAttribute("data-disabled"),
+    ).not.toBeNull();
+    expect(screen.getByText("20k tokens")).toBeTruthy();
+    expect(screen.queryByText("-9 %")).toBeNull();
+    expect(screen.getByText("-4 %")).toBeTruthy();
+  });
+
+  it("with the cap on the slider is enabled and the share shows", () => {
+    show({ shares: { dedupe_search_hits: 4, search_result_cap: 9 } });
+    expect(
+      screen
+        .getByRole("checkbox", { name: "Limit the size per search" })
+        .getAttribute("aria-checked"),
+    ).toBe("true");
+    expect(screen.getByRole("slider").getAttribute("data-disabled")).toBeNull();
+    expect(screen.getByText("-9 %")).toBeTruthy();
+  });
+
+  it("always warns in the attention colour, never primary", () => {
+    show({ values: off });
+    const warning = screen.getByText(
+      en.sessionOptimization.measures.search_result_cap.warning,
+    );
+    expect(warning.className).toContain("text-warning");
+    expect(warning.className).not.toContain("primary");
+  });
+
+  it("toggling the cap checkbox emits only that key", () => {
+    const onChange = vi.fn();
+    show({ values: off, onChange });
+    fireEvent.click(
+      screen.getByRole("checkbox", { name: "Limit the size per search" }),
+    );
+    expect(onChange).toHaveBeenCalledWith({ search_result_cap_enabled: true });
   });
 });

@@ -50,7 +50,11 @@ describe("measureShare", () => {
 const settings = (over: Partial<OptimizationSettings> = {}): OptimizationSettings => ({
   licensed: true,
   enabled: false,
-  measures: { dedupe_search_hits: true, search_result_cap_tokens: 20000 },
+  measures: {
+    dedupe_search_hits: true,
+    search_result_cap_enabled: false,
+    search_result_cap_tokens: 20000,
+  },
   capRange: { min: 5000, max: 60000, step: 1000 },
   ...over,
 });
@@ -107,7 +111,14 @@ describe("useOptimizationSettings.save", () => {
       {
         request: {
           query: SET_SESSION_OPTIMIZATION_SETTINGS,
-          variables: { input: { measures: { search_result_cap_tokens: 30000 } } },
+          variables: {
+            input: {
+              measures: {
+                search_result_cap_enabled: true,
+                search_result_cap_tokens: 30000,
+              },
+            },
+          },
         },
         result: () => {
           matched = true;
@@ -123,7 +134,11 @@ describe("useOptimizationSettings.save", () => {
     await act(async () => {
       await result.current.save({
         enabled: undefined,
-        measures: { dedupe_search_hits: undefined, search_result_cap_tokens: 30000 },
+        measures: {
+          dedupe_search_hits: undefined,
+          search_result_cap_enabled: true,
+          search_result_cap_tokens: 30000,
+        },
       });
     });
     expect(matched).toBe(true);

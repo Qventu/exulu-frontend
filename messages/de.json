@@ -6429,6 +6429,8 @@
       },
       "search_result_cap": {
         "label": "Größe pro Suche",
+        "enable": "Größe pro Suche begrenzen",
+        "warning": "Kann Treffer weglassen, die eine Antwort braucht. Erst einschalten, nachdem die Antworten der eigenen Agenten geprüft wurden.",
         "description": "So viele Tokens darf eine einzelne Suche höchstens an das Modell weitergeben."
       },
       "slim_search_output": {

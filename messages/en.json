@@ -6429,6 +6429,8 @@
       },
       "search_result_cap": {
         "label": "Size per search",
+        "enable": "Limit the size per search",
+        "warning": "Can leave out hits that an answer needs. Turn it on only after checking answers on your own agents.",
         "description": "The most tokens a single search may hand to the model."
       },
       "slim_search_output": {

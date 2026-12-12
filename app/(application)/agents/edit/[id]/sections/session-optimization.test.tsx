@@ -29,7 +29,11 @@ vi.mock("@/app/(application)/session-optimization/hooks", () => ({
 const settings = (over: Partial<OptimizationSettings> = {}): OptimizationSettings => ({
   licensed: true,
   enabled: true,
-  measures: { dedupe_search_hits: true, search_result_cap_tokens: 20000 },
+  measures: {
+    dedupe_search_hits: true,
+    search_result_cap_enabled: false,
+    search_result_cap_tokens: 20000,
+  },
   capRange: { min: 5000, max: 60000, step: 1000 },
   ...over,
 });
@@ -103,7 +107,11 @@ describe("SessionOptimizationSection", () => {
 
   it("own values: pre-filled from the instance, a change stores only that key", () => {
     hooks.settings = settings({
-      measures: { dedupe_search_hits: true, search_result_cap_tokens: 30000 },
+      measures: {
+        dedupe_search_hits: true,
+        search_result_cap_enabled: false,
+        search_result_cap_tokens: 30000,
+      },
     });
     render(<Harness initial={{ mode: "own", measures: {} }} />);
     const dedupe = screen.getByRole("checkbox", { name: /Do not resend hits/ });
@@ -111,6 +119,19 @@ describe("SessionOptimizationSection", () => {
     expect(screen.getByText("30k tokens")).toBeTruthy();
     fireEvent.click(dedupe);
     expect(staged.current).toEqual({ mode: "own", measures: { dedupe_search_hits: false } });
+  });
+
+  it("own values: enabling the cap stores only that key", () => {
+    render(<Harness initial={{ mode: "own", measures: {} }} />);
+    const cap = screen.getByRole("checkbox", {
+      name: "Limit the size per search",
+    });
+    expect(checked(cap)).toBe(false);
+    fireEvent.click(cap);
+    expect(staged.current).toEqual({
+      mode: "own",
+      measures: { search_result_cap_enabled: true },
+    });
   });
 
   it("own values: the agent's own value overrides the instance value", () => {
@@ -148,6 +169,18 @@ describe("agent optimization model", () => {
     expect(
       parseAgentOptimization({ mode: "own", measures: { dedupe_search_hits: false, junk: 1 } }),
     ).toEqual({ mode: "own", measures: { dedupe_search_hits: false } });
+    expect(
+      parseAgentOptimization({
+        mode: "own",
+        measures: { search_result_cap_enabled: true },
+      }),
+    ).toEqual({ mode: "own", measures: { search_result_cap_enabled: true } });
+    expect(
+      parseAgentOptimization({
+        mode: "own",
+        measures: { search_result_cap_enabled: "yes" },
+      }),
+    ).toEqual({ mode: "own", measures: {} });
     expect(parseAgentOptimization([])).toBeNull();
     expect(parseAgentOptimization(3)).toBeNull();
     expect(parseAgentOptimization({ mode: "own", measures: "x" })).toBeNull();
@@ -157,7 +190,21 @@ describe("agent optimization model", () => {
     expect(serializeAgentOptimization(null)).toBeNull();
     expect(serializeAgentOptimization({ mode: "excluded" })).toBe('{"mode":"excluded"}');
     expect(
-      serializeAgentOptimization({ mode: "own", measures: { search_result_cap_tokens: 9000 } }),
+      serializeAgentOptimization({
+        mode: "own",
+        measures: {
+          search_result_cap_enabled: true,
+          search_result_cap_tokens: 9000,
+        },
+      }),
+    ).toBe(
+      '{"mode":"own","measures":{"search_result_cap_enabled":true,"search_result_cap_tokens":9000}}',
+    );
+    expect(
+      serializeAgentOptimization({
+        mode: "own",
+        measures: { search_result_cap_tokens: 9000 },
+      }),
     ).toBe('{"mode":"own","measures":{"search_result_cap_tokens":9000}}');
   });
 });

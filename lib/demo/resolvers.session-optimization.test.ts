@@ -15,6 +15,13 @@ describe("demo session optimization", () => {
     const savings = (await run(GET_SESSION_OPTIMIZATION_SAVINGS, { days: 7 })) as any;
     expect(savings.sessionOptimizationSavings.days).toBe(7);
     expect(savings.sessionOptimizationSavings.measures).toHaveLength(3);
+    expect(
+      settings.sessionOptimizationSettings.measures.search_result_cap_enabled,
+    ).toBe(false);
+    const cap = savings.sessionOptimizationSavings.measures.find(
+      (m: any) => m.measure === "search_result_cap",
+    );
+    expect(cap.tokens).toBe(0);
   });
 
   it("echoes the merged settings so a toggle sticks", async () => {
@@ -23,8 +30,15 @@ describe("demo session optimization", () => {
     })) as any;
     expect(out.setSessionOptimizationSettings.measures).toEqual({
       dedupe_search_hits: true,
+      search_result_cap_enabled: false,
       search_result_cap_tokens: 30000,
     });
+    const on = (await run(SET_SESSION_OPTIMIZATION_SETTINGS, {
+      input: { measures: { search_result_cap_enabled: true } },
+    })) as any;
+    expect(
+      on.setSessionOptimizationSettings.measures.search_result_cap_enabled,
+    ).toBe(true);
     const again = (await run(GET_SESSION_OPTIMIZATION_SETTINGS)) as any;
     expect(again.sessionOptimizationSettings.measures.search_result_cap_tokens).toBe(30000);
   });

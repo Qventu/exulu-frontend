@@ -1,5 +1,6 @@
 export type MeasureValues = {
   dedupe_search_hits: boolean;
+  search_result_cap_enabled: boolean;
   search_result_cap_tokens: number;
 };
 

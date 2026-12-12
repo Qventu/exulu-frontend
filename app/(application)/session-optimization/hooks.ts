@@ -38,6 +38,10 @@ export function useOptimizationSettings(): {
         if (patch.measures.dedupe_search_hits !== undefined) {
           measures.dedupe_search_hits = patch.measures.dedupe_search_hits;
         }
+        if (patch.measures.search_result_cap_enabled !== undefined) {
+          measures.search_result_cap_enabled =
+            patch.measures.search_result_cap_enabled;
+        }
         if (patch.measures.search_result_cap_tokens !== undefined) {
           measures.search_result_cap_tokens = patch.measures.search_result_cap_tokens;
         }

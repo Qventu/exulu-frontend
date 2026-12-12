@@ -60,6 +60,8 @@ export function MeasureControls({
 
   const dedupeId = `${uid}-dedupe`;
   const capId = `${uid}-cap`;
+  const capEnabledId = `${uid}-cap-enabled`;
+  const capEnabled = values.search_result_cap_enabled;
 
   return (
     <div className="space-y-2">
@@ -83,22 +85,44 @@ export function MeasureControls({
           {shares && <ShareFigure percent={shares.dedupe_search_hits ?? null} />}
         </div>
 
-        <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4">
-          <div className="min-w-0 flex-1 space-y-0.5">
-            <span id={capId} className="text-sm font-medium leading-none">
+        <div className="space-y-3 p-3">
+          <div className="flex items-start gap-3">
+            <Checkbox
+              id={capEnabledId}
+              className="mt-0.5 border-foreground data-[state=checked]:bg-foreground data-[state=checked]:text-background"
+              checked={capEnabled}
+              disabled={disabled}
+              onCheckedChange={(checked) =>
+                void onChange({ search_result_cap_enabled: checked === true })
+              }
+            />
+            <div className="min-w-0 flex-1 space-y-0.5">
+              <Label htmlFor={capEnabledId}>
+                {t("measures.search_result_cap.enable")}
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                {t("measures.search_result_cap.description")}
+              </p>
+              <p className="text-xs text-warning">
+                {t("measures.search_result_cap.warning")}
+              </p>
+            </div>
+            {capEnabled && shares && (
+              <ShareFigure percent={shares.search_result_cap ?? null} />
+            )}
+          </div>
+          <div
+            className={`flex items-center gap-3 pl-7 sm:max-w-sm ${capEnabled ? "" : "opacity-50"}`}
+          >
+            <span id={capId} className="sr-only">
               {t("measures.search_result_cap.label")}
             </span>
-            <p className="text-xs text-muted-foreground">
-              {t("measures.search_result_cap.description")}
-            </p>
-          </div>
-          <div className="flex items-center gap-3 sm:w-72">
             <Slider
               min={capRange.min}
               max={capRange.max}
               step={capRange.step}
               value={[shown]}
-              disabled={disabled}
+              disabled={disabled || !capEnabled}
               // Same reason: neutral track and thumb instead of primary.
               className="[&>span:first-child]:bg-muted [&>span:first-child>span]:bg-foreground [&_[role=slider]]:border-foreground"
               thumbProps={[{ "aria-labelledby": capId, "aria-valuetext": amount }]}
@@ -113,7 +137,6 @@ export function MeasureControls({
             />
             <span className="w-24 shrink-0 text-right text-sm tabular-nums">{amount}</span>
           </div>
-          {shares && <ShareFigure percent={shares.search_result_cap ?? null} />}
         </div>
       </div>
     </div>

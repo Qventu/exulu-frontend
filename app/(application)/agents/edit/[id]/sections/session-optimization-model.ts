@@ -42,6 +42,9 @@ export function parseAgentOptimization(raw: unknown): AgentOptimizationSetting {
   if (typeof measures.dedupe_search_hits === "boolean") {
     out.dedupe_search_hits = measures.dedupe_search_hits;
   }
+  if (typeof measures.search_result_cap_enabled === "boolean") {
+    out.search_result_cap_enabled = measures.search_result_cap_enabled;
+  }
   const cap = measures.search_result_cap_tokens;
   if (typeof cap === "number" && Number.isFinite(cap)) {
     out.search_result_cap_tokens = cap;

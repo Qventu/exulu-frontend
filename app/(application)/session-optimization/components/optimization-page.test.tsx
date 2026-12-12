@@ -31,7 +31,11 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const settings = (over: Partial<OptimizationSettings> = {}): OptimizationSettings => ({
   licensed: true,
   enabled: true,
-  measures: { dedupe_search_hits: true, search_result_cap_tokens: 20000 },
+  measures: {
+    dedupe_search_hits: true,
+    search_result_cap_enabled: true,
+    search_result_cap_tokens: 20000,
+  },
   capRange: { min: 5000, max: 50000, step: 5000 },
   ...over,
 });
@@ -107,7 +111,7 @@ describe("OptimizationPage", () => {
 
   it("a measure change saves only that key", async () => {
     show();
-    fireEvent.click(screen.getByRole("checkbox"));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Do not resend hits already delivered" }));
     await waitFor(() =>
       expect(hooks.settings.save).toHaveBeenCalledWith({ measures: { dedupe_search_hits: false } }),
     );
@@ -119,6 +123,26 @@ describe("OptimizationPage", () => {
     await waitFor(() =>
       expect(hooks.settings.save).toHaveBeenCalledWith({
         measures: { search_result_cap_tokens: 25000 },
+      }),
+    );
+  });
+
+  it("the cap checkbox saves only its own key", async () => {
+    hooks.settings = {
+      ...hooks.settings,
+      data: settings({
+        measures: {
+          dedupe_search_hits: true,
+          search_result_cap_enabled: false,
+          search_result_cap_tokens: 20000,
+        },
+      }),
+    };
+    show();
+    fireEvent.click(screen.getByRole("checkbox", { name: "Limit the size per search" }));
+    await waitFor(() =>
+      expect(hooks.settings.save).toHaveBeenCalledWith({
+        measures: { search_result_cap_enabled: true },
       }),
     );
   });
@@ -143,7 +167,9 @@ describe("OptimizationPage", () => {
     show(false);
     expect(screen.getByText(en.sessionOptimization.licenceNote)).toBeTruthy();
     expect(screen.getByRole("switch").hasAttribute("disabled")).toBe(true);
-    expect(screen.getByRole("checkbox").hasAttribute("disabled")).toBe(true);
+    for (const box of screen.getAllByRole("checkbox")) {
+      expect(box.hasAttribute("disabled")).toBe(true);
+    }
     expect(screen.getByRole("slider").getAttribute("data-disabled")).not.toBeNull();
     expect(screen.getByText("Slimmer search results")).toBeTruthy();
     expect(screen.getByText("-2 %")).toBeTruthy();

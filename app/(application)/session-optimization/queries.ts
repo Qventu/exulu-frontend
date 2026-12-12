@@ -7,7 +7,7 @@ import { gql } from "@apollo/client";
 const SETTINGS_FIELDS = `
   licensed
   enabled
-  measures { dedupe_search_hits search_result_cap_tokens }
+  measures { dedupe_search_hits search_result_cap_enabled search_result_cap_tokens }
   capRange
 `;
 

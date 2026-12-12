@@ -421,7 +421,11 @@ const demoFolders: DemoFolder[] = [];
 let demoSessionOptimization = {
   licensed: true,
   enabled: true,
-  measures: { dedupe_search_hits: true, search_result_cap_tokens: 20000 },
+  measures: {
+    dedupe_search_hits: true,
+    search_result_cap_enabled: false,
+    search_result_cap_tokens: 20000,
+  },
   capRange: { min: 5000, max: 60000, step: 1000 },
 };
 let demoFolderSeq = 0;
@@ -587,7 +591,7 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
       savedTokens: 11_300_000,
       savedShare: 0.19,
       measures: [
-        { measure: "search_result_cap", tokens: 6_400_000, alwaysOn: false },
+        { measure: "search_result_cap", tokens: 0, alwaysOn: false },
         { measure: "dedupe_search_hits", tokens: 1_900_000, alwaysOn: false },
         { measure: "slim_search_output", tokens: 3_000_000, alwaysOn: true },
       ],
