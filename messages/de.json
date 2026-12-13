@@ -937,7 +937,8 @@
         "instructions": "Anweisungen",
         "knowledge": "Wissen & Gedächtnis",
         "safety": "Sicherheit",
-        "tools": "Werkzeuge & Fähigkeiten"
+        "tools": "Werkzeuge & Fähigkeiten",
+        "sessionOptimization": "Session-Optimierung"
       },
       "tools": {
         "allCategories": "Alle Kategorien",
@@ -991,7 +992,26 @@
         "pickerSelected": "{selected} ausgewählt · {addable} verfügbar",
         "pickerAdd": "{count} hinzufügen"
       },
-      "unsavedChanges": "Ungespeicherte Änderungen an diesem Agenten"
+      "unsavedChanges": "Ungespeicherte Änderungen an diesem Agenten",
+      "sessionOptimization": {
+        "description": "Senkt den Tokenverbrauch in den Chats dieses Agenten. In seltenen Fällen können Antworten leicht abweichen.",
+        "instance": {
+          "label": "Einstellung der Instanz verwenden",
+          "hint": "Der Agent folgt dem Schalter und den Werten, die für die ganze Instanz gelten."
+        },
+        "excluded": {
+          "label": "Diesen Agenten ausnehmen",
+          "hint": "Dieser Agent wird nie optimiert, egal was die Instanz eingestellt hat."
+        },
+        "own": {
+          "label": "Eigene Werte",
+          "hint": "Dieser Agent wird mit den Werten unten optimiert, auch wenn der Schalter der Instanz aus ist."
+        },
+        "effectInstanceOn": "Der Schalter der Instanz ist an: Dieser Agent wird mit den Werten der Instanz optimiert.",
+        "effectInstanceOff": "Der Schalter der Instanz ist aus: Dieser Agent wird nicht optimiert.",
+        "effectExcluded": "Dieser Agent wird nie optimiert.",
+        "effectOwn": "Für diesen Agenten an, mit eigenen Werten, auch wenn der Schalter der Instanz aus ist."
+      }
     },
     "emptyDescription": "Agenten sind KI-Assistenten, die für die Arbeit Ihres Teams konfiguriert werden.",
     "emptyReadOnlyDescription": "Für Sie sind noch keine Agenten verfügbar – fragen Sie Ihren Workspace-Admin.",
@@ -4118,6 +4138,7 @@
     "routines": "Routinen",
     "search": "Suchen…",
     "sendFeedback": "Feedback senden",
+    "sessionOptimization": "Session-Optimierung",
     "settings": "Einstellungen",
     "skills": "Skills",
     "transcriptions": "Transkripte",
@@ -6380,5 +6401,46 @@
     "bulkSharingSave": "Anwenden",
     "bulkDeleteTitle": "{count, plural, one {# Artefakt} other {# Artefakte}} löschen?",
     "bulkDeleteDescription": "Ihre Freigabelinks funktionieren dann für niemanden mehr. Die Dateien selbst bleiben im Speicher. Sollen sie nur aus der Liste verschwinden, archiviere sie stattdessen."
+  },
+  "sessionOptimization": {
+    "title": "Session-Optimierung",
+    "description": "Senkt den Token-Verbrauch automatisch. Antworten können in seltenen Fällen leicht abweichen.",
+    "switchLabel": "Session-Optimierung",
+    "offHint": "Der Schalter ist aus. Diese Werte gelten, sobald er eingeschaltet wird, und für Agenten mit eigenen Einstellungen.",
+    "licenceNote": "Die Session-Optimierung benötigt eine Lizenz, die sie enthält. Die immer aktiven Maßnahmen unten gelten trotzdem.",
+    "loadError": "Die Session-Optimierung konnte nicht geladen werden.",
+    "saveError": "Die Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.",
+    "lastDays": "Letzte {days} Tage",
+    "inputTokensSaved": "-{percent} % Eingabe-Tokens",
+    "inputTokensSavedZero": "0 % Eingabe-Tokens",
+    "noData": "noch keine Daten",
+    "details": "Details",
+    "share": "-{percent} %",
+    "shareZero": "0 %",
+    "tokens": "{amount} Tokens",
+    "groups": {
+      "search": "Suchergebnisse",
+      "alwaysOn": "Immer aktiv"
+    },
+    "measures": {
+      "dedupe_search_hits": {
+        "label": "Bereits gelieferte Treffer nicht erneut senden",
+        "description": "Ein Suchtreffer, der in der Sitzung schon gesendet wurde, geht nicht noch einmal an das Modell."
+      },
+      "search_result_cap": {
+        "label": "Größe pro Suche",
+        "enable": "Größe pro Suche begrenzen",
+        "warning": "Kann Treffer weglassen, die eine Antwort braucht. Erst einschalten, nachdem die Antworten der eigenen Agenten geprüft wurden.",
+        "description": "So viele Tokens darf eine einzelne Suche höchstens an das Modell weitergeben."
+      },
+      "slim_search_output": {
+        "label": "Schlankere Suchergebnisse",
+        "description": "Suchergebnisse werden ohne Felder gesendet, die das Modell nicht braucht."
+      },
+      "stable_prompt": {
+        "label": "Stabiler Prompt für das Caching des Anbieters",
+        "description": "Senkt die Kosten über den Cache des Anbieters, nicht durch weniger Tokens. Darum gibt es keine Token-Angabe."
+      }
+    }
   }
 }

@@ -937,7 +937,8 @@
         "instructions": "Instructions",
         "knowledge": "Knowledge & memory",
         "safety": "Safety",
-        "tools": "Tools & skills"
+        "tools": "Tools & skills",
+        "sessionOptimization": "Session optimization"
       },
       "tools": {
         "allCategories": "All categories",
@@ -991,7 +992,26 @@
         "pickerSelected": "{selected} selected · {addable} available",
         "pickerAdd": "Add {count}"
       },
-      "unsavedChanges": "Unsaved changes to this agent"
+      "unsavedChanges": "Unsaved changes to this agent",
+      "sessionOptimization": {
+        "description": "Lowers token consumption in this agent's chats. Answers may differ slightly in rare cases.",
+        "instance": {
+          "label": "Use the instance setting",
+          "hint": "The agent follows the switch and the values set for the whole instance."
+        },
+        "excluded": {
+          "label": "Exclude this agent",
+          "hint": "This agent is never optimized, whatever the instance setting says."
+        },
+        "own": {
+          "label": "Own values",
+          "hint": "This agent is optimized with the values below, even while the instance switch is off."
+        },
+        "effectInstanceOn": "The instance switch is on: this agent is optimized with the instance values.",
+        "effectInstanceOff": "The instance switch is off: this agent is not optimized.",
+        "effectExcluded": "This agent is never optimized.",
+        "effectOwn": "On for this agent with its own values, even while the instance switch is off."
+      }
     },
     "emptyDescription": "Agents are AI assistants configured for your team's work.",
     "emptyReadOnlyDescription": "No agents are available to you yet — ask your workspace admin.",
@@ -4118,6 +4138,7 @@
     "routines": "Routines",
     "search": "Search…",
     "sendFeedback": "Send feedback",
+    "sessionOptimization": "Session optimization",
     "settings": "Settings",
     "skills": "Skills",
     "transcriptions": "Transcripts",
@@ -6380,5 +6401,46 @@
     "bulkSharingSave": "Apply",
     "bulkDeleteTitle": "Delete {count, plural, one {# artifact} other {# artifacts}}?",
     "bulkDeleteDescription": "Their share links stop working for everyone. The files themselves stay in storage. If you only want them out of the list, archive them instead."
+  },
+  "sessionOptimization": {
+    "title": "Session optimization",
+    "description": "Lowers token consumption automatically. Answers may differ slightly in rare cases.",
+    "switchLabel": "Session optimization",
+    "offHint": "The switch is off. These values apply once you turn it on, and to agents with their own settings.",
+    "licenceNote": "Session optimization needs a licence that includes it. The always-on measures below still apply.",
+    "loadError": "Session optimization could not be loaded.",
+    "saveError": "The setting could not be saved. Please try again.",
+    "lastDays": "Last {days} days",
+    "inputTokensSaved": "-{percent} % input tokens",
+    "inputTokensSavedZero": "0 % input tokens",
+    "noData": "no data yet",
+    "details": "Details",
+    "share": "-{percent} %",
+    "shareZero": "0 %",
+    "tokens": "{amount} tokens",
+    "groups": {
+      "search": "Search results",
+      "alwaysOn": "Always on"
+    },
+    "measures": {
+      "dedupe_search_hits": {
+        "label": "Do not resend hits already delivered",
+        "description": "A search hit that was already sent earlier in the session is not sent to the model again."
+      },
+      "search_result_cap": {
+        "label": "Size per search",
+        "enable": "Limit the size per search",
+        "warning": "Can leave out hits that an answer needs. Turn it on only after checking answers on your own agents.",
+        "description": "The most tokens a single search may hand to the model."
+      },
+      "slim_search_output": {
+        "label": "Slimmer search results",
+        "description": "Search results are sent without fields the model does not need."
+      },
+      "stable_prompt": {
+        "label": "Stable prompt for provider caching",
+        "description": "Lowers cost through the provider's cache rather than by removing tokens, so there is no token figure."
+      }
+    }
   }
 }

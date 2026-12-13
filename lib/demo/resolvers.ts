@@ -416,6 +416,18 @@ type DemoFolder = {
 
 /** The demo's folder list — empty until a visitor creates one. See below. */
 const demoFolders: DemoFolder[] = [];
+
+/** Per-tab copy of the session-optimization settings the demo mutation edits. */
+let demoSessionOptimization = {
+  licensed: true,
+  enabled: true,
+  measures: {
+    dedupe_search_hits: true,
+    search_result_cap_enabled: false,
+    search_result_cap_tokens: 20000,
+  },
+  capRange: { min: 5000, max: 60000, step: 1000 },
+};
 let demoFolderSeq = 0;
 
 /** A mutation's `input` coerced to a full row, over `base` where given. */
@@ -554,6 +566,37 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
       },
     };
   },
+  // Session optimization (admin). The instance switch is on with the default
+  // measures; the mutation merges into this per-tab copy so a toggle in the
+  // demo UI sticks until reload. Figures are invented.
+  GetSessionOptimizationSettings: () => ({
+    sessionOptimizationSettings: demoSessionOptimization,
+  }),
+  SetSessionOptimizationSettings: (_world, variables) => {
+    const input = (variables.input ?? {}) as {
+      enabled?: boolean;
+      measures?: Partial<typeof demoSessionOptimization.measures>;
+    };
+    demoSessionOptimization = {
+      ...demoSessionOptimization,
+      enabled: input.enabled ?? demoSessionOptimization.enabled,
+      measures: { ...demoSessionOptimization.measures, ...input.measures },
+    };
+    return { setSessionOptimizationSettings: demoSessionOptimization };
+  },
+  GetSessionOptimizationSavings: (_world, variables) => ({
+    sessionOptimizationSavings: {
+      days: typeof variables.days === "number" ? variables.days : 30,
+      inputTokens: 48_200_000,
+      savedTokens: 11_300_000,
+      savedShare: 0.19,
+      measures: [
+        { measure: "search_result_cap", tokens: 0, alwaysOn: false },
+        { measure: "dedupe_search_hits", tokens: 1_900_000, alwaysOn: false },
+        { measure: "slim_search_output", tokens: 3_000_000, alwaysOn: true },
+      ],
+    },
+  }),
   GetMeetingRecordingUsage: () => ({
     meetingRecordingUsage: {
       enabled: true,
@@ -1092,6 +1135,7 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
       // the fixture object itself — same "not authored, defaults apply" story
       // as the wizard's own agentic-retrieval config below.
       memory_config: null,
+      session_optimization: null,
       tools: [CONTEXT_SEARCH_TOOL],
       skills: [],
       capabilities: {
@@ -1197,6 +1241,7 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
           instructions: submitted("instructions", agent.instructions),
           memory: submitted("memory", null),
           memory_config: submitted("memory_config", null),
+          session_optimization: submitted("session_optimization", null),
           category: submitted("category", null),
           animation_idle: submitted("animation_idle", null),
           animation_responding: submitted("animation_responding", null),

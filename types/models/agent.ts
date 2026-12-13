@@ -85,6 +85,8 @@ export interface Agent {
     memory?: string;
     /** agents.memory_config (json); null = defaults. See memory-section-data.ts. */
     memory_config?: unknown;
+    /** agents.session_optimization (json); null = follow the instance. See session-optimization-model.ts. */
+    session_optimization?: unknown;
     createdAt?: string;
     updatedAt?: string;
 }

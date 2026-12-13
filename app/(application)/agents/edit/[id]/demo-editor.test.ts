@@ -151,6 +151,15 @@ describe("saving does not break the chapter", () => {
     expect(item.description).toBeTruthy();
   });
 
+  it("echoes the session optimization setting back", async () => {
+    const value = JSON.stringify({ mode: "excluded" });
+    const data = await save({ name: "Newton", session_optimization: value });
+    const item = (
+      data.agentsUpdateOneById as { item: { session_optimization: unknown } }
+    ).item;
+    expect(item.session_optimization).toBe(value);
+  });
+
   it("answers every field the mutation selects", async () => {
     // The selection set is what Apollo writes to the cache, so a field the
     // mutation asks for and the resolver omits is a console error on the
