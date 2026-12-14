@@ -53,6 +53,8 @@ export interface AgentModelSelectorProps {
   staleTone?: "destructive" | "warning";
   /** Forwarded to the trigger so a label can point at it. */
   triggerId?: string;
+  /** Not operable (mouse or keyboard); the value is still shown. */
+  disabled?: boolean;
 }
 
 // Radix Select cannot carry "" as an item value, so "none" travels as this.
@@ -66,6 +68,7 @@ export function AgentModelSelector({
   formatStale,
   staleTone = "destructive",
   triggerId,
+  disabled = false,
 }: AgentModelSelectorProps) {
   const staleText = staleTone === "warning" ? "text-warning" : "text-destructive";
 
@@ -153,6 +156,7 @@ export function AgentModelSelector({
 
   return (
     <Select
+      disabled={disabled}
       value={noneLabel !== undefined && !value ? NONE_VALUE : value}
       onOpenChange={(open) => {
         if (open) {
@@ -163,6 +167,7 @@ export function AgentModelSelector({
     >
       <SelectTrigger
         id={triggerId}
+        disabled={disabled}
         className={
           selected?.stale
             ? staleTone === "warning"

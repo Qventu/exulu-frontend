@@ -1,9 +1,10 @@
 "use client";
 
 /**
- * The measure controls shared by the admin page and the agent editor. Purely
- * presentational: no data fetching, no saving. The owner passes the values and
- * handles `onChange` (the slider reports on release, not on every drag step).
+ * The measure controls shared by the admin page and the agent editor. No
+ * saving: the owner passes the values and handles `onChange` (the slider
+ * reports on release, not on every drag step). The only fetching is the model
+ * catalogue read by the reused model select.
  */
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -76,17 +77,30 @@ export function MeasureControls({
   // The turns field is typed into; it commits on blur or Enter, clamped to the range.
   const [turnsDraft, setTurnsDraft] = React.useState<string | null>(null);
   const turnsShown = turnsDraft ?? String(values.old_tool_outputs_turns);
+  const turnsSaving = React.useRef(false);
   const commitTurns = () => {
-    if (turnsDraft === null) return;
+    if (turnsDraft === null || turnsSaving.current) return;
     const parsed = Math.round(Number(turnsDraft));
-    setTurnsDraft(null);
-    if (turnsDraft.trim() === "" || !Number.isFinite(parsed)) return;
-    const next = Math.min(turnsRange.max, Math.max(turnsRange.min, parsed));
-    if (next !== values.old_tool_outputs_turns) {
-      void Promise.resolve(onChange({ old_tool_outputs_turns: next })).catch(
-        () => {},
-      );
+    if (turnsDraft.trim() === "" || !Number.isFinite(parsed)) {
+      setTurnsDraft(null);
+      return;
     }
+    const next = Math.min(turnsRange.max, Math.max(turnsRange.min, parsed));
+    if (next === values.old_tool_outputs_turns) {
+      setTurnsDraft(null);
+      return;
+    }
+    // Keep the typed value until the save settles (admin page: mutate, then
+    // refetch); a failed save falls back to the stored value.
+    turnsSaving.current = true;
+    const settle = () => {
+      turnsSaving.current = false;
+      setTurnsDraft(null);
+    };
+    void Promise.resolve(onChange({ old_tool_outputs_turns: next })).then(
+      settle,
+      settle,
+    );
   };
   const oldId = `${uid}-old-outputs`;
   const turnsId = `${uid}-old-outputs-turns`;
@@ -216,11 +230,12 @@ export function MeasureControls({
               )}
             </div>
             <div className="flex items-center gap-2 pl-7">
-              <Label htmlFor={turnsId} className="text-sm font-normal">
-                {t("measures.old_tool_outputs.turns")}
-              </Label>
+              <span aria-hidden="true" className="text-sm">
+                {t("measures.old_tool_outputs.turnsBefore")}
+              </span>
               <Input
                 id={turnsId}
+                aria-label={t("measures.old_tool_outputs.turns")}
                 type="number"
                 inputMode="numeric"
                 className="h-8 w-20 tabular-nums"
@@ -235,6 +250,9 @@ export function MeasureControls({
                   if (e.key === "Enter") commitTurns();
                 }}
               />
+              <span aria-hidden="true" className="text-sm">
+                {t("measures.old_tool_outputs.turnsAfter")}
+              </span>
             </div>
             <p className="pl-7 text-xs text-muted-foreground">
               {t("measures.old_tool_outputs.note")}
@@ -251,11 +269,10 @@ export function MeasureControls({
               {t("measures.utility_model.label")}
             </Label>
             <div className="flex items-center gap-3">
-              <div
-                className={`min-w-0 flex-1 sm:max-w-sm ${disabled ? "pointer-events-none opacity-50" : ""}`}
-              >
+              <div className="min-w-0 flex-1 sm:max-w-sm">
                 <AgentModelSelector
                   triggerId={utilityId}
+                  disabled={disabled}
                   value={values.utility_model}
                   noneLabel={t("measures.utility_model.own")}
                   staleTone="warning"

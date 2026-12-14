@@ -6454,6 +6454,8 @@
         "label": "Werkzeug-Ergebnisse aus früheren Runden kürzen",
         "description": "Ergebnisse von Werkzeugen aus früheren Runden werden gekürzt, bevor sie wieder an das Modell gehen.",
         "turns": "Die letzten Runden vollständig behalten",
+        "turnsBefore": "Die letzten",
+        "turnsAfter": "Runden vollständig behalten",
         "note": "Ältere Ergebnisse werden in Dreiergruppen von Runden gekürzt. Eine Runde bleibt deshalb unter Umständen etwas länger vollständig, als hier eingestellt."
       },
       "utility_model": {

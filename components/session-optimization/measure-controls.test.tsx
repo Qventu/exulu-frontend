@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -18,7 +24,12 @@ globalThis.ResizeObserver ??= class {
 vi.mock("@apollo/client", async (orig) => ({
   ...(await orig<typeof import("@apollo/client")>()),
   useQuery: () => ({
-    data: { litellmCatalog: [{ model_name: "gpt-5-mini" }, { model_name: "gemini-flash" }] },
+    data: {
+      litellmCatalog: [
+        { model_name: "gpt-5-mini" },
+        { model_name: "gemini-flash" },
+      ],
+    },
     loading: false,
   }),
 }));
@@ -57,7 +68,11 @@ describe("MeasureControls", () => {
   it("reports a toggled checkbox with only that key", () => {
     const onChange = vi.fn();
     show({ onChange });
-    fireEvent.click(screen.getByRole("checkbox", { name: "Do not resend hits already delivered" }));
+    fireEvent.click(
+      screen.getByRole("checkbox", {
+        name: "Do not resend hits already delivered",
+      }),
+    );
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({ dedupe_search_hits: false });
   });
@@ -71,7 +86,9 @@ describe("MeasureControls", () => {
     fireEvent.keyDown(thumb, { key: "ArrowRight" });
     expect(onChange).toHaveBeenCalledWith({ search_result_cap_tokens: 25000 });
     fireEvent.keyDown(thumb, { key: "End" });
-    expect(onChange).toHaveBeenLastCalledWith({ search_result_cap_tokens: 50000 });
+    expect(onChange).toHaveBeenLastCalledWith({
+      search_result_cap_tokens: 50000,
+    });
     for (const [patch] of onChange.mock.calls) {
       expect(patch.search_result_cap_tokens % 5000).toBe(0);
     }
@@ -86,7 +103,13 @@ describe("MeasureControls", () => {
   });
 
   it("renders shares as -N % and null as 'no data yet'", () => {
-    show({ shares: { dedupe_search_hits: 4, search_result_cap: null, old_tool_outputs: 2 } });
+    show({
+      shares: {
+        dedupe_search_hits: 4,
+        search_result_cap: null,
+        old_tool_outputs: 2,
+      },
+    });
     expect(screen.getByText("-4 %").className).toContain("text-success");
     expect(screen.getByText("no data yet")).toBeTruthy();
   });
@@ -105,6 +128,8 @@ describe("MeasureControls", () => {
     expect(
       screen.getByRole("slider").getAttribute("data-disabled"),
     ).not.toBeNull();
+    expect(screen.getByRole("combobox").hasAttribute("disabled")).toBe(true);
+    expect(screen.getByRole("spinbutton").hasAttribute("disabled")).toBe(true);
   });
 
   const off = {
@@ -163,32 +188,64 @@ describe("MeasureControls", () => {
   });
 
   describe("history and utility model", () => {
-    const turnsBox = () => screen.getByRole("spinbutton", { name: "Keep the last turns in full" });
+    const turnsBox = () =>
+      screen.getByRole("spinbutton", { name: "Keep the last turns in full" });
     const oldBox = () =>
-      screen.getByRole("checkbox", { name: "Shorten tool outputs from earlier turns" });
+      screen.getByRole("checkbox", {
+        name: "Shorten tool outputs from earlier turns",
+      });
 
     it("toggling the old-outputs checkbox emits only that key", () => {
       const onChange = vi.fn();
       show({ onChange });
       fireEvent.click(oldBox());
       expect(onChange).toHaveBeenCalledTimes(1);
-      expect(onChange).toHaveBeenCalledWith({ old_tool_outputs_enabled: false });
+      expect(onChange).toHaveBeenCalledWith({
+        old_tool_outputs_enabled: false,
+      });
     });
 
-    it("commits the turns on blur, clamped to the range, as one key", () => {
-      const onChange = vi.fn();
+    it("commits the turns on blur, clamped to the range, as one key", async () => {
+      const onChange = vi.fn().mockResolvedValue(undefined);
       show({ onChange });
       expect((turnsBox() as HTMLInputElement).value).toBe("3");
       fireEvent.change(turnsBox(), { target: { value: "5" } });
       expect(onChange).not.toHaveBeenCalled();
       fireEvent.blur(turnsBox());
       expect(onChange).toHaveBeenLastCalledWith({ old_tool_outputs_turns: 5 });
+      await waitFor(() =>
+        expect((turnsBox() as HTMLInputElement).value).toBe("3"),
+      );
       fireEvent.change(turnsBox(), { target: { value: "99" } });
       fireEvent.blur(turnsBox());
       expect(onChange).toHaveBeenLastCalledWith({ old_tool_outputs_turns: 10 });
+      await waitFor(() =>
+        expect((turnsBox() as HTMLInputElement).value).toBe("3"),
+      );
       fireEvent.change(turnsBox(), { target: { value: "0" } });
       fireEvent.keyDown(turnsBox(), { key: "Enter" });
       expect(onChange).toHaveBeenLastCalledWith({ old_tool_outputs_turns: 1 });
+    });
+
+    it("shows the turns inline in the sentence, around the input", () => {
+      show();
+      expect(screen.getByText("Keep the last")).toBeTruthy();
+      expect(screen.getByText("turns in full")).toBeTruthy();
+    });
+
+    it("keeps the typed turns until the save settles", async () => {
+      let settle: () => void = () => {};
+      const onChange = vi.fn(() => new Promise<void>((r) => (settle = r)));
+      show({ onChange });
+      fireEvent.change(turnsBox(), { target: { value: "6" } });
+      fireEvent.blur(turnsBox());
+      fireEvent.keyDown(turnsBox(), { key: "Enter" });
+      expect(onChange).toHaveBeenCalledTimes(1);
+      expect((turnsBox() as HTMLInputElement).value).toBe("6");
+      settle();
+      await waitFor(() =>
+        expect((turnsBox() as HTMLInputElement).value).toBe("3"),
+      );
     });
 
     it("sends nothing for an empty or unchanged turns value", () => {
@@ -202,7 +259,13 @@ describe("MeasureControls", () => {
     });
 
     it("disables the turns field while the checkbox is off, keeping the value", () => {
-      show({ values: { ...base.values, old_tool_outputs_enabled: false, old_tool_outputs_turns: 4 } });
+      show({
+        values: {
+          ...base.values,
+          old_tool_outputs_enabled: false,
+          old_tool_outputs_turns: 4,
+        },
+      });
       expect(turnsBox().hasAttribute("disabled")).toBe(true);
       expect((turnsBox() as HTMLInputElement).value).toBe("4");
     });
@@ -227,13 +290,18 @@ describe("MeasureControls", () => {
       expect(screen.getByText("1 call moved")).toBeTruthy();
     });
 
-    it("shows the agent's own model for \"\" and writes \"\" for the first entry", async () => {
+    it('shows the agent\'s own model for "" and writes "" for the first entry', async () => {
       const onChange = vi.fn();
-      show({ onChange, values: { ...base.values, utility_model: "gemini-flash" } });
+      show({
+        onChange,
+        values: { ...base.values, utility_model: "gemini-flash" },
+      });
       const trigger = screen.getByRole("combobox");
       expect(trigger.textContent).toContain("gemini-flash");
       fireEvent.keyDown(trigger, { key: "ArrowDown" });
-      fireEvent.click(await screen.findByRole("option", { name: "Agent's own model" }));
+      fireEvent.click(
+        await screen.findByRole("option", { name: "Agent's own model" }),
+      );
       expect(onChange).toHaveBeenCalledWith({ utility_model: "" });
     });
 
@@ -243,7 +311,9 @@ describe("MeasureControls", () => {
       const trigger = screen.getByRole("combobox");
       expect(trigger.textContent).toContain("Agent's own model");
       fireEvent.keyDown(trigger, { key: "ArrowDown" });
-      fireEvent.click(await screen.findByRole("option", { name: /gpt-5-mini/i }));
+      fireEvent.click(
+        await screen.findByRole("option", { name: /gpt-5-mini/i }),
+      );
       expect(onChange).toHaveBeenCalledWith({ utility_model: "gpt-5-mini" });
     });
 

@@ -6454,6 +6454,8 @@
         "label": "Shorten tool outputs from earlier turns",
         "description": "Results of tools from earlier turns are shortened before they go to the model again.",
         "turns": "Keep the last turns in full",
+        "turnsBefore": "Keep the last",
+        "turnsAfter": "turns in full",
         "note": "Older outputs are shortened in groups of three turns, so a turn may stay in full a little longer than set here."
       },
       "utility_model": {
