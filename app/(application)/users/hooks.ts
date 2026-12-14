@@ -25,6 +25,7 @@ import type { PageInfo } from "@/components/primitives/data-table";
 import type { User } from "@EXULU_SHARED/models/user";
 import type { Team } from "@/types/models/team";
 import type { UserRole } from "@/types/models/user-role";
+import { EXTERNAL_MARKER } from "@/lib/rights";
 
 import {
   CREATE_TEAM,
@@ -104,10 +105,18 @@ export function useUsersQuery(
     setPage(1);
   }, [filtersKey]);
 
+  // The role named `external` splits the two tabs (user-filters.ts). The
+  // roles list is the query both tabs already keep in the cache; until it has
+  // answered, the user list waits, so it never shows the old split first.
+  const rolesQuery = useUserRolesQuery();
+  const rolesPending = rolesQuery.roles === undefined && rolesQuery.loading;
+  const externalRoleId =
+    rolesQuery.roles?.find((role) => role.name === EXTERNAL_MARKER)?.id ?? null;
+
   const composedFilters = React.useMemo(
-    () => composeUserFilters(filters, scope),
+    () => composeUserFilters(filters, scope, externalRoleId ? String(externalRoleId) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [filters.email, filters.role, filters.team, scope],
+    [filters.email, filters.role, filters.team, scope, externalRoleId],
   );
 
   const { data, previousData, loading, error, refetch } = useQuery(GET_USERS, {
@@ -120,6 +129,7 @@ export function useUsersQuery(
       sort: { field: "createdAt", direction: "DESC" },
       filters: composedFilters,
     },
+    skip: rolesPending,
   });
 
   // Refetch on tab focus (U19 replacement for the 30s poll).
@@ -139,7 +149,7 @@ export function useUsersQuery(
   return {
     users,
     pageInfo,
-    loading,
+    loading: loading || rolesPending,
     error,
     refetch,
     page,
