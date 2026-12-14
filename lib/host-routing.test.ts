@@ -9,6 +9,7 @@ import {
   knownHosts,
   localeFromSearch,
   normalizeHost,
+  publicSurfaceElsewhere,
   readHostRoutingConfig,
   servedUnderCompanionRules,
   type HostRoutingConfig,
@@ -373,5 +374,25 @@ describe("host routing — /_next/image", () => {
     // fetchInternalImage builds a mock request with no headers at all.
     expect(decideHostRouting(null, "/artifacts/x/content", cfg)).toEqual({ kind: "next" });
     expect(decideHostRouting(undefined, "/assets/logo.png", cfg)).toEqual({ kind: "next" });
+  });
+});
+
+describe("publicSurfaceElsewhere", () => {
+  it("is true on the internal hostname, a redirect host and any unknown host", () => {
+    expect(publicSurfaceElsewhere("newton-intern.example.com", config)).toBe(true);
+    expect(publicSurfaceElsewhere("NEWTON-INTERN.example.com:443", config)).toBe(true);
+    expect(publicSurfaceElsewhere("old-123.run.app", config)).toBe(true);
+    expect(publicSurfaceElsewhere("localhost:3000", config)).toBe(true);
+  });
+
+  it("is false on the public hostname itself", () => {
+    expect(publicSurfaceElsewhere("newton.example.com", config)).toBe(false);
+  });
+
+  it("is false without a public hostname (one address for everything) or without a host", () => {
+    const single: HostRoutingConfig = { ...config, publicHost: null };
+    expect(publicSurfaceElsewhere("newton-intern.example.com", single)).toBe(false);
+    expect(publicSurfaceElsewhere(null, config)).toBe(false);
+    expect(publicSurfaceElsewhere(undefined, config)).toBe(false);
   });
 });

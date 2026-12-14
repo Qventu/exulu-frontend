@@ -87,6 +87,26 @@ describe("loginLanding", () => {
     });
   });
 
+  test("external account, public surface on another hostname: the notice, never a redirect back into the loop", () => {
+    for (const destination of [undefined, "/", "/chat/1"]) {
+      expect(
+        loginLanding({ signedIn: true, destination, companion: false, externalElsewhere: true }),
+      ).toEqual({ kind: "externalAccount" });
+    }
+  });
+
+  test("external account: not signed in is still the form, and the companion host keeps its own rules", () => {
+    expect(
+      loginLanding({ signedIn: false, destination: null, companion: false, externalElsewhere: true }),
+    ).toEqual({ kind: "form" });
+    expect(
+      loginLanding({ signedIn: true, destination: null, companion: true, externalElsewhere: true }),
+    ).toEqual({ kind: "signedIn" });
+    expect(
+      loginLanding({ signedIn: true, destination: "/artifacts/x", companion: true, externalElsewhere: true }),
+    ).toEqual({ kind: "redirect", to: "/artifacts/x" });
+  });
+
   test("other hosts: as before, the safe destination or /", () => {
     expect(loginLanding({ signedIn: true, destination: undefined, companion: false })).toEqual({ kind: "redirect", to: "/" });
     expect(loginLanding({ signedIn: true, destination: "//evil.example.com", companion: false })).toEqual({ kind: "redirect", to: "/" });

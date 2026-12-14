@@ -277,6 +277,26 @@ function decideByHost(
 }
 
 /**
+ * True when the public surface lives on another hostname than the one this
+ * request came in on: a public host is configured and this is not it.
+ *
+ * The (application) layout asks this before it turns an external account away.
+ * Sessions are per hostname, so on a deployment with its own customer address
+ * a silent redirect to that address strands the visitor: the session that
+ * caused it stays alive HERE, and the only sign-out they can reach ends the
+ * one over there. With a single hostname the public page's sign-out ends the
+ * same session, and the redirect is all that is needed.
+ */
+export function publicSurfaceElsewhere(
+  host: string | null | undefined,
+  config: HostRoutingConfig,
+): boolean {
+  const current = normalizeHost(host);
+  if (!config.publicHost || !current) return false;
+  return current !== config.publicHost;
+}
+
+/**
  * The hostnames this deployment answers to, for callers that must not trust an
  * arbitrary Host header (the NextAuth route, once it derives its callback URLs
  * from the request). Null when host routing is off: there is then a single

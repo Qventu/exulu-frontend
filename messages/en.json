@@ -1218,6 +1218,13 @@
       "subtitle": "We sent a 6-digit code to <strong>{email}</strong>. It expires in 3 minutes.",
       "title": "Check your email"
     },
+    "externalAccount": {
+      "message": "This account has access to the customer area, not to the internal application.",
+      "switchAccount": "Sign in with another account",
+      "title": "You are signed in with a customer account",
+      "titleWithEmail": "You are signed in as {email}",
+      "toPublic": "Go to the customer area"
+    },
     "signedIn": {
       "message": "You are signed in. Open the link to the artifact you were given.",
       "signOut": "Sign out"
