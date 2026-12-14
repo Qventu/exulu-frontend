@@ -25,6 +25,7 @@
 import {
   ChevronsUpDown,
   MessagesSquare,
+  Pin,
   PenLine,
   Plus,
   Search,
@@ -62,7 +63,10 @@ import type { Agent } from "@/types/models/agent";
 import { useChatSessions, useSessionMutations } from "../hooks";
 import { AgentSwitcherDialog } from "./agent-switcher-dialog";
 import { useChatShell } from "./chat-shell";
-import { SessionRow, type SessionListItem } from "./session-row";
+import { SessionRow } from "./session-row";
+import { useChatPins } from "./chat-pins";
+import { historyGroups, RECENTS_LIMIT } from "../lib/history-groups";
+import { useSessionOwners } from "../use-session-owners";
 
 /**
  * URL sites the rail navigates to. Defaulted (in the component) to the exact
@@ -87,9 +91,6 @@ export interface HistoryRailProps {
   /** Public: a guest's list never says whose chat a session is. */
   hideSessionOwners?: boolean;
 }
-
-/** Recents cap — same 20 as the legacy sidebar (chat.md row 13). */
-const RECENTS_LIMIT = 20;
 
 export function HistoryRail({
   agent,
@@ -136,10 +137,14 @@ export function HistoryRail({
 
   // ownerNames: names for the rows that are not the viewer's own, resolved by
   // the hook with one lookup per list.
+  const pins = useChatPins();
+  const pinned = pins?.sessions ?? [];
+  const pinnedOwners = useSessionOwners(pinned);
   const { sessions, itemCount, initialLoading, ownerNames } = useChatSessions({
     agentId: agent.id,
     search: filter,
-    limit: RECENTS_LIMIT,
+    // Leave space for up to 20 unpinned chats even if all recent rows are pinned.
+    limit: RECENTS_LIMIT + pinned.length,
   });
   // ONE mutations instance, shared with every row (no per-row hook stacks).
   const mutations = useSessionMutations(agent.id);
@@ -156,14 +161,7 @@ export function HistoryRail({
   const [namedOpen, setNamedOpen] = React.useState(false);
   const [namedTitle, setNamedTitle] = React.useState("");
 
-  const items = sessions as unknown as SessionListItem[];
-  const needle = filterInput.trim().toLowerCase();
-  const visible = React.useMemo(() => {
-    if (!needle) return items;
-    return items.filter((session) =>
-      (session.title || "").toLowerCase().includes(needle),
-    );
-  }, [items, needle]);
+  const groups = historyGroups(sessions, pinned, filterInput);
 
   // Item 18 — named session creation (the dormant "create" dialog mode,
   // revived deliberately per ladder row 18).
@@ -294,12 +292,6 @@ export function HistoryRail({
         </div>
       </div>
 
-      <div className="px-3 pb-1 pt-2">
-        <h3 className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground/70">
-          {t("history.recents")}
-        </h3>
-      </div>
-
       {/* Recents (item 13) + skeletons/empty (item 17) + See all (items 12/16). */}
       <nav
         aria-label={t("history.title")}
@@ -311,8 +303,8 @@ export function HistoryRail({
               <Skeleton key={index} className="h-12 w-full rounded-md" />
             ))}
           </div>
-        ) : visible.length === 0 ? (
-          needle ? (
+        ) : groups.length === 0 ? (
+          filterInput.trim() ? (
             <EmptyState variant="quiet" title={t("history.noMatches")} />
           ) : (
             <EmptyState
@@ -329,27 +321,35 @@ export function HistoryRail({
           )
         ) : (
           <>
-            <ul className="flex flex-col gap-0.5">
-              {visible.map((session) => (
-                <li key={session.id}>
-                  <SessionRow
-                    session={session}
-                    agentId={agent.id}
-                    mutations={mutations}
-                    onNavigate={onNavigate}
-                    href={resolvedPaths.session(session.id)}
-                    active={
-                      activeSessionId
-                        ? session.id === activeSessionId
-                        : undefined
-                    }
-                    newChatHref={resolvedPaths.newChat}
-                    ownerName={ownerNames?.[String(session.created_by)]}
-                    hideOwner={hideSessionOwners}
-                  />
-                </li>
-              ))}
-            </ul>
+            {groups.map(({ key, rows }) => (
+              <section key={key} aria-label={t(`history.${key}`)}>
+                <h3 className="flex items-center gap-1.5 px-1 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                  {key === "pinned" && <Pin aria-hidden className="size-3" />}
+                  {t(`history.${key}`)}
+                </h3>
+                <ul className="flex flex-col gap-0.5">
+                  {rows.map((session) => (
+                    <li key={session.id}>
+                      <SessionRow
+                        session={session}
+                        agentId={agent.id}
+                        mutations={mutations}
+                        onNavigate={onNavigate}
+                        href={resolvedPaths.session(session.id)}
+                        active={
+                          activeSessionId
+                            ? session.id === activeSessionId
+                            : undefined
+                        }
+                        newChatHref={resolvedPaths.newChat}
+                        ownerName={(key === "pinned" ? pinnedOwners : ownerNames)[String(session.created_by)]}
+                        hideOwner={hideSessionOwners}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
             {resolvedPaths.search !== null ? (
               <div className="pt-1">
                 <Button
@@ -362,7 +362,7 @@ export function HistoryRail({
                     href={resolvedPaths.search}
                     onClick={() => onNavigate?.()}
                   >
-                    {itemCount > items.length
+                    {itemCount > sessions.length
                       ? t("history.seeAllCount", { count: itemCount })
                       : t("history.seeAll")}
                   </Link>

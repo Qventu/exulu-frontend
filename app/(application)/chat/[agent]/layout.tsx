@@ -17,6 +17,7 @@ import { EmptyState } from "@/components/primitives/empty-state";
 import { defaultLocale, LOCALE_COOKIE, type Locale } from "@/i18n/config";
 import { fetchGraphQLServerSide } from "@/lib/graphql/server";
 
+import { ChatPinsProvider } from "../components/chat-pins";
 import { ChatShell } from "../components/chat-shell";
 import { HistoryRail } from "../components/history-rail";
 import { GET_AGENT_BY_ID } from "../queries";
@@ -71,8 +72,10 @@ export default async function ChatLayout({
 
     return (
       <ChatShell agent={agentData.agentById}>
-        <HistoryRail agent={agentData.agentById} />
-        {children}
+        <ChatPinsProvider agentId={agentData.agentById.id}>
+          <HistoryRail agent={agentData.agentById} />
+          {children}
+        </ChatPinsProvider>
       </ChatShell>
     );
   } catch (error: unknown) {

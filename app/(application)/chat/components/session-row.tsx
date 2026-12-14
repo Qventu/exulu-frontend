@@ -9,7 +9,7 @@
  * - Active state by pathname (`bg-muted`).
  * - A session somebody else created (shared with the viewer) names its owner
  *   on the meta line; the viewer's own sessions carry no such label.
- * - Write-gated OverflowMenu (`revealOnHover` — the primitive keeps the
+ * - Personal pinning for readers. Write-gated rename and delete in the OverflowMenu (`revealOnHover` — the primitive keeps the
  *   trigger visible on touch/focus, T7) with Rename (dialog, Enter submits —
  *   item 14, rail entry; the ChatHeader inline edit is the second entry, both
  *   via useSessionMutations) and Delete behind the shared ConfirmDialog
@@ -20,7 +20,7 @@
  * app/(application)/chat/[agent]/chat-sessions.tsx.
  */
 
-import { PenLine, Trash2 } from "lucide-react";
+import { PenLine, Pin, PinOff, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
@@ -29,7 +29,7 @@ import { toast } from "sonner";
 
 import { UserContext } from "@/app/(application)/authenticated";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
-import { OverflowMenu } from "@/components/primitives/overflow-menu";
+import { OverflowMenu, type OverflowMenuItem } from "@/components/primitives/overflow-menu";
 import { RelativeTime } from "@/components/primitives/relative-time";
 import { Button } from "@/components/ui/button";
 import {
@@ -48,6 +48,7 @@ import type { Agent } from "@/types/models/agent";
 import type { AgentSession } from "@/types/models/agent-session";
 
 import type { UseSessionMutationsResult } from "../hooks";
+import { useChatPins } from "./chat-pins";
 import { useChatShell } from "./chat-shell";
 import { SessionActivityBadge } from "@/components/widgets/session-activity-badge";
 import { visibleSessionActivity } from "@/lib/session-activity";
@@ -129,6 +130,7 @@ export function SessionRow({
   const pathname = usePathname();
   const router = useRouter();
   const { startNewChat } = useChatShell();
+  const pins = useChatPins();
   const { user } = React.useContext(UserContext);
 
   const [renameOpen, setRenameOpen] = React.useState(false);
@@ -152,6 +154,35 @@ export function SessionRow({
         user,
       )
     : false;
+
+  const actions: OverflowMenuItem[] = [];
+  if (pins) {
+    const pinned = pins.ids.has(session.id);
+    actions.push({
+      label: t(pinned ? "history.unpin" : "history.pin"),
+      icon: pinned ? PinOff : Pin,
+      disabled: pins.saving,
+      onSelect: () => void pins.toggle(session.id),
+    });
+  }
+  if (writeAccess) {
+    actions.push(
+      {
+        label: t("history.rename"),
+        icon: PenLine,
+        onSelect: () => {
+          setRenameValue(session.title || "");
+          setRenameOpen(true);
+        },
+      },
+      {
+        label: tCommon("delete"),
+        icon: Trash2,
+        destructive: true,
+        onSelect: () => setDeleteOpen(true),
+      },
+    );
+  }
 
   const submitRename = async () => {
     const title = renameValue.trim();
@@ -205,27 +236,12 @@ export function SessionRow({
           </span>
         </Link>
 
-        {writeAccess ? (
+        {actions.length > 0 ? (
           <OverflowMenu
             revealOnHover
             label={t("history.rowMenuLabel")}
             className="mr-1 shrink-0 max-md:size-11"
-            items={[
-              {
-                label: t("history.rename"),
-                icon: PenLine,
-                onSelect: () => {
-                  setRenameValue(session.title || "");
-                  setRenameOpen(true);
-                },
-              },
-              {
-                label: tCommon("delete"),
-                icon: Trash2,
-                destructive: true,
-                onSelect: () => setDeleteOpen(true),
-              },
-            ]}
+            items={actions}
           />
         ) : null}
       </div>

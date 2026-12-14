@@ -20,7 +20,7 @@
  * this page from the [agent] layout's ChatShell.
  */
 
-import { ChevronRight, MessagesSquare, SearchX, Trash2 } from "lucide-react";
+import { ChevronRight, MessagesSquare, Pin, PinOff, SearchX, Trash2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
@@ -41,6 +41,7 @@ import { checkChatSessionWriteAccess } from "@/lib/check-chat-session-write-acce
 import { cn } from "@/lib/utils";
 import type { AgentSession } from "@/types/models/agent-session";
 
+import { useChatPins } from "../../components/chat-pins";
 import { useChatShell } from "../../components/chat-shell";
 import {
   SessionOwnerLabel,
@@ -68,6 +69,7 @@ export default function SearchPage({
   // The [agent] layout wraps this route in ChatShell — the agent object backs
   // the breadcrumb label without an extra fetch.
   const { agent } = useChatShell();
+  const pins = useChatPins();
 
   const [query, setQuery] = React.useState("");
   const [limit, setLimit] = React.useState(PAGE_SIZE);
@@ -251,6 +253,8 @@ export default function SearchPage({
             <ul className="flex flex-col gap-2">
               {items.map((session) => {
                 const writable = isWritable(session);
+                const pinned = pins?.ids.has(session.id);
+                const pinLabel = t(pinned ? "history.unpin" : "history.pin");
                 const isSelected = selected.has(session.id);
                 const rowContent = (
                   <div className="min-w-0 flex-1">
@@ -284,7 +288,7 @@ export default function SearchPage({
                 );
 
                 return (
-                  <li key={session.id}>
+                  <li key={session.id} className="flex items-center gap-1">
                     {selectionMode && writable ? (
                       // Item 22 — checkboxes exist only in select mode; the
                       // whole row is the toggle target (T1 bulk selection).
@@ -308,7 +312,7 @@ export default function SearchPage({
                     ) : (
                       <Link
                         href={`/chat/${agentId}/${session.id}`}
-                        className="flex min-h-11 w-full items-center gap-3 rounded-lg border p-3 transition-colors duration-150 hover:bg-accent motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                        className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-lg border p-3 transition-colors duration-150 hover:bg-accent motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                       >
                         {rowContent}
                         <ChevronRight
@@ -316,6 +320,19 @@ export default function SearchPage({
                           className="size-4 shrink-0 text-muted-foreground"
                         />
                       </Link>
+                    )}
+                    {pins && !selectionMode && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-11 shrink-0"
+                        title={pinLabel}
+                        aria-label={`${pinLabel} · ${session.title || t("history.untitled")}`}
+                        disabled={pins.saving}
+                        onClick={() => void pins.toggle(session.id)}
+                      >
+                        {pinned ? <PinOff className="size-4 text-primary" /> : <Pin className="size-4" />}
+                      </Button>
                     )}
                   </li>
                 );

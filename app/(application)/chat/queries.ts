@@ -182,27 +182,7 @@ export const GET_AGENT_BY_ID = gql`
 // Sessions
 // ---------------------------------------------------------------------------
 
-export const GET_AGENT_SESSIONS = gql`
-  query GetAgentSessions(
-    $page: Int!
-    $limit: Int!
-    $filters: [FilterAgent_session]
-    $sort: SortBy = { field: "updatedAt", direction: DESC }
-  ) {
-    agent_sessionsPagination(
-      page: $page
-      limit: $limit
-      sort: $sort
-      filters: $filters
-    ) {
-      pageInfo {
-        pageCount
-        itemCount
-        currentPage
-        hasPreviousPage
-        hasNextPage
-      }
-      items {
+const CHAT_HISTORY_FIELDS = `
         createdAt
         updatedAt
         created_by
@@ -228,6 +208,44 @@ export const GET_AGENT_SESSIONS = gql`
           }
         }
         id
+`;
+
+export const GET_PINNED_CHATS = gql`
+  query MyPinnedChats($agentId: ID!) {
+    myPinnedChats(agentId: $agentId) {
+      ${CHAT_HISTORY_FIELDS}
+    }
+  }
+`;
+
+export const SET_CHAT_PINNED = gql`
+  mutation SetChatPinned($id: ID!, $pinned: Boolean!) {
+    setChatPinned(id: $id, pinned: $pinned)
+  }
+`;
+
+export const GET_AGENT_SESSIONS = gql`
+  query GetAgentSessions(
+    $page: Int!
+    $limit: Int!
+    $filters: [FilterAgent_session]
+    $sort: SortBy = { field: "updatedAt", direction: DESC }
+  ) {
+    agent_sessionsPagination(
+      page: $page
+      limit: $limit
+      sort: $sort
+      filters: $filters
+    ) {
+      pageInfo {
+        pageCount
+        itemCount
+        currentPage
+        hasPreviousPage
+        hasNextPage
+      }
+      items {
+        ${CHAT_HISTORY_FIELDS}
       }
     }
   }

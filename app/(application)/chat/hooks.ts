@@ -77,13 +77,10 @@ import {
 } from "./lib/context-budget";
 import {
   WORKING_POLL_MS,
-  listPollIntervalMs,
   shouldWatchForAnswer,
 } from "@/lib/session-activity";
-import {
-  notifySessionActivityChanged,
-  subscribeToSessionActivity,
-} from "@/lib/session-activity-signal";
+import { notifySessionActivityChanged } from "@/lib/session-activity-signal";
+import { useHistoryRefresh } from "./use-history-refresh";
 import { withApprovedTools } from "./approved-tools-body";
 import { savedIdsFromMessages } from "./components/memory-panel-data";
 import { answerTextOf, collectSources, hasPendingToolApproval, parseClaimCheckTrigger } from "./components/claim-check-data";
@@ -1680,44 +1677,8 @@ export function useChatSessions({
     sessionsQuery?.previousData?.agent_sessionsPagination?.pageInfo?.itemCount ??
     0;
 
-  // Keeping a row's activity marker honest takes two things, and the poll
-  // alone is NOT enough — it only runs once the list already sees a working
-  // row, so on its own it could never notice a turn starting, nor a session
-  // being read. That was the original bug: the stamps were written correctly
-  // and the list simply never looked again.
-  //
-  //  1. Re-read on the events that change activity: the chat screen says so
-  //     when a turn starts, ends, or is marked read, and the tab coming back
-  //     into view covers anything that happened elsewhere.
-  //  2. Poll while something IS working, because that state ends on the server
-  //     with nothing to announce it.
-  const { refetch, startPolling, stopPolling } = sessionsQuery;
-
-  React.useEffect(() => {
-    const reread = () => {
-      void Promise.resolve(refetch()).catch(() => {});
-    };
-    const onVisibilityChange = () => {
-      if (document.visibilityState === "visible") reread();
-    };
-    const unsubscribe = subscribeToSessionActivity(reread);
-    document.addEventListener("visibilitychange", onVisibilityChange);
-    return () => {
-      unsubscribe();
-      document.removeEventListener("visibilitychange", onVisibilityChange);
-    };
-  }, [refetch]);
-
+  useHistoryRefresh(sessions, sessionsQuery);
   const ownerNames = useSessionOwners(sessions);
-
-  const pollMs = listPollIntervalMs(sessions);
-  React.useEffect(() => {
-    if (pollMs > 0) {
-      startPolling(pollMs);
-      return () => stopPolling();
-    }
-    stopPolling();
-  }, [pollMs, startPolling, stopPolling]);
 
   return {
     sessions,
@@ -1755,11 +1716,11 @@ export function useSessionMutations(agentId: string): UseSessionMutationsResult 
   const [updateSessionTitle, renameResult] = useMutation(
     UPDATE_AGENT_SESSION_TITLE,
     {
-      refetchQueries: [GET_AGENT_SESSIONS, "GetAgentSessions"],
+      refetchQueries: [GET_AGENT_SESSIONS, "GetAgentSessions", "MyPinnedChats"],
     },
   );
   const [removeSession, removeResult] = useMutation(REMOVE_AGENT_SESSION_BY_ID, {
-    refetchQueries: [GET_AGENT_SESSIONS, "GetAgentSessions"],
+    refetchQueries: [GET_AGENT_SESSIONS, "GetAgentSessions", "MyPinnedChats"],
   });
 
   const createNamedSession = async (

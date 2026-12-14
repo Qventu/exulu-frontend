@@ -184,7 +184,7 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
         <ChatHeader controller={controller} />
 
         {/* Conversation — MessageColumn owns the scroll container (V2). */}
-        <MessageColumn controller={controller} showSavedWork={!compact} />
+        <MessageColumn controller={controller} />
         <WebSearchNotice agent={agent} grants={controller.preApprovedTools} revoke={controller.revokePreApprovedTool} />
 
         {/* Item 37 — inline error alert, in-column at the shared width; raw
