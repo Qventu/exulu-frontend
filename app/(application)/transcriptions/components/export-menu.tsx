@@ -8,8 +8,8 @@
  * the downloaded .md file can never diverge — there is exactly one markdown
  * builder, and it lives on the backend.
  *
- * Task 7: a reviewed-but-unpublished transcript has no item yet, so it is
- * exported through the sibling `GET {backend}/transcription-jobs/:jobId/export`
+ * Task 7: an unpublished transcript (reviewed or still a draft) has no item
+ * yet, so it is exported through the sibling `GET {backend}/transcription-jobs/:jobId/export`
  * route instead — same formats, same header auth, same generic-toast failure
  * handling. The caller passes exactly one of `itemId` / `jobId`
  * (`ExportMenuProps`); `fetchExport` refuses to build a URL out of neither.
@@ -68,8 +68,9 @@ export type ExportIncludeOptions = {
 export interface ExportMenuProps {
   /** A published transcript's item. */
   itemId?: string;
-  /** A reviewed-but-unpublished transcript's job — the route refuses a job
-   *  that has not been reviewed, so this is only passed once it has been. */
+  /** An unpublished transcript's job, reviewed or not. Exports what is
+   *  saved on the job — corrections still open in the editor are not in it
+   *  until they are saved. */
   jobId?: string;
 }
 

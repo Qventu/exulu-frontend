@@ -19,7 +19,10 @@
  */
 import type { Job, Segment, TranscriptItemDetail } from "../../types";
 
-export type JobWithSegments = Job & { raw_segments: Segment[] | string };
+export type JobWithSegments = Job & {
+  raw_segments: Segment[] | string;
+  corrected_segments?: Segment[] | string | null;
+};
 
 export function jobToDraftItem(job: JobWithSegments): TranscriptItemDetail {
   return {
@@ -36,7 +39,9 @@ export function jobToDraftItem(job: JobWithSegments): TranscriptItemDetail {
     post_processing: job.post_processing_outputs ?? null,
     transcript_text: null,
     raw_segments: job.raw_segments,
-    corrected_segments: null,
+    // Corrections saved by an earlier "Mark as reviewed" — without them a
+    // reopened job would show the raw recogniser text again.
+    corrected_segments: job.corrected_segments ?? null,
     speakers: job.speakers,
     language: job.language,
     audio_s3key: job.audio_s3key,

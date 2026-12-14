@@ -61,6 +61,18 @@ describe("jobToDraftItem", () => {
     expect(draft.RBAC?.roles).toEqual([{ id: "role-1", rights: "write" }]);
   });
 
+  // A reopened reviewed job used to show the raw recogniser text again: the
+  // corrections were saved on the job but never carried into the draft.
+  it("carries corrections saved by an earlier review into the draft", () => {
+    const corrected = [{ start: 0, end: 2, speaker: "SPEAKER_00", text: "Korrigiert." }];
+    const draft = jobToDraftItem(job({ corrected_segments: corrected }));
+    expect(draft.corrected_segments).toEqual(corrected);
+  });
+
+  it("leaves corrections null when the job has none", () => {
+    expect(jobToDraftItem(job()).corrected_segments).toBeNull();
+  });
+
   it("defaults to private with no grants when the job never set a target audience", () => {
     const draft = jobToDraftItem(job());
     expect(draft.rights_mode).toBe("private");

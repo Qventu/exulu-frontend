@@ -155,8 +155,10 @@ function ReviewJobPageInner({ jobId }: { jobId: string }) {
   };
 
   // Signs the transcript off without publishing it — same payload as
-  // finalize, but there is no item to navigate to, so this sends the user
-  // back to the list instead of a saved item's page.
+  // finalize. Stays on this page: the mutation returns the job, Apollo
+  // normalises it over the cached one, and the document re-renders as
+  // "reviewed" (Export stays, the button becomes "Save changes"). On an
+  // already-reviewed job the same mutation just persists further corrections.
   const handleMarkReviewed = async (draft: TranscriptDraft) => {
     try {
       const input: Record<string, unknown> = {
@@ -173,9 +175,9 @@ function ReviewJobPageInner({ jobId }: { jobId: string }) {
       if (draft.correctedSegments !== null) {
         input.corrected_segments = draft.correctedSegments;
       }
+      const wasReviewed = job.status === "reviewed";
       await markReviewed({ variables: { id: job.id, input } });
-      toast.success(t("review.markedReviewed"));
-      router.push("/transcriptions");
+      toast.success(wasReviewed ? t("toasts.saved") : t("review.markedReviewed"));
     } catch (err: unknown) {
       toast.error(t("toasts.saveFailed"), {
         description: err instanceof Error ? err.message : undefined,
