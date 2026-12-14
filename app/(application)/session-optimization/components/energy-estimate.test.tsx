@@ -38,6 +38,17 @@ describe("EnergyEstimate", () => {
     expect(screen.getByText(/0,7–10 kWh/).textContent).toContain("Schätzung");
   });
 
+  it("uses the less-than sentence without 'approx.' for tiny values", () => {
+    show({ lowWh: 0.001, highWh: 0.002 });
+    const line = screen.getByText(/< 0\.1 Wh/);
+    expect(line.textContent).toBe("< 0.1 Wh electricity saved (estimate)");
+  });
+
+  it("uses the German less-than sentence", () => {
+    show({ lowWh: 0, highWh: 0.04 }, "de");
+    expect(screen.getByText(/< 0,1 Wh/).textContent).toBe("< 0,1 Wh Strom gespart (Schätzung)");
+  });
+
   it("renders nothing when there is no estimate", () => {
     const { container } = show({ lowWh: 0, highWh: 0 });
     expect(container.textContent).toBe("");

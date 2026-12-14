@@ -6553,6 +6553,7 @@
     },
     "energy": {
       "saved": "approx. {range} electricity saved (estimate)",
+      "savedLessThan": "{range} electricity saved (estimate)",
       "how": "How is this calculated?",
       "explain": "Saved input tokens are multiplied by a low and a high value of electricity per token for the model class in use. Tokens that would have come from the provider's cache count with a much lower value.",
       "noPublished": "No provider publishes electricity per token. The values come from measurements on open models and from published per-request figures.",

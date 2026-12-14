@@ -6553,6 +6553,7 @@
     },
     "energy": {
       "saved": "ca. {range} Strom gespart (Schätzung)",
+      "savedLessThan": "{range} Strom gespart (Schätzung)",
       "how": "Wie wird das berechnet?",
       "explain": "Die gesparten Eingabe-Tokens werden mit einem unteren und einem oberen Stromwert pro Token multipliziert, passend zur verwendeten Modellklasse. Tokens, die sonst aus dem Zwischenspeicher des Anbieters gekommen wären, zählen mit einem viel kleineren Wert.",
       "noPublished": "Kein Anbieter veröffentlicht den Stromverbrauch pro Token. Die Werte stammen aus Messungen an offenen Modellen und aus veröffentlichten Angaben pro Anfrage.",

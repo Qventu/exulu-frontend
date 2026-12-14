@@ -24,11 +24,12 @@ export function EnergyEstimate({
   const t = useTranslations("sessionOptimization.energy");
   const locale = useLocale();
   if (!(highWh > 0)) return null;
+  const { text, lessThan } = formatEnergyRange(lowWh, highWh, locale);
 
   return (
     <div className="space-y-2">
       <p className="text-sm font-medium text-success">
-        {t("saved", { range: formatEnergyRange(lowWh, highWh, locale) })}
+        {t(lessThan ? "savedLessThan" : "saved", { range: text })}
       </p>
       <Collapsible className="space-y-2">
         <CollapsibleTrigger className="group flex items-center gap-1.5 text-sm text-muted-foreground">
