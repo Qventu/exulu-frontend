@@ -6550,6 +6550,15 @@
         "calls": "{count, plural, one {# Aufruf verlagert} other {# Aufrufe verlagert}}",
         "note": "Such-Werkzeuge mit eigenem Hilfsmodell behalten es."
       }
+    },
+    "energy": {
+      "saved": "ca. {range} Strom gespart (Schätzung)",
+      "how": "Wie wird das berechnet?",
+      "explain": "Die gesparten Eingabe-Tokens werden mit einem unteren und einem oberen Stromwert pro Token multipliziert, passend zur verwendeten Modellklasse. Tokens, die sonst aus dem Zwischenspeicher des Anbieters gekommen wären, zählen mit einem viel kleineren Wert.",
+      "noPublished": "Kein Anbieter veröffentlicht den Stromverbrauch pro Token. Die Werte stammen aus Messungen an offenen Modellen und aus veröffentlichten Angaben pro Anfrage.",
+      "cachedAssumption": "Für Tokens aus dem Zwischenspeicher gibt es keinen gemessenen Wert; angenommen werden 0 bis 10 % des Werts für neue Tokens.",
+      "sinceIntroduced": "Gezählt wird ab dem Tag, an dem diese Zahl eingeführt wurde; frühere Einsparungen sind nicht enthalten.",
+      "version": "Wertetabelle, Version {version}."
     }
   }
 }

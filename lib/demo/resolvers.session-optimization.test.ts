@@ -24,6 +24,9 @@ describe("demo session optimization", () => {
     expect(cap.tokens).toBe(0);
     expect(settings.sessionOptimizationSettings.turnsRange).toEqual({ min: 1, max: 10, step: 1 });
     expect(savings.sessionOptimizationSavings.utilityCalls).toBe(1240);
+    expect(savings.sessionOptimizationSavings.energyLowWh).toBe(700);
+    expect(savings.sessionOptimizationSavings.energyHighWh).toBe(10_000);
+    expect(savings.sessionOptimizationSavings.energyTableVersion).toBe(1);
     expect(
       savings.sessionOptimizationSavings.measures.some((m: any) => m.measure === "old_tool_outputs"),
     ).toBe(true);

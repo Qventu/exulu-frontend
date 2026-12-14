@@ -4,8 +4,11 @@ import { renderHook, waitFor, act, cleanup } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, describe, expect, it } from "vitest";
 
-import { measureShare, useOptimizationSettings } from "./hooks";
-import { GET_SESSION_OPTIMIZATION_SETTINGS, SET_SESSION_OPTIMIZATION_SETTINGS } from "./queries";
+import { measureShare, useOptimizationSavings, useOptimizationSettings } from "./hooks";
+import {
+  GET_SESSION_OPTIMIZATION_SAVINGS,
+  GET_SESSION_OPTIMIZATION_SETTINGS,
+  SET_SESSION_OPTIMIZATION_SETTINGS } from "./queries";
 import type { OptimizationSavings, OptimizationSettings } from "./types";
 
 const savings = (over: Partial<OptimizationSavings> = {}): OptimizationSavings => ({
@@ -14,6 +17,9 @@ const savings = (over: Partial<OptimizationSavings> = {}): OptimizationSavings =
   savedTokens: 100,
   savedShare: 0.1,
   utilityCalls: 0,
+  energyLowWh: 0,
+  energyHighWh: 0,
+  energyTableVersion: 1,
   measures: [
     { measure: "search_result_cap", tokens: 60, alwaysOn: false },
     { measure: "dedupe_search_hits", tokens: 1, alwaysOn: false },
@@ -183,5 +189,27 @@ describe("useOptimizationSettings.save", () => {
       });
     });
     expect(matched).toBe(true);
+  });
+});
+
+describe("useOptimizationSavings", () => {
+  afterEach(cleanup);
+
+  it("passes the three energy fields through", async () => {
+    const value = savings({ energyLowWh: 700, energyHighWh: 10000, energyTableVersion: 1 });
+    const mocks: MockedResponse[] = [
+      {
+        request: { query: GET_SESSION_OPTIMIZATION_SAVINGS, variables: { days: 30 } },
+        result: { data: { sessionOptimizationSavings: { __typename: "SessionOptimizationSavings", ...value } } },
+      },
+    ];
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <MockedProvider mocks={mocks}>{children}</MockedProvider>
+    );
+    const { result } = renderHook(() => useOptimizationSavings({ days: 30 }), { wrapper });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    expect(result.current.data?.energyLowWh).toBe(700);
+    expect(result.current.data?.energyHighWh).toBe(10000);
+    expect(result.current.data?.energyTableVersion).toBe(1);
   });
 });

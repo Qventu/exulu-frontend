@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { MeasureControls, ShareFigure } from "@/components/session-optimization/measure-controls";
 
+import { EnergyEstimate } from "./energy-estimate";
 import { measureShare, useOptimizationSavings, useOptimizationSettings } from "../hooks";
 import type { MeasureValues, OptimizationSettingsPatch } from "../types";
 
@@ -117,6 +118,14 @@ export function OptimizationPage() {
             <span className="text-muted-foreground">{t("noData")}</span>
           )}
         </p>
+
+        {licensed && savings && (
+          <EnergyEstimate
+            lowWh={savings.energyLowWh}
+            highWh={savings.energyHighWh}
+            tableVersion={savings.energyTableVersion}
+          />
+        )}
 
         <Collapsible defaultOpen className="space-y-4">
           <CollapsibleTrigger className="group flex items-center gap-1.5 text-sm font-medium">

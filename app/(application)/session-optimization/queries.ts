@@ -47,6 +47,9 @@ export const GET_SESSION_OPTIMIZATION_SAVINGS = gql`
       savedTokens
       savedShare
       utilityCalls
+      energyLowWh
+      energyHighWh
+      energyTableVersion
       measures { measure tokens alwaysOn }
     }
   }
