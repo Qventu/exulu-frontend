@@ -51,8 +51,13 @@ vi.mock("../../hooks", () => ({
 }));
 
 // HistoryRail reads its recents through Apollo.
+vi.mock("@/app/(application)/chat/use-session-owners", () => ({
+  useSessionOwners: () => ({}),
+}));
+
 vi.mock("@/app/(application)/chat/hooks", () => ({
   useChatSessions: () => ({
+    ownerNames: {},
     sessions: [],
     itemCount: 0,
     loading: false,

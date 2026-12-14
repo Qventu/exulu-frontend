@@ -126,7 +126,8 @@ describe("ProjectDetailView tabs", () => {
     nav.search = "tab=files";
     const { container } = render(view());
     await screen.findByText("brief.pdf");
-    expect(container.querySelectorAll('input[type="file"]')).toHaveLength(1);
+    expect(container.querySelectorAll('input[type="file"]:not([webkitdirectory])')).toHaveLength(1);
+    expect(container.querySelectorAll('input[type="file"][webkitdirectory]')).toHaveLength(1);
     expect(screen.queryByText("card ctx/item1")).toBeNull();
   });
 

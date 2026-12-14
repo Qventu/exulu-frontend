@@ -62,8 +62,13 @@ const SESSION = {
   session_items: [],
 };
 
+vi.mock("@/app/(application)/chat/use-session-owners", () => ({
+  useSessionOwners: () => ({}),
+}));
+
 vi.mock("@/app/(application)/chat/hooks", () => ({
   useChatSessions: () => ({
+    ownerNames: {},
     sessions: [SESSION],
     itemCount: 1,
     loading: false,
