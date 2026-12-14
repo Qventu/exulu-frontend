@@ -922,7 +922,12 @@ export function TranscriptDocument({
                     className="max-md:h-11"
                     onClick={() => void handleMarkReviewedClick()}
                   >
-                    {t("review.markReviewed")}
+                    {/* Once signed off, the same action only persists further
+                        corrections — offering "Mark as reviewed" again would
+                        read as if the first sign-off had not taken. */}
+                    {publishState === "reviewed"
+                      ? t("review.saveChanges")
+                      : t("review.markReviewed")}
                   </Button>
                 )}
                 {/* Same affordance as read mode's Share, driving the draft's
@@ -941,17 +946,13 @@ export function TranscriptDocument({
                     }))
                   }
                 />
-                {/* Reopening an already-reviewed job (the only way back here
-                    once it's past `needs_review`) is done — a human already
-                    signed it off — so exporting it doesn't wait on a second
-                    save or a publish decision. Nothing to export yet while
-                    first-time reviewing a draft. */}
-                {publishState !== "draft" && (
-                  <ExportMenu
-                    itemId={publishState === "published" ? item.id : undefined}
-                    jobId={publishState === "reviewed" ? (item.job_id ?? item.id) : undefined}
-                  />
-                )}
+                {/* Always available: exporting never waits on a review or a
+                    publish decision. An unpublished transcript has no item
+                    yet, so it exports through its job. */}
+                <ExportMenu
+                  itemId={publishState === "published" ? item.id : undefined}
+                  jobId={publishState !== "published" ? (item.job_id ?? item.id) : undefined}
+                />
                 {publishState === "published" && (
                   <Button
                     type="button"
@@ -980,12 +981,10 @@ export function TranscriptDocument({
                   <Share2 aria-hidden="true" className="mr-2 size-4" />
                   {t("document.share")}
                 </Button>
-                {publishState !== "draft" && (
-                  <ExportMenu
-                    itemId={publishState === "published" ? item.id : undefined}
-                    jobId={publishState === "reviewed" ? (item.job_id ?? item.id) : undefined}
-                  />
-                )}
+                <ExportMenu
+                  itemId={publishState === "published" ? item.id : undefined}
+                  jobId={publishState !== "published" ? (item.job_id ?? item.id) : undefined}
+                />
                 <OverflowMenu items={overflowItems} label={t("overflow.label")} />
               </div>
             )

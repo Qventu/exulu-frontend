@@ -58,6 +58,7 @@ export const GET_TRANSCRIPTION_JOB = gql`
     transcription_jobById(id: $id) {
       ${TRANSCRIPTION_JOB_FIELDS}
       raw_segments
+      corrected_segments
     }
   }
 `;
@@ -91,6 +92,7 @@ export const MARK_TRANSCRIPTION_JOB_REVIEWED = gql`
   mutation MarkTranscriptionJobReviewed($id: ID!, $input: TranscriptionJobFinalizeInput!) {
     transcriptionJobMarkReviewed(id: $id, input: $input) {
       ${TRANSCRIPTION_JOB_FIELDS}
+      corrected_segments
     }
   }
 `;
