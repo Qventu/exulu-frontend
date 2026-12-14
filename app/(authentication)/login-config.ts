@@ -40,20 +40,31 @@ export function loginAssetsFor(env: Record<string, string | undefined>, companio
   } as { icon: string; appleTouchIcon: string | undefined; cover: string | undefined };
 }
 
-export type LoginLanding = { kind: "form" } | { kind: "redirect"; to: string } | { kind: "signedIn" };
+export type LoginLanding =
+  | { kind: "form" }
+  | { kind: "redirect"; to: string }
+  | { kind: "signedIn" }
+  | { kind: "externalAccount" };
 
 /**
  * Where /login, or a sign-in just completed on it, leads. Signed in, the safe
  * `?destination` or "/". On the companion host "/" is a 404, so without a
  * destination there the page shows a short signed-in state instead.
+ *
+ * `externalElsewhere`: the signed-in account is external and the public
+ * surface has its own hostname. Every internal route sends such an account
+ * back here, so a redirect would loop; the page names the account and offers
+ * to sign out on THIS host or to go to the customer address.
  */
 export function loginLanding(input: {
   signedIn: boolean;
   destination: string | null | undefined;
   companion: boolean;
+  externalElsewhere?: boolean;
 }): LoginLanding {
   if (!input.signedIn) return { kind: "form" };
   const to = safeDestination(input.destination);
   if (input.companion && to === "/") return { kind: "signedIn" };
+  if (input.externalElsewhere && !input.companion) return { kind: "externalAccount" };
   return { kind: "redirect", to };
 }

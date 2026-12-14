@@ -13,6 +13,7 @@ import { ThemeProvider } from "@/components/shell/theme-provider";
 import Authenticated from "@/app/(application)/authenticated";
 import { Toaster as SonnerToaster } from "@/components/ui/sonner";
 import { isExternalUser } from "@/lib/rights";
+import { publicSurfaceElsewhere, readHostRoutingConfig } from "@/lib/host-routing";
 import { serverSideAuthCheck } from "@/lib/server-side-auth-check";
 import { ConfigContextProvider } from "@/components/shell/config-context";
 import { mediaFeatureConfig } from "@/lib/config/media-features";
@@ -70,7 +71,19 @@ export default async function RootLayout({
     // sign-up, so a hand-created account on the `external` role used to pass
     // straight through and get the full sidebar. isExternalUser checks the
     // role too, which is the criterion the backend already uses.
-    if (!demoMode && isExternalUser(user)) return redirect("/public/agents");
+    //
+    // Where the public surface has its own hostname the account is sent to
+    // /login instead, which names the account and offers a sign-out: sessions
+    // are per hostname, so after a silent redirect to the customer address
+    // this session stayed alive with no way to end it, and a colleague who had
+    // tested with a customer account could not get back in.
+    if (!demoMode && isExternalUser(user)) {
+      return redirect(
+        publicSurfaceElsewhere(headersList.get("host"), readHostRoutingConfig())
+          ? "/login"
+          : "/public/agents",
+      );
+    }
 
     // `{}` here is what put "Background workers are not configured" on the
     // tour's evals screen — the banner renders whenever workers.enabled is

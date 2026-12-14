@@ -1218,6 +1218,13 @@
       "subtitle": "Wir haben einen 6-stelligen Code an <strong>{email}</strong> gesendet. Er läuft in 3 Minuten ab.",
       "title": "Prüfen Sie Ihr E-Mail-Postfach"
     },
+    "externalAccount": {
+      "message": "Dieses Konto hat Zugang zum Kundenbereich, nicht zur internen Oberfläche.",
+      "switchAccount": "Mit anderem Konto anmelden",
+      "title": "Sie sind mit einem Kundenkonto angemeldet",
+      "titleWithEmail": "Sie sind als {email} angemeldet",
+      "toPublic": "Zum Kundenbereich"
+    },
     "signedIn": {
       "message": "Sie sind angemeldet. Öffnen Sie den Link zu dem Artefakt, den Sie erhalten haben.",
       "signOut": "Abmelden"
