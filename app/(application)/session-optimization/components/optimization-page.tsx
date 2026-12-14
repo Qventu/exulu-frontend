@@ -80,6 +80,7 @@ export function OptimizationPage() {
   const shares = {
     dedupe_search_hits: share("dedupe_search_hits"),
     search_result_cap: share("search_result_cap"),
+    old_tool_outputs: share("old_tool_outputs"),
   };
   const onChange = (patch: Partial<MeasureValues>) => run({ measures: patch });
 
@@ -133,6 +134,8 @@ export function OptimizationPage() {
             <MeasureControls
               values={settings.measures}
               capRange={settings.capRange}
+              turnsRange={settings.turnsRange}
+              utilityCalls={savings?.utilityCalls}
               onChange={onChange}
               disabled={!licensed}
               shares={shares}

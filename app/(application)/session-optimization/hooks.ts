@@ -12,10 +12,20 @@ import {
   SET_SESSION_OPTIMIZATION_SETTINGS,
 } from "./queries";
 import type {
+  MeasureValues,
   OptimizationSavings,
   OptimizationSettings,
   OptimizationSettingsPatch,
 } from "./types";
+
+const MEASURE_KEYS: (keyof MeasureValues)[] = [
+  "dedupe_search_hits",
+  "search_result_cap_enabled",
+  "search_result_cap_tokens",
+  "old_tool_outputs_enabled",
+  "old_tool_outputs_turns",
+  "utility_model",
+];
 
 export function useOptimizationSettings(): {
   data?: OptimizationSettings;
@@ -35,15 +45,11 @@ export function useOptimizationSettings(): {
       if (patch.enabled !== undefined) input.enabled = patch.enabled;
       if (patch.measures) {
         const measures: NonNullable<OptimizationSettingsPatch["measures"]> = {};
-        if (patch.measures.dedupe_search_hits !== undefined) {
-          measures.dedupe_search_hits = patch.measures.dedupe_search_hits;
-        }
-        if (patch.measures.search_result_cap_enabled !== undefined) {
-          measures.search_result_cap_enabled =
-            patch.measures.search_result_cap_enabled;
-        }
-        if (patch.measures.search_result_cap_tokens !== undefined) {
-          measures.search_result_cap_tokens = patch.measures.search_result_cap_tokens;
+        // Copy only the keys the patch actually carries (undefined = leave alone).
+        for (const key of MEASURE_KEYS) {
+          if (patch.measures[key] !== undefined) {
+            (measures as Record<string, unknown>)[key] = patch.measures[key];
+          }
         }
         input.measures = measures;
       }

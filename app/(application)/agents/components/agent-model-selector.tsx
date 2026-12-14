@@ -42,13 +42,35 @@ export interface AgentModelSelectorProps {
    * Default false → existing call sites behave byte-identically.
    */
   autoSelectDefault?: boolean;
+  /**
+   * Optional first entry that stands for "no model chosen"; selecting it
+   * reports "" and a "" value shows it. Used where a blank means "inherit".
+   */
+  noneLabel?: string;
+  /** Replaces the default "{value} — unavailable" text of a stale stored value. */
+  formatStale?: (value: string) => string;
+  /** Colour of a stale stored value; the editor's default is destructive. */
+  staleTone?: "destructive" | "warning";
+  /** Forwarded to the trigger so a label can point at it. */
+  triggerId?: string;
+  /** Not operable (mouse or keyboard); the value is still shown. */
+  disabled?: boolean;
 }
+
+// Radix Select cannot carry "" as an item value, so "none" travels as this.
+const NONE_VALUE = "__none_selected";
 
 export function AgentModelSelector({
   value,
   onSelect,
   autoSelectDefault = false,
+  noneLabel,
+  formatStale,
+  staleTone = "destructive",
+  triggerId,
+  disabled = false,
 }: AgentModelSelectorProps) {
+  const staleText = staleTone === "warning" ? "text-warning" : "text-destructive";
 
   const t = useTranslations("agents.modelSelector");
   const [searchTerm, setSearchTerm] = React.useState("");
@@ -107,15 +129,24 @@ export function AgentModelSelector({
     return [
       {
         id: value,
-        label: t("staleLabel", { value }),
+        label: value,
         stale: true,
         active: false,
       },
       ...options,
     ];
-  }, [options, value, isLoading, t]);
+  }, [options, value, isLoading]);
 
+  // The stale entry carries its raw id; the text is built here so an inline
+  // `formatStale` does not invalidate the memo above.
+  const labelOf = (m: ModelOption) =>
+    m.stale
+      ? formatStale
+        ? formatStale(m.id)
+        : t("staleLabel", { value: m.id })
+      : m.label;
   const selected = optionsWithStale.find((m) => m.id === value);
+  const showNone = noneLabel !== undefined && !value;
 
   const filtered = optionsWithStale.filter((m) =>
     `${m.provider ?? ""} ${m.label}`
@@ -125,23 +156,34 @@ export function AgentModelSelector({
 
   return (
     <Select
-      value={value}
+      disabled={disabled}
+      value={noneLabel !== undefined && !value ? NONE_VALUE : value}
       onOpenChange={(open) => {
         if (open) {
           setTimeout(() => searchInputRef.current?.focus(), 0);
         }
       }}
-      onValueChange={(v) => onSelect(v)}
+      onValueChange={(v) => onSelect(v === NONE_VALUE ? "" : v)}
     >
       <SelectTrigger
-        className={selected?.stale ? "border-destructive text-destructive" : undefined}
+        id={triggerId}
+        disabled={disabled}
+        className={
+          selected?.stale
+            ? staleTone === "warning"
+              ? "border-warning text-warning"
+              : "border-destructive text-destructive"
+            : undefined
+        }
       >
-        <SelectValue placeholder={selected?.label ?? t("placeholder")}>
-          {selected ? (
+        <SelectValue placeholder={selected ? labelOf(selected) : t("placeholder")}>
+          {showNone ? (
+            <span>{noneLabel}</span>
+          ) : selected ? (
             <span className="flex items-center gap-2">
               <ProviderLogo brand={selected.brand} region={selected.region} />
-              <span className={selected.stale ? "text-destructive" : undefined}>
-                {selected.label}
+              <span className={selected.stale ? staleText : undefined}>
+                {labelOf(selected)}
               </span>
             </span>
           ) : null}
@@ -158,6 +200,9 @@ export function AgentModelSelector({
             className="h-8"
           />
         </div>
+        {noneLabel !== undefined && (
+          <SelectItem value={NONE_VALUE}>{noneLabel}</SelectItem>
+        )}
         {isLoading ? (
           <SelectItem key="loading" value="loading" disabled>
             {t("loading")}
@@ -175,8 +220,8 @@ export function AgentModelSelector({
             >
               <div className="flex items-center gap-2">
                 <ProviderLogo brand={m.brand} region={m.region} />
-                <span className={m.stale ? "text-destructive" : "uppercase"}>
-                  {m.label}
+                <span className={m.stale ? staleText : "uppercase"}>
+                  {labelOf(m)}
                 </span>
                 {/* Show a badge for each tag */}
                 {m.tags?.map((tag) => (

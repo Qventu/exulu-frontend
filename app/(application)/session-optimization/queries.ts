@@ -7,8 +7,16 @@ import { gql } from "@apollo/client";
 const SETTINGS_FIELDS = `
   licensed
   enabled
-  measures { dedupe_search_hits search_result_cap_enabled search_result_cap_tokens }
+  measures {
+    dedupe_search_hits
+    search_result_cap_enabled
+    search_result_cap_tokens
+    old_tool_outputs_enabled
+    old_tool_outputs_turns
+    utility_model
+  }
   capRange
+  turnsRange
 `;
 
 export const GET_SESSION_OPTIMIZATION_SETTINGS = gql`
@@ -38,6 +46,7 @@ export const GET_SESSION_OPTIMIZATION_SAVINGS = gql`
       inputTokens
       savedTokens
       savedShare
+      utilityCalls
       measures { measure tokens alwaysOn }
     }
   }

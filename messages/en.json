@@ -6427,7 +6427,9 @@
     "tokens": "{amount} tokens",
     "groups": {
       "search": "Search results",
-      "alwaysOn": "Always on"
+      "alwaysOn": "Always on",
+      "history": "History",
+      "auxiliary": "Auxiliary calls"
     },
     "measures": {
       "dedupe_search_hits": {
@@ -6447,6 +6449,21 @@
       "stable_prompt": {
         "label": "Stable prompt for provider caching",
         "description": "Lowers cost through the provider's cache rather than by removing tokens, so there is no token figure."
+      },
+      "old_tool_outputs": {
+        "label": "Shorten tool outputs from earlier turns",
+        "description": "Results of tools from earlier turns are shortened before they go to the model again.",
+        "turns": "Keep the last turns in full",
+        "turnsBefore": "Keep the last",
+        "turnsAfter": "turns in full",
+        "note": "Older outputs are shortened in groups of three turns, so a turn may stay in full a little longer than set here."
+      },
+      "utility_model": {
+        "label": "Utility model for search routing, suggestions and task labels",
+        "own": "Agent's own model",
+        "unavailable": "{id} (not available)",
+        "calls": "{count, plural, one {# call moved} other {# calls moved}}",
+        "note": "Search tools with their own utility model keep it."
       }
     }
   }

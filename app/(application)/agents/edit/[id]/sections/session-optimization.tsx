@@ -94,6 +94,7 @@ function SessionOptimizationBody({ editor }: EditorSectionProps) {
           // Instance values overlaid with this agent's own.
           values={{ ...settings.measures, ...value.measures }}
           capRange={settings.capRange}
+          turnsRange={settings.turnsRange}
           onChange={(patch) =>
             editor.setSessionOptimization({
               mode: "own",

@@ -14,7 +14,7 @@ describe("demo session optimization", () => {
     expect(settings.sessionOptimizationSettings.licensed).toBe(true);
     const savings = (await run(GET_SESSION_OPTIMIZATION_SAVINGS, { days: 7 })) as any;
     expect(savings.sessionOptimizationSavings.days).toBe(7);
-    expect(savings.sessionOptimizationSavings.measures).toHaveLength(3);
+    expect(savings.sessionOptimizationSavings.measures).toHaveLength(4);
     expect(
       settings.sessionOptimizationSettings.measures.search_result_cap_enabled,
     ).toBe(false);
@@ -22,6 +22,11 @@ describe("demo session optimization", () => {
       (m: any) => m.measure === "search_result_cap",
     );
     expect(cap.tokens).toBe(0);
+    expect(settings.sessionOptimizationSettings.turnsRange).toEqual({ min: 1, max: 10, step: 1 });
+    expect(savings.sessionOptimizationSavings.utilityCalls).toBe(1240);
+    expect(
+      savings.sessionOptimizationSavings.measures.some((m: any) => m.measure === "old_tool_outputs"),
+    ).toBe(true);
   });
 
   it("echoes the merged settings so a toggle sticks", async () => {
@@ -32,6 +37,9 @@ describe("demo session optimization", () => {
       dedupe_search_hits: true,
       search_result_cap_enabled: false,
       search_result_cap_tokens: 30000,
+      old_tool_outputs_enabled: false,
+      old_tool_outputs_turns: 3,
+      utility_model: "",
     });
     const on = (await run(SET_SESSION_OPTIMIZATION_SETTINGS, {
       input: { measures: { search_result_cap_enabled: true } },

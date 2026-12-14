@@ -49,6 +49,16 @@ export function parseAgentOptimization(raw: unknown): AgentOptimizationSetting {
   if (typeof cap === "number" && Number.isFinite(cap)) {
     out.search_result_cap_tokens = cap;
   }
+  if (typeof measures.old_tool_outputs_enabled === "boolean") {
+    out.old_tool_outputs_enabled = measures.old_tool_outputs_enabled;
+  }
+  const turns = measures.old_tool_outputs_turns;
+  if (typeof turns === "number" && Number.isFinite(turns)) {
+    out.old_tool_outputs_turns = turns;
+  }
+  if (typeof measures.utility_model === "string") {
+    out.utility_model = measures.utility_model;
+  }
   return { mode: "own", measures: out };
 }
 

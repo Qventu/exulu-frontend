@@ -13,6 +13,7 @@ const savings = (over: Partial<OptimizationSavings> = {}): OptimizationSavings =
   inputTokens: 900,
   savedTokens: 100,
   savedShare: 0.1,
+  utilityCalls: 0,
   measures: [
     { measure: "search_result_cap", tokens: 60, alwaysOn: false },
     { measure: "dedupe_search_hits", tokens: 1, alwaysOn: false },
@@ -54,8 +55,12 @@ const settings = (over: Partial<OptimizationSettings> = {}): OptimizationSetting
     dedupe_search_hits: true,
     search_result_cap_enabled: false,
     search_result_cap_tokens: 20000,
+    old_tool_outputs_enabled: true,
+    old_tool_outputs_turns: 3,
+    utility_model: "",
   },
   capRange: { min: 5000, max: 60000, step: 1000 },
+  turnsRange: { min: 1, max: 10, step: 1 },
   ...over,
 });
 
@@ -139,6 +144,42 @@ describe("useOptimizationSettings.save", () => {
           search_result_cap_enabled: true,
           search_result_cap_tokens: 30000,
         },
+      });
+    });
+    expect(matched).toBe(true);
+  });
+
+  it("sends the history and utility-model keys, dropping undefined ones", async () => {
+    let matched = false;
+    const input = {
+      measures: {
+        old_tool_outputs_enabled: false,
+        old_tool_outputs_turns: 5,
+        utility_model: "",
+      },
+    };
+    const mocks: MockedResponse[] = [
+      {
+        request: { query: GET_SESSION_OPTIMIZATION_SETTINGS },
+        result: { data: { sessionOptimizationSettings: settings() } },
+        maxUsageCount: 5,
+      },
+      {
+        request: { query: SET_SESSION_OPTIMIZATION_SETTINGS, variables: { input } },
+        result: () => {
+          matched = true;
+          return { data: { setSessionOptimizationSettings: settings() } };
+        },
+      },
+    ];
+    const wrapper = ({ children }: { children: React.ReactNode }) => (
+      <MockedProvider mocks={mocks}>{children}</MockedProvider>
+    );
+    const { result } = renderHook(() => useOptimizationSettings(), { wrapper });
+    await waitFor(() => expect(result.current.data).toBeDefined());
+    await act(async () => {
+      await result.current.save({
+        measures: { ...input.measures, dedupe_search_hits: undefined },
       });
     });
     expect(matched).toBe(true);
