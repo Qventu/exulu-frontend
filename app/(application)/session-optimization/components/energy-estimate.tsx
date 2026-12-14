@@ -24,7 +24,9 @@ export function EnergyEstimate({
   const t = useTranslations("sessionOptimization.energy");
   const locale = useLocale();
   if (!(highWh > 0)) return null;
-  const { text, lessThan } = formatEnergyRange(lowWh, highWh, locale);
+  const range = formatEnergyRange(lowWh, highWh, locale);
+  if (!range) return null;
+  const { text, lessThan } = range;
 
   return (
     <div className="space-y-2">
@@ -46,6 +48,7 @@ export function EnergyEstimate({
             <li>{t("cachedAssumption")}</li>
             <li>{t("sinceIntroduced")}</li>
             <li>{t("version", { version: tableVersion })}</li>
+            <li>{t("sources")}</li>
           </ul>
         </CollapsibleContent>
       </Collapsible>

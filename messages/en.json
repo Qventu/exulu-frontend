@@ -6556,10 +6556,11 @@
       "savedLessThan": "{range} electricity saved (estimate)",
       "how": "How is this calculated?",
       "explain": "Saved input tokens are multiplied by a low and a high value of electricity per token for the model class in use. Tokens that would have come from the provider's cache count with a much lower value.",
-      "noPublished": "No provider publishes electricity per token. The values come from measurements on open models and from published per-request figures.",
+      "noPublished": "No provider publishes electricity per token. The values come from measurements on open models and from a published study that models per-request figures.",
       "cachedAssumption": "No measured value exists for cached tokens; 0 to 10 % of the fresh value is assumed.",
       "sinceIntroduced": "Counted from the day this figure was introduced; earlier savings are not included.",
-      "version": "Table version {version}."
+      "version": "Current table version {version}.",
+      "sources": "Sources, the full table and its limits are in the documentation under \"Estimated electricity saved\"."
     }
   }
 }

@@ -58,10 +58,10 @@ describe("EnergyEstimate", () => {
     show({ lowWh: 700, highWh: 10000 });
     const trigger = screen.getByRole("button", { name: en.sessionOptimization.energy.how });
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByText(/Table version 1/)).toBeNull();
+    expect(screen.queryByText(/Current table version 1/)).toBeNull();
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(screen.getByText(/Table version 1/)).toBeTruthy();
+    expect(screen.getByText(/Current table version 1/)).toBeTruthy();
     fireEvent.click(trigger);
     expect(trigger.getAttribute("aria-expanded")).toBe("false");
   });

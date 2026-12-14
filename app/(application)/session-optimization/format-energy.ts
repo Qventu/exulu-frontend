@@ -13,6 +13,9 @@
  * 3. If they still print identically, the result is the "less than" form of
  *    the high value at 3 decimals.
  *
+ * Returns `null` when there is nothing to show (the cleaned high value is 0,
+ * or an input is not finite), so callers render nothing.
+ *
  * `lessThan` tells the caller which form was returned, so it can pick the
  * matching sentence.
  */
@@ -31,11 +34,12 @@ export function formatEnergyRange(
   lowWh: number,
   highWh: number,
   locale: string,
-): FormattedEnergyRange {
+): FormattedEnergyRange | null {
   const clean = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
   let low = clean(lowWh);
   let high = clean(highWh);
   if (low > high) [low, high] = [high, low];
+  if (!Number.isFinite(lowWh) || !Number.isFinite(highWh) || high <= 0) return null;
 
   const number = (n: number, digits: number) =>
     new Intl.NumberFormat(locale, { maximumFractionDigits: digits }).format(n);

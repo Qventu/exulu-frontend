@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { formatEnergyRange } from "./format-energy";
 
-const text = (lo: number, hi: number, loc = "en") => formatEnergyRange(lo, hi, loc).text;
+const text = (lo: number, hi: number, loc = "en") => formatEnergyRange(lo, hi, loc)?.text;
 
 describe("formatEnergyRange", () => {
   it("uses kWh from 1000 Wh upward", () => {
@@ -24,7 +24,7 @@ describe("formatEnergyRange", () => {
     expect(formatEnergyRange(0, 0.04, "de")).toEqual({ text: "< 0,1 Wh", lessThan: true });
   });
   it("reports lessThan false for a normal range", () => {
-    expect(formatEnergyRange(700, 10000, "en").lessThan).toBe(false);
+    expect(formatEnergyRange(700, 10000, "en")?.lessThan).toBe(false);
   });
   it("adds decimals until the two numbers differ", () => {
     expect(text(995, 1004)).toBe("0.995–1.004 kWh");
@@ -43,8 +43,8 @@ describe("formatEnergyRange", () => {
     expect(text(850, 120)).toBe("120–850 Wh");
   });
   it("never prints NaN for bad input", () => {
-    const r = formatEnergyRange(Number.NaN, -3, "en");
-    expect(r.text).not.toMatch(/NaN/);
-    expect(r.text).toBe("< 0 Wh");
+    expect(formatEnergyRange(Number.NaN, -3, "en")).toBeNull();
+    expect(formatEnergyRange(1, Number.POSITIVE_INFINITY, "en")).toBeNull();
+    expect(formatEnergyRange(0, 0, "en")).toBeNull();
   });
 });
