@@ -14,6 +14,24 @@ interface LogoProps {
     alt?: string;
 }
 
+// A cached missing logo may have failed before React attached onError.
+// Check the initial image too, without hiding logos that are still loading.
+function checkLogo(image: HTMLImageElement | null) {
+    if (image?.complete && image.getAttribute("src") && !image.naturalWidth) {
+        image.style.display = "none";
+    }
+}
+
+const logoEvents = {
+    ref: checkLogo,
+    onLoad: (event: React.SyntheticEvent<HTMLImageElement>) => {
+        event.currentTarget.style.removeProperty("display");
+    },
+    onError: (event: React.SyntheticEvent<HTMLImageElement>) => {
+        event.currentTarget.style.display = "none";
+    },
+};
+
 /**
  * Switches light/dark with CSS, not JavaScript.
  *
@@ -31,13 +49,6 @@ const Logo = ({ width = 64, height = 32, className = "", alt = "Logo" }: LogoPro
     const configContext = useContext(ConfigContext);
     const base = configContext?.backend ?? "";
 
-    // A logo that fails to load is worse than no logo: the browser renders the
-    // alt text as a grey block, which reads as a broken page rather than an
-    // unbranded one. Hide failed images to degrade gracefully.
-    const hideOnError = (event: React.SyntheticEvent<HTMLImageElement>) => {
-        event.currentTarget.style.display = "none";
-    };
-
     // The demo mode renders the OPEN wordmark from public/demo/brand/ (light and
     // dark variants). Both images render; CSS hides one based on the current
     // theme to avoid hydration mismatches from JavaScript branching on
@@ -51,7 +62,7 @@ const Logo = ({ width = 64, height = 32, className = "", alt = "Logo" }: LogoPro
                     width={width}
                     height={height}
                     className={cn(className, "dark:hidden")}
-                    onError={hideOnError}
+                    {...logoEvents}
                 />
                 <img
                     src={DEMO_BRAND.logoDark}
@@ -59,7 +70,7 @@ const Logo = ({ width = 64, height = 32, className = "", alt = "Logo" }: LogoPro
                     width={width}
                     height={height}
                     className={cn(className, "hidden dark:block")}
-                    onError={hideOnError}
+                    {...logoEvents}
                 />
             </>
         );
@@ -76,7 +87,7 @@ const Logo = ({ width = 64, height = 32, className = "", alt = "Logo" }: LogoPro
                 width={width}
                 height={height}
                 className={cn(className, "dark:hidden")}
-                onError={hideOnError}
+                {...logoEvents}
             />
             <img
                 src={darkSrc}
@@ -84,7 +95,7 @@ const Logo = ({ width = 64, height = 32, className = "", alt = "Logo" }: LogoPro
                 width={width}
                 height={height}
                 className={cn(className, "hidden dark:block")}
-                onError={hideOnError}
+                {...logoEvents}
             />
         </>
     );
