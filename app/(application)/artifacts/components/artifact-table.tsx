@@ -9,13 +9,11 @@
  * to tell apart: a list whose only section is the catch-all ("Ungrouped")
  * reads as a plain list.
  *
- * Responsive (design/responsive.md): below `md` the table keeps the star,
- * the artifact and its actions — type and access fold into the second line,
- * everything else is in the row detail. Selection and bulk actions are
- * `md`+ only; the secondary columns (owner, last opened, opens) appear from
- * `lg`, access from `xl`.
+ * Column visibility follows the space left by the sidebar (artifact-table.css).
  */
 
+import "./artifact-table.css";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronsUpDown } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -27,6 +25,12 @@ import { cn } from "@/lib/utils";
 
 import { isStale, ownerLabel, type ArtifactSection, type SortKey, type SortState, type ViewLabels } from "../artifact-view";
 import { ArtifactRow, type ArtifactRowActions } from "./artifact-row";
+
+const sortLabels = {
+  title:"columnName", type:"columnType", owner:"columnOwner",
+  updatedAt:"columnModified", lastOpenedAt:"columnLastOpened", opens:"columnOpens"
+} as const;
+const sortKeys = Object.keys(sortLabels) as SortKey[];
 
 export interface ArtifactTableProps {
   sections: ArtifactSection[];
@@ -69,7 +73,7 @@ function SortHeader({ label, sortKey, sort, onSort, className, align = "left" }:
           align === "right" && "flex-row-reverse",
         )}
       >
-        <span className="truncate">{label}</span>
+        <span className="whitespace-normal break-words leading-tight">{label}</span>
         <Icon aria-hidden="true" className={cn("size-3.5 shrink-0", !active && "opacity-50")} />
       </button>
     </TableHead>
@@ -86,7 +90,23 @@ export function ArtifactTable({ sections, collapsed, onToggleSection, sort, onSo
   const showHeadings = sections.length > 1 || (sections.length === 1 && sections[0]!.label !== "" && !sections[0]!.fallback);
 
   return (
-    <div className="overflow-hidden rounded-lg border">
+    <div className="imp-library overflow-hidden rounded-lg border">
+      <div className="compact-sort flex justify-end border-b px-3">
+        <DropdownMenu>
+          <DropdownMenuTrigger className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+            <ChevronsUpDown className="size-4" aria-hidden="true" />
+            {t("sortMenu")}
+            {sort && <span>{t(sortLabels[sort.key])} {sort.dir==="asc"?"↑":"↓"}</span>}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {sortKeys.filter(key=> !legacy || (key !== "opens" && key !== "lastOpenedAt")).map(key=>(
+              <DropdownMenuItem key={key} onSelect={()=>onSort(key)}>
+                {t(sortLabels[key])} {sort?.key===key && (sort.dir==="asc"?"↑":"↓")}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       <Table className="table-fixed">
         <TableHeader>
           <TableRow className="hover:bg-transparent">
@@ -101,17 +121,17 @@ export function ArtifactTable({ sections, collapsed, onToggleSection, sort, onSo
               <span className="sr-only">{t("favorite")}</span>
             </TableHead>
             <SortHeader label={t("columnName")} sortKey="title" sort={sort} onSort={onSort} className="pl-1" />
-            <SortHeader label={t("columnType")} sortKey="type" sort={sort} onSort={onSort} className="hidden w-28 md:table-cell" />
-            <SortHeader label={t("columnOwner")} sortKey="owner" sort={sort} onSort={onSort} className="hidden w-32 lg:table-cell" />
-            <SortHeader label={t("columnModified")} sortKey="updatedAt" sort={sort} onSort={onSort} className="hidden w-36 md:table-cell" />
+            <SortHeader label={t("columnType")} sortKey="type" sort={sort} onSort={onSort} className="library-type w-28" />
+            <SortHeader label={t("columnOwner")} sortKey="owner" sort={sort} onSort={onSort} className="library-owner w-32" />
+            <SortHeader label={t("columnModified")} sortKey="updatedAt" sort={sort} onSort={onSort} className="library-date w-40" />
             {!legacy && (
               <>
-                <SortHeader label={t("columnLastOpened")} sortKey="lastOpenedAt" sort={sort} onSort={onSort} className="hidden w-32 lg:table-cell" />
-                <SortHeader label={t("columnOpens")} sortKey="opens" sort={sort} onSort={onSort} align="right" className="hidden w-28 text-right lg:table-cell" />
+                <SortHeader label={t("columnLastOpened")} sortKey="lastOpenedAt" sort={sort} onSort={onSort} className="library-usage w-32" />
+                <SortHeader label={t("columnOpens")} sortKey="opens" sort={sort} onSort={onSort} align="right" className="library-usage w-28 text-right" />
               </>
             )}
-            <TableHead className="hidden w-40 xl:table-cell">{t("columnAccess")}</TableHead>
-            <TableHead className="w-24 pl-0 text-right md:w-32">
+            <TableHead className="library-access w-40">{t("columnAccess")}</TableHead>
+            <TableHead className="w-24 pl-0 text-right md:w-36">
               <span className="sr-only">{t("columnActions")}</span>
             </TableHead>
           </TableRow>

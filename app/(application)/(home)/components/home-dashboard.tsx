@@ -1,23 +1,6 @@
 "use client";
 
-/**
- * Home / "Today" — the calm, role-composed dashboard (design/pages/dashboard.md §3).
- *
- * Three regions in WidgetSections: Resume (get back to work), Vitals (is
- * everything normal?), Needs attention (what's not?) — plus a footer row of
- * RBAC-gated paths down. Charts, leaderboards and date-range exploration stay
- * one step away on /analytics. L1 defaults to P2's resume-the-loop job; P3/P4
- * content composes in strictly by RBAC via the SAME predicates as nav-config
- * (lib/rights.ts can() — nav and Home can never disagree).
- *
- * Mobile (<md): region order flips to triage-first — Needs attention, then
- * Resume, then Vitals 2×2 (responsive.md S6; dashboard.md mobile spec).
- *
- * Motion: one entrance stagger (fade-up 8px, 200ms, 50ms A→B→C), the
- * skeleton→content crossfades inside the primitives, and the attention badge
- * pulse — all reduced-motion safe. Nothing loops (dashboard.md §3 Motion).
- */
-
+import { SavedWork } from "@/components/widgets/saved-work";
 import { ArrowRight, Bot, Plus } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
@@ -111,10 +94,7 @@ export function HomeDashboard() {
   const budgets = useBudgetAlerts(canBudgets);
   const failedJobs = useFailedJobs(canWorkflows || canEvals);
 
-  const formatNumber = React.useMemo(
-    () => new Intl.NumberFormat(locale),
-    [locale],
-  );
+  const formatNumber = React.useMemo(() => new Intl.NumberFormat(locale), [locale]);
   // LiteLLM reports spend in the currency configured per-model — typically
   // USD. Hardcoded for now; multi-currency is a follow-up (analytics.md §4).
   const formatCurrency = React.useMemo(
@@ -134,10 +114,7 @@ export function HomeDashboard() {
   ): { delta?: StatCardDelta; caption?: string } => {
     if (stat.current == null || stat.average == null) return {};
     const caption = t("vitals.vsAvg", { value: format(stat.average) });
-    const percent =
-      stat.average > 0
-        ? ((stat.current - stat.average) / stat.average) * 100
-        : 0;
+    const percent = stat.average > 0 ? ((stat.current - stat.average) / stat.average) * 100 : 0;
     if (percent === 0) {
       return { delta: { value: t("vitals.noChange"), direction: "flat" }, caption };
     }
@@ -161,8 +138,7 @@ export function HomeDashboard() {
   // Day-one platform: when there is nothing to resume AND the 24h vitals are
   // genuinely zero, one consolidated onboarding EmptyState replaces the three
   // hollow sections (dashboard.md §4 risks, "Empty platform").
-  const vitalsSettled =
-    !sessionsStat.loading && !spendStat.loading && !tokensStat.loading;
+  const vitalsSettled = !sessionsStat.loading && !spendStat.loading && !tokensStat.loading;
   const vitalsAllZero =
     !sessionsStat.error &&
     !spendStat.error &&
@@ -187,9 +163,8 @@ export function HomeDashboard() {
     <PageShell variant="content" className="max-w-6xl">
       <PageHeader
         title={tNav("home")}
-        description={t("description")}
         action={
-          <Button asChild>
+          <Button variant="outline" asChild>
             <Link href="/chat">
               <Plus aria-hidden="true" className="mr-2 size-4" />
               {t("newChat")}
@@ -197,6 +172,20 @@ export function HomeDashboard() {
           </Button>
         }
       />
+
+      <div className="flex flex-col gap-6">
+        <SavedWork />
+        <AttentionSection
+          allowed={canWorkflows || canEvals || canBudgets}
+          canWorkflows={canWorkflows}
+          canEvals={canEvals}
+          canBudgets={canBudgets}
+          jobs={failedJobs}
+          budgets={budgets}
+          className={`order-first md:order-none ${ENTRANCE_CLASSES}`}
+          style={{ animationDelay: "100ms" }}
+        />
+      </div>
 
       {showOnboarding ? (
         <EmptyState
@@ -215,117 +204,96 @@ export function HomeDashboard() {
           <WidgetSection
             allowed
             title={t("resume.title")}
-            className={`order-2 md:order-1 ${ENTRANCE_CLASSES}`}
+            className={`order-1 ${ENTRANCE_CLASSES}`}
           >
-            <ResumeStrip
-              sessions={resume.sessions}
-              loading={resume.loading}
-              error={resume.error}
-            />
+            <ResumeStrip sessions={resume.sessions} loading={resume.loading} error={resume.error} />
           </WidgetSection>
 
-          {/* Region B — Vitals (24h), 2×2 on phones, 4-up from md. */}
-          <WidgetSection
-            allowed
-            title={t("vitals.title")}
-            className={`order-3 md:order-2 ${ENTRANCE_CLASSES}`}
-            style={{ animationDelay: "50ms" }}
-          >
-            <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-              <StatCard
-                label={t("vitals.sessions")}
-                value={statValue(sessionsStat.current, sessionsStat.error)}
-                loading={sessionsStat.loading}
-                href={canAnalytics ? "/analytics" : undefined}
-                {...trendOf(sessionsStat)}
-              />
-              <StatCard
-                label={t("vitals.spend")}
-                value={spendStatValue(spendStat.current, spendStat.error)}
-                loading={spendStat.loading}
-                href={
-                  canAnalytics
-                    ? "/analytics?dimension=agents&measure=spend"
-                    : undefined
-                }
-                hint={unattributedHint(
-                  spendStat.current,
-                  vitals.unfilteredTotals?.spend ?? null,
-                  formatCurrency.format,
+          <details className="order-2 border-t">
+            <summary className="cursor-pointer py-3 text-sm font-medium text-muted-foreground hover:text-foreground">
+              {t("saved.activity")}
+            </summary>
+            {/* Region B — Vitals (24h), 2×2 on phones, 4-up from md. */}
+            <WidgetSection
+              allowed
+              title={t("vitals.title")}
+              className={`order-2 ${ENTRANCE_CLASSES}`}
+              style={{ animationDelay: "50ms" }}
+            >
+              <div className="grid grid-cols-2 gap-4 md:[grid-template-columns:repeat(auto-fit,minmax(12rem,1fr))]">
+                <StatCard
+                  label={t("vitals.sessions")}
+                  value={statValue(sessionsStat.current, sessionsStat.error)}
+                  loading={sessionsStat.loading}
+                  href={canAnalytics ? "/analytics" : undefined}
+                  {...trendOf(sessionsStat)}
+                />
+                <StatCard
+                  label={t("vitals.spend")}
+                  value={spendStatValue(spendStat.current, spendStat.error)}
+                  loading={spendStat.loading}
+                  href={canAnalytics ? "/analytics?dimension=agents&measure=spend" : undefined}
+                  hint={unattributedHint(
+                    spendStat.current,
+                    vitals.unfilteredTotals?.spend ?? null,
+                    formatCurrency.format,
+                  )}
+                  {...trendOf(spendStat, formatCurrency.format)}
+                />
+                <StatCard
+                  label={t("vitals.tokens")}
+                  value={statValue(tokensStat.current, tokensStat.error)}
+                  loading={tokensStat.loading}
+                  href={canAnalytics ? "/analytics?dimension=agents&measure=tokens" : undefined}
+                  hint={unattributedHint(
+                    tokensStat.current,
+                    vitals.unfilteredTotals != null
+                      ? (vitals.unfilteredTotals.prompt_tokens ?? 0) +
+                          (vitals.unfilteredTotals.completion_tokens ?? 0)
+                      : null,
+                    formatNumber.format,
+                  )}
+                  {...trendOf(tokensStat)}
+                />
+                {roleSlot === "workflows" && (
+                  <StatCard
+                    label={t("vitals.routineRuns")}
+                    value={statValue(workflowStat.current, workflowStat.error)}
+                    loading={workflowStat.loading}
+                    // Routine runs are now attributed via routine_id_ tags
+                    // (Phase 3.3.2). buildTags() emits the prefix on every
+                    // cron-scheduled LLM call so /analytics?dimension=routines
+                    // breaks down spend per routine. Fall back to /workflows
+                    // for users without analytics access.
+                    href={canAnalytics ? "/analytics?dimension=routines" : "/workflows"}
+                    {...trendOf(workflowStat)}
+                  />
                 )}
-                {...trendOf(spendStat, formatCurrency.format)}
-              />
-              <StatCard
-                label={t("vitals.tokens")}
-                value={statValue(tokensStat.current, tokensStat.error)}
-                loading={tokensStat.loading}
-                href={
-                  canAnalytics
-                    ? "/analytics?dimension=agents&measure=tokens"
-                    : undefined
-                }
-                hint={unattributedHint(
-                  tokensStat.current,
-                  vitals.unfilteredTotals != null
-                    ? (vitals.unfilteredTotals.prompt_tokens ?? 0) + (vitals.unfilteredTotals.completion_tokens ?? 0)
-                    : null,
-                  formatNumber.format,
+                {roleSlot === "budgets" && (
+                  <StatCard
+                    label={t("vitals.budgetsAtRisk")}
+                    value={statValue(budgets.alerts.length, budgets.error)}
+                    loading={budgets.loading}
+                    href="/budgets"
+                  />
                 )}
-                {...trendOf(tokensStat)}
-              />
-              {roleSlot === "workflows" && (
-                <StatCard
-                  label={t("vitals.routineRuns")}
-                  value={statValue(workflowStat.current, workflowStat.error)}
-                  loading={workflowStat.loading}
-                  // Routine runs are now attributed via routine_id_ tags
-                  // (Phase 3.3.2). buildTags() emits the prefix on every
-                  // cron-scheduled LLM call so /analytics?dimension=routines
-                  // breaks down spend per routine. Fall back to /workflows
-                  // for users without analytics access.
-                  href={canAnalytics ? "/analytics?dimension=routines" : "/workflows"}
-                  {...trendOf(workflowStat)}
-                />
-              )}
-              {roleSlot === "budgets" && (
-                <StatCard
-                  label={t("vitals.budgetsAtRisk")}
-                  value={statValue(budgets.alerts.length, budgets.error)}
-                  loading={budgets.loading}
-                  href="/budgets"
-                />
-              )}
-              {roleSlot === "evals" && (
-                <StatCard
-                  label={t("vitals.evalRuns")}
-                  value={statValue(evalRuns.count, evalRuns.error)}
-                  loading={evalRuns.loading}
-                  href="/evals"
-                />
-              )}
-            </div>
-          </WidgetSection>
-
-          {/* Region C — Needs attention (leads on phones). */}
-          <AttentionSection
-            allowed={canWorkflows || canEvals || canBudgets}
-            canWorkflows={canWorkflows}
-            canEvals={canEvals}
-            canBudgets={canBudgets}
-            jobs={failedJobs}
-            budgets={budgets}
-            className={`order-1 md:order-3 ${ENTRANCE_CLASSES}`}
-            style={{ animationDelay: "100ms" }}
-          />
+                {roleSlot === "evals" && (
+                  <StatCard
+                    label={t("vitals.evalRuns")}
+                    value={statValue(evalRuns.count, evalRuns.error)}
+                    loading={evalRuns.loading}
+                    href="/evals"
+                  />
+                )}
+              </div>
+            </WidgetSection>
+          </details>
         </div>
       )}
 
       {/* Footer links row — no widgets, just RBAC-gated paths down. */}
       {footerLinks.length > 0 && (
-        <nav
-          aria-label={t("footer.label")}
-          className="flex flex-wrap items-center gap-2"
-        >
+        <nav aria-label={t("footer.label")} className="flex flex-wrap items-center gap-2">
           {footerLinks.map((link) => (
             <Button
               key={link.id}

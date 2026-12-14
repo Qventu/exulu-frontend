@@ -1143,7 +1143,10 @@ export function useChatSession({
 
   const approveToolForChat = React.useCallback((toolId: string) => {
     const id = currentSessionRef.current?.id;
-    if (!id) return;
+    if (!id) {
+      toast.error(t("approval.onceOnly"));
+      return;
+    }
     try {
       const list = readPreApprovedList(id);
       if (!list.includes(toolId)) list.push(toolId);
@@ -1153,9 +1156,9 @@ export function useChatSession({
       );
       setPreApprovedTools(list);
     } catch {
-      // localStorage unavailable — approval simply won't persist.
+      toast.error(t("approval.onceOnly"));
     }
-  }, []);
+  }, [t]);
 
   const revokePreApprovedTool = React.useCallback((toolId: string) => {
     const id = currentSessionRef.current?.id;
@@ -1168,9 +1171,9 @@ export function useChatSession({
       );
       setPreApprovedTools(list);
     } catch {
-      // localStorage unavailable.
+      toast.error(t("approval.revokeFailed"));
     }
-  }, []);
+  }, [t]);
 
   // --- pinned knowledge scope mutations (items 66/67) ----------------------------
   const addSessionItems = async (gids: string[]): Promise<void> => {

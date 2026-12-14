@@ -42,6 +42,11 @@ const show = (sessions: ResumeSession[]) =>
   );
 
 describe("ResumeStrip activity markers", () => {
+  it("shows a pending decision in place of unread or time", () => {
+    const {container} = show([card({waiting_for_approval:true,last_answer_at:at(-60_000)})]);
+    expect(screen.getByText(enMessages.chat.history.waiting)).toBeTruthy();
+    expect(container.querySelector("time")).toBeNull();
+  });
   it("marks a conversation still being answered", () => {
     show([card({ generating_since: at(-5_000) })]);
 

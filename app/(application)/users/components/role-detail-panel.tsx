@@ -245,6 +245,7 @@ export function RoleDetailPanel({
               area: (key) => tArea(key === "budget_management" ? "budgets" : key),
               areaDescription: (key) =>
                 tAreaDesc(key === "budget_management" ? "budgets" : key),
+              agentEffect: level => tMatrix(`agentsEffect.${level || "none"}`),
               none: tMatrix("none"),
               read: tMatrix("read"),
               write: tMatrix("write"),

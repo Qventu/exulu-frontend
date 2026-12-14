@@ -349,3 +349,14 @@ export const REMOVE_TEAM_BY_ID = gql`
     }
   }
 `;
+
+export const USER_AGENT_ACCESS = gql`
+  query UserAgentAccess($userId: ID!) {
+    agentAccessPreview(userId: $userId) {
+      id
+      name
+      active
+      canConfigure
+    }
+  }
+`;

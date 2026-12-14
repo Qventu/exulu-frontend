@@ -39,6 +39,7 @@ export const PALETTE_CHAT_SESSIONS = gql`
         id
         title
         agent
+        waiting_for_approval
         updatedAt
       }
     }
@@ -46,17 +47,12 @@ export const PALETTE_CHAT_SESSIONS = gql`
 `;
 
 export const PALETTE_SEARCH_AGENTS = gql`
-  query PaletteSearchAgents(
-    $page: Int!
-    $limit: Int!
-    $filters: [FilterAgent]
-    $sort: SortBy = { field: "updatedAt", direction: DESC }
-  ) {
-    agentsPagination(page: $page, limit: $limit, sort: $sort, filters: $filters) {
-      items {
-        id
-        name
-      }
+  query PaletteSearchAgents($search: String!) {
+    agentAccessPreview(search: $search) {
+      id
+      name
+      active
+      canConfigure
     }
   }
 `;

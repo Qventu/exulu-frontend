@@ -19,6 +19,7 @@ import { RelativeTime } from "@/components/primitives/relative-time";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { Button } from "@/components/ui/button";
 
+import { MeetingControls } from "./meeting-controls";
 import { useTicker } from "../hooks";
 import {
   CANCEL_TRANSCRIPTION_JOB,
@@ -29,7 +30,7 @@ import {
 import {
   displayTitle,
   formatDuration,
-  humanizeBotStatus,
+
   isLiveJob,
   isMeetingJob,
   PROCESSING_FACTOR,
@@ -83,7 +84,7 @@ export function JobRow({ job, onReview, onChanged, recoveredBy }: JobRowProps) {
     // instead of the whisper-style elapsed/remaining estimate.
     if (meeting && (job.status === "queued" || job.status === "transcribing")) {
       if (job.status === "transcribing") return t("row.transcribing");
-      return humanizeBotStatus(job.bot_status) ?? t("row.queued");
+      return null;
     }
     switch (job.status) {
       case "recording":
@@ -271,7 +272,7 @@ export function JobRow({ job, onReview, onChanged, recoveredBy }: JobRowProps) {
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {isRunning && (
+          {isRunning && !meeting && (
             <Button
               type="button"
               variant="ghost"
@@ -380,6 +381,7 @@ export function JobRow({ job, onReview, onChanged, recoveredBy }: JobRowProps) {
         </div>
       </div>
 
+      {meeting && isRunning && <MeetingControls job={job} onChanged={onChanged} />}
       {(job.status === "transcribing" || job.status === "recording") && (
         <div
           aria-hidden="true"

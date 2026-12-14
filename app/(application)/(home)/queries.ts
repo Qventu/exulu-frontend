@@ -26,9 +26,9 @@ import { gql } from "@apollo/client";
 // Region A — Resume (dashboard.md §3 #2)
 // ---------------------------------------------------------------------------
 
-/** Verbatim copy of queries/queries.ts GET_AGENT_SESSIONS (GetAgentSessions). */
+/** Resume also needs the approval state of the most recent turn. */
 export const GET_AGENT_SESSIONS = gql`
-  query GetAgentSessions(
+  query HomeResumeSessions(
     $page: Int!
     $limit: Int!
     $filters: [FilterAgent_session]
@@ -58,6 +58,7 @@ export const GET_AGENT_SESSIONS = gql`
           rights_mode
           session_items
           generating_since
+          waiting_for_approval
           last_answer_at
           last_seen_at
           RBAC {

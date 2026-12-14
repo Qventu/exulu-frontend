@@ -56,6 +56,8 @@ const typeProps = (meta: Meta) => ({ isHtml: meta.is_html === true, contentType:
 
 /** Everything the agent panel needs, or the "nothing is offered" shape below. */
 type PanelData = {
+  displayTitle?: string;
+  description?: string;
   slots: ResolvedSlot[];
   initialSlotKey: string | null;
   initialSession: AgentSession | null;
@@ -124,14 +126,18 @@ async function loadPanelData(
     // `readAgentSlots`). An object reaching `.map` below throws into this
     // function's catch, which is the SILENT failure mode — the panel simply
     // never appears.
-    const body = (await slotsRes.json()) as { agent_slots?: unknown };
+    const body = (await slotsRes.json()) as { agent_slots?: unknown; title?: unknown; description?: unknown };
+    const details = {
+      displayTitle: typeof body.title === "string" ? body.title.trim() : undefined,
+      description: typeof body.description === "string" ? body.description.trim() : undefined,
+    };
     const stored: AgentSlot[] = Array.isArray(body?.agent_slots)
       ? (body.agent_slots as AgentSlot[])
       : [];
     const ids = [...new Set(stored.map((slot) => slot?.agentId).filter(Boolean))];
     // Most artifacts have no assignments, and this is the branch they take:
     // no agents query is issued at all.
-    if (ids.length === 0) return NO_PANEL;
+    if (ids.length === 0) return {...NO_PANEL,...details};
 
     // By id, not the paginated list: `GET_AGENTS` would have to be capped
     // (the chat page uses 200), and an agent outside that page would make its
@@ -146,7 +152,7 @@ async function loadPanelData(
     );
     const agents = (agentsData?.agentByIds ?? []) as Agent[];
     const slots = resolveSlots(stored, agents);
-    if (slots.length === 0) return NO_PANEL;
+    if (slots.length === 0) return {...NO_PANEL,...details};
 
     // Only when the URL names one — a page without `?session=` must not pay
     // for a session query.
@@ -166,6 +172,7 @@ async function loadPanelData(
 
     const { initialSlotKey, keep } = choosePanelState({ slots, session, urlAgent: url.agent });
     return {
+      ...details,
       slots,
       initialSlotKey,
       initialSession: keep ? session : null,

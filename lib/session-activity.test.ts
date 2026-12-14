@@ -31,6 +31,12 @@ describe("sessionActivity", () => {
     ).toBe("working");
   });
 
+  it("prioritises a decision over unread and keeps it visible in an open chat", () => {
+    const row = {waiting_for_approval:true,last_answer_at:at(-60_000)};
+    expect(sessionActivity(row,NOW)).toBe("waiting");
+    expect(sessionActivity({...row,generating_since:at(-1000)},NOW)).toBe("working");
+  });
+
   it("reports an answer nobody has opened as unread", () => {
     expect(sessionActivity({ last_answer_at: at(-60_000), last_seen_at: at(-120_000) }, NOW)).toBe(
       "unread",

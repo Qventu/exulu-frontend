@@ -123,6 +123,7 @@ export interface AgentPanelProps {
   initialMessages: UIMessage[];
   /** The artifact's share name — the `[name]` of the page hosting this panel. */
   artifactName: string;
+  artifactTitle?: string;
   /**
    * Mounted only while true. Closing unmounts the conversation (the turn
    * itself survives server-side — see the spec on `persistThroughDisconnect`,
@@ -217,6 +218,7 @@ function MountedAgentPanel({
   initialSession,
   initialMessages,
   artifactName,
+  artifactTitle,
   onClose,
   onWidthChange,
   onProgress,
@@ -634,7 +636,7 @@ function MountedAgentPanel({
               if (next) return;
               handleCloseAffordance();
             }}
-            title={agent.name}
+            title={artifactTitle ? `${artifactTitle} · ${agent.name}` : agent.name}
             resizable
             storageKey="artifact-agent-panel"
             mobileSize="full"

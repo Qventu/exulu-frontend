@@ -51,7 +51,8 @@ export function InProgressStrip({
   onChanged,
 }: InProgressStripProps) {
   const t = useTranslations("transcriptions");
-  const [expanded, setExpanded] = React.useState(false);
+  const [expanded, setExpanded] = React.useState<boolean | undefined>(undefined);
+  const showJobs = expanded ?? running.some(row=>row.job?.source==="recall");
 
   const runningJobs = withJob(running);
   const failedJobs = withJob(failed);
@@ -77,11 +78,11 @@ export function InProgressStrip({
       {runningJobs.length > 0 && (
         <button
           type="button"
-          aria-expanded={expanded}
+          aria-expanded={showJobs}
           aria-label={
-            expanded ? t("inProgress.collapse") : t("inProgress.expand")
+            showJobs ? t("inProgress.collapse") : t("inProgress.expand")
           }
-          onClick={() => setExpanded((current) => !current)}
+          onClick={() => setExpanded(!showJobs)}
           className="flex w-full min-h-11 items-center gap-2 rounded-lg border bg-muted/30 px-3 py-2.5 text-left text-sm transition-colors hover:bg-muted/50"
         >
           <StatusDot status="muted" pulse />
@@ -97,13 +98,13 @@ export function InProgressStrip({
             aria-hidden="true"
             className={cn(
               "ml-auto size-4 shrink-0 text-muted-foreground transition-transform",
-              expanded && "rotate-180",
+              showJobs && "rotate-180",
             )}
           />
         </button>
       )}
 
-      {expanded && runningJobs.length > 0 && (
+      {showJobs && runningJobs.length > 0 && (
         <ul className="space-y-2">
           {runningJobs.map((row) => (
             <JobRow

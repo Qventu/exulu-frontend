@@ -71,6 +71,7 @@ export interface ResumeSession {
   // nobody has read (see lib/session-activity.ts).
   generating_since?: string | null;
   last_answer_at?: string | null;
+  waiting_for_approval?: boolean | null;
   last_seen_at?: string | null;
 }
 
@@ -84,6 +85,7 @@ interface SessionsResult {
       agent?: string | { id?: string; name?: string } | null;
       generating_since?: string | null;
       last_answer_at?: string | null;
+      waiting_for_approval?: boolean | null;
       last_seen_at?: string | null;
     }> | null;
   } | null;
@@ -138,6 +140,7 @@ export function useResumeSessions(limit = 4): {
         title: session.title ?? "",
         updatedAt: session.updatedAt,
         generating_since: session.generating_since ?? null,
+        waiting_for_approval: session.waiting_for_approval,
         last_answer_at: session.last_answer_at ?? null,
         last_seen_at: session.last_seen_at ?? null,
       };

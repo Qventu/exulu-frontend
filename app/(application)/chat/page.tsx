@@ -55,7 +55,8 @@ function msg(
   return typeof value === "string" ? value : fallback;
 }
 
-export default async function ChatEmptyPage() {
+export default async function ChatEmptyPage({searchParams}: {searchParams?: Promise<{choose?:string}>} = {}) {
+  const choose = (await searchParams)?.choose === "1";
   const messages = await loadMessages();
 
   try {
@@ -97,7 +98,7 @@ export default async function ChatEmptyPage() {
     }
 
     // Item 2 — if only one agent is available, go straight to it.
-    if (agents?.agentsPagination?.items?.length === 1) {
+    if (!choose && agents?.agentsPagination?.items?.length === 1) {
       redirect(`/chat/${agents?.agentsPagination?.items?.[0]?.id}`);
     }
 
@@ -105,7 +106,7 @@ export default async function ChatEmptyPage() {
     const defaultAgent = agents?.agentsPagination?.items?.find(
       (agent: Agent) => agent.defaultagent,
     );
-    if (defaultAgent) {
+    if (!choose && defaultAgent) {
       redirect(`/chat/${defaultAgent?.id}`);
     }
 

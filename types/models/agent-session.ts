@@ -17,6 +17,7 @@ export interface AgentSession {
     // Chat-list activity, stamped by the backend from the SERVER clock (see
     // exulu/backend src/exulu/session-activity.ts). Null until the session has
     // run a turn, which is why historical rows show no marker.
+    waiting_for_approval?: boolean | null;
     generating_since?: string | null;
     last_answer_at?: string | null;
     last_seen_at?: string | null;

@@ -1,0 +1,58 @@
+/* Reserve at least 20rem for the title before admitting another desktop
+   column. Both the header and its cells have the same column class. */
+.imp-library {
+  container: library / inline-size;
+}
+@container library (width < 41rem) {
+  .imp-library .library-type,
+  .imp-library .library-tags,
+  .imp-library .library-template {
+    display: none;
+  }
+}
+@container library (width >= 41rem) {
+  .imp-library .library-inline-type {
+    display: none;
+  }
+}
+@container library (width < 51rem) {
+  .imp-library .library-date {
+    display: none;
+  }
+}
+@container library (width < 61rem) {
+  .imp-library .library-access {
+    display: none;
+  }
+}
+@container library (width >= 61rem) {
+  .imp-library .library-inline-access {
+    display: none;
+  }
+}
+@container library (width < 69rem) {
+  .imp-library .library-owner {
+    display: none;
+  }
+}
+@container library (width < 84rem) {
+  .imp-library .library-usage {
+    display: none;
+  }
+}
+@container library (width >= 84rem) {
+  .imp-library .compact-sort {
+    display: none;
+  }
+}
+@container library (width < 32rem) {
+  .imp-library .library-symbol {
+    display: none;
+  }
+}
+@media (max-width: 767px) {
+  .imp-library .library-actions button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}

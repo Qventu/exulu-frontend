@@ -31,6 +31,7 @@ import { RoleSelector } from "@/components/widgets/role-selector";
 import { TeamSelector } from "@/components/widgets/team-selector";
 import type { User } from "@EXULU_SHARED/models/user";
 
+import { AgentAccessPreview } from "./agent-access-preview";
 import { useUpdateUser } from "../hooks";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 import { SuperAdminToggle } from "./super-admin-toggle";
@@ -170,6 +171,9 @@ export function UserDetailPanel({
             }}
           />
         </div>
+        {viewerIsSuperAdmin && !external && (
+          <AgentAccessPreview key={`${user.id}-${user.role}-${user.team}-${user.super_admin}`} userId={String(user.id)} />
+        )}
       </FormSection>
 
       {/* Actions */}

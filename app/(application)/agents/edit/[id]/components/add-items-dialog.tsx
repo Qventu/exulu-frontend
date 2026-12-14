@@ -48,7 +48,12 @@ export function AddItemsDialog<T extends PickerItem>({ kind, open, onOpenChange,
   }, [open]);
 
   const categories = React.useMemo(() => (kind === "tools" ? pickerCategories(items) : []), [kind, items]);
-  const visible = React.useMemo(() => filterPickerItems(items, query, category), [items, query, category]);
+  const visible = React.useMemo(() => {
+    const indexed = kind === "tools" ? items.map(item =>
+      item.id === "skill_author" ? {...item,name:t("editor.tools.authorSkills"),description:[item.name,item.description].filter(Boolean).join(" · ")} : item
+    ) : items;
+    return filterPickerItems(indexed,query,category);
+  }, [items, kind, query, category, t]);
   const addable = visible.filter((i) => !enabledIds.has(i.id));
 
   const toggle = (id: string) =>

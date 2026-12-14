@@ -160,6 +160,16 @@
         "successDescription": "Das Passwort für {email} wurde zurückgesetzt.",
         "failedTitle": "Passwort konnte nicht zurückgesetzt werden",
         "failedDescription": "Bitte erneut versuchen."
+      },
+      "agentPreview": {
+        "show": "Agentenzugriff prüfen",
+        "close": "Agentenzugriff ausblenden",
+        "retry": "Zugriff erneut prüfen",
+        "scope": "Gespeicherte Rollen-, Team- und Freigabeeinstellungen für Agenten im Arbeitsbereich. Tools und Wissensquellen können eigene Berechtigungen haben.",
+        "empty": "Mit diesen Berechtigungen sind keine Agenten sichtbar.",
+        "use": "Chat möglich",
+        "inactive": "Inaktiv",
+        "configure": "Bearbeiten möglich"
       }
     },
     "roles": {
@@ -196,7 +206,12 @@
         "none": "Keine",
         "read": "Lesen",
         "write": "Schreiben",
-        "infoLabel": "Über diesen Bereich"
+        "infoLabel": "Über diesen Bereich",
+        "agentsEffect": {
+          "none": "Diese Rolle gewährt keinen Agentenzugriff. Prüfen Sie vor der Änderung den tatsächlichen Zugriff des Nutzers.",
+          "read": "Freigegebene Agenten nutzen und ansehen. Prüfen Sie Freigaben, Tools und Wissen separat. Für Memory gelten die Einstellungen des Agenten.",
+          "write": "Zusätzlich Agenten erstellen und Konfigurationen ändern, sofern die Objektberechtigungen das erlauben. Für die Nutzung freigegebener Agenten genügt Lesen."
+        }
       },
       "confirmDeleteTitle": "Rolle löschen?",
       "confirmDeleteDescription": "Die Rolle \"{name}\" wird endgültig gelöscht. Mitglieder dieser Rolle behalten ihre Konten, verlieren aber deren Berechtigungen. Dies kann nicht rückgängig gemacht werden.",
@@ -572,7 +587,8 @@
         "welcomeDescription": "Wird angezeigt, wenn der Agent erstmals im Chat geladen wird. Bitte auf Englisch schreiben: Das ist der Standard, für Englisch und für jede Sprache ohne eigene Fassung unten.",
         "welcomeLabel": "Willkommensnachricht",
         "welcomeTranslationsDescription": "Optional. Wer die Oberfläche in einer dieser Sprachen nutzt, sieht diese Fassung statt des Standards.",
-        "welcomeTranslationsLabel": "Sprachversionen"
+        "welcomeTranslationsLabel": "Sprachversionen",
+        "guideHint": "Verlinken Sie bei geführten Abläufen die aktuelle Anleitung und nennen Sie die verantwortliche Person sowie das Datum des letzten geprüften Durchlaufs in jeder Sprache."
       },
       "developer": {
         "curlLabel": "curl",
@@ -892,7 +908,8 @@
         "newPerWeek": "Neue Erinnerungen pro Woche",
         "lastWeeks": "Letzte 6 Wochen",
         "noUsageYet": "Noch keine Antwort hat Erinnerungen verwendet.",
-        "conflictsLine": "Mögliche Konflikte"
+        "conflictsLine": "Mögliche Konflikte",
+        "policyGuide": "Beim Abruf fließen passende gespeicherte Informationen in den Chat ein. Das Speichern eines neuen Eintrags ist eine eigene Entscheidung. Prüfen Sie vor der Bestätigung, wer den Eintrag sehen darf."
       },
       "notFoundDescription": "Dieser Agent konnte nicht geladen werden. Möglicherweise wurde er gelöscht oder Sie haben keinen Zugriff.",
       "notFoundTitle": "Agent nicht gefunden",
@@ -990,7 +1007,11 @@
         "pickerNoResults": "Nichts gefunden.",
         "pickerAlreadyEnabled": "Aktiviert",
         "pickerSelected": "{selected} ausgewählt · {addable} verfügbar",
-        "pickerAdd": "{count} hinzufügen"
+        "pickerAdd": "{count} hinzufügen",
+        "automaticSearch": "Websuche ohne Rückfrage",
+        "automaticSearchHint": "Dieser Agent darf für alle Nutzer Suchanfragen ohne Rückfrage an Perplexity senden. Andere Tools und Memory behalten ihre Freigaberegeln. Deaktivieren und speichern Sie die Option, um bei Suchen ohne Freigabe wieder nachzufragen.",
+        "guide": "Geben Sie dem Agenten eine Aufgabe. Unter Wissen hinterlegen Sie durchsuchbare Daten wie einen Produktkatalog. Ein Skill beschreibt einen wiederholbaren Ablauf und kann Referenzdateien enthalten. Ein Tool führt eine Aktion aus, etwa eine Websuche.",
+        "authorSkills": "Skills erstellen und bearbeiten"
       },
       "unsavedChanges": "Ungespeicherte Änderungen an diesem Agenten",
       "sessionOptimization": {
@@ -1536,7 +1557,14 @@
         "files": "Dateien",
         "noFiles": "Keine Dateien",
         "private": "Das Projekt ist zunächst nur für Sie sichtbar."
-      }
+      },
+      "web": "Websuche",
+      "scope": "Suchanfragen gehen an Perplexity. Die Freigabe für diesen Chat gilt in diesem Browser auch für weitere Suchen, bis Sie sie widerrufen.",
+      "enabled": "Websuche für diesen Chat in diesem Browser erlaubt",
+      "auto": "Dieser Agent kann Suchanfragen ohne Rückfrage an Perplexity senden.",
+      "revoke": "Widerrufen",
+      "onceOnly": "Der Browser konnte die Auswahl nicht speichern. Nur die aktuelle Anfrage ist freigegeben.",
+      "revokeFailed": "Widerruf fehlgeschlagen. Prüfen Sie vor dem Fortfahren den Browserspeicher."
     },
     "attach": {
       "addKnowledge": "Wissen hinzufügen",
@@ -1802,7 +1830,8 @@
       "switchAgentDescription": "Wählen Sie einen Agenten, um einen neuen Chat zu starten.",
       "switchAgentTitle": "Agent wechseln",
       "title": "Chatverlauf",
-      "untitled": "Unbenannter Chat"
+      "untitled": "Unbenannter Chat",
+      "waiting": "Wartet auf Freigabe"
     },
     "imageGen": {
       "confirmDeleteStyle": "Löschen bestätigen",
@@ -2929,7 +2958,7 @@
       "emptyDescription": "Ihre letzten Unterhaltungen erscheinen hier.",
       "emptyTitle": "Noch keine Unterhaltungen",
       "error": "Ihre letzten Unterhaltungen konnten nicht geladen werden.",
-      "title": "Da weitermachen, wo Sie aufgehört haben",
+      "title": "Letzte Chats",
       "untitled": "Unbenannte Unterhaltung"
     },
     "vitals": {
@@ -2943,6 +2972,30 @@
       "title": "Letzte 24 Stunden",
       "tokens": "Tokens",
       "vsAvg": "ggü. 7-Tage-Schnitt: {value}"
+    },
+    "saved": {
+      "title": "Favoriten",
+      "browse": "Arbeit finden",
+      "hide": "Fertig",
+      "intro": "Mit dem Stern speichern Sie etwas auf Ihrer Startseite.",
+      "artifacts": "Artefakte durchsuchen",
+      "agents": "Agent auswählen",
+      "projects": "Projekt öffnen",
+      "more": "Alle anzeigen ({count})",
+      "less": "Weniger anzeigen",
+      "action": "Chat starten",
+      "add": "{name} zu Favoriten hinzufügen",
+      "remove": "{name} aus Favoriten entfernen",
+      "removed": "{name} aus Favoriten entfernt",
+      "undo": "Rückgängig",
+      "error": "Favoriten konnten nicht gespeichert werden. Versuchen Sie es erneut.",
+      "load": "Favoriten konnten nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "activity": "Aktivität",
+      "shortcut": "Gespeicherte Arbeit",
+      "legacy": "Hier sind nur die ersten 500 Artefakte verfügbar.",
+      "open": "Öffnen",
+      "configure": "Konfigurieren"
     }
   },
   "keys": {
@@ -5972,6 +6025,32 @@
       "recording": "Aufnahme {time}",
       "finishing": "Wird abgeschlossen…",
       "back": "Zur Aufnahme"
+    },
+    "meeting": {
+      "edit": "Termin ändern",
+      "save": "Änderungen speichern",
+      "saved": "Termin aktualisiert",
+      "cancel": "Teilnahme absagen",
+      "cancelHint": "Der Notetaker nimmt nicht teil. Das Meeting findet weiterhin statt.",
+      "cancelled": "Teilnahme abgesagt",
+      "leave": "Notetaker entfernen",
+      "stop": "Aufnahme beenden",
+      "stopHint": "Der Bot verlässt das Meeting endgültig. Das Meeting läuft weiter. Die bisherige Aufnahme wird zur Prüfung vorbereitet. Warten Sie mit vertraulichen Themen auf die Bestätigung.",
+      "pending": "Austritt angefordert. Warten Sie mit vertraulichen Themen auf die Bestätigung.",
+      "check": "Status prüfen",
+      "ended": "Bot hat das Meeting verlassen",
+      "unconfirmed": "Austritt nicht bestätigt. Prüfen Sie die Teilnehmerliste. Lassen Sie den Bot bei Bedarf von der Meeting-Leitung entfernen.",
+      "editHint": "Ortszeit ({zone}). Der bisherige und der neue Termin müssen mindestens zehn Minuten entfernt sein. Nur die Buchung des Bots ändert sich.",
+      "editFailed": "Änderung nicht bestätigt. Prüfen Sie Link, Uhrzeit und Status vor einem erneuten Versuch.",
+      "changed": "Der Termin hat sich geändert oder der Bot tritt bereits bei. Öffnen Sie den Termin erneut, um den aktuellen Stand zu sehen.",
+      "cancelFailed": "Absage nicht bestätigt. Der Bot kann noch beitreten. Prüfen Sie die Buchung erneut.",
+      "live": "Aufnahme läuft",
+      "joining": "Beitritt läuft",
+      "waiting": "Im Warteraum",
+      "idle": "Im Meeting, keine Aufnahme",
+      "unknown": "Status des Bots ausstehend",
+      "scheduled": "Geplant für {date}",
+      "close": "Schließen"
     }
   },
   "variables": {
@@ -6407,7 +6486,8 @@
     "bulkSharingPasswordHint": "Alle ausgewählten Artefakte bekommen dieses Passwort.",
     "bulkSharingSave": "Anwenden",
     "bulkDeleteTitle": "{count, plural, one {# Artefakt} other {# Artefakte}} löschen?",
-    "bulkDeleteDescription": "Ihre Freigabelinks funktionieren dann für niemanden mehr. Die Dateien selbst bleiben im Speicher. Sollen sie nur aus der Liste verschwinden, archiviere sie stattdessen."
+    "bulkDeleteDescription": "Ihre Freigabelinks funktionieren dann für niemanden mehr. Die Dateien selbst bleiben im Speicher. Sollen sie nur aus der Liste verschwinden, archiviere sie stattdessen.",
+    "sortMenu": "Sortieren nach"
   },
   "sessionOptimization": {
     "title": "Session-Optimierung",

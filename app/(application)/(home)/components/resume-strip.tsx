@@ -1,15 +1,5 @@
 "use client";
 
-/**
- * Region A — "Pick up where you left off" (design/pages/dashboard.md §3 #2).
- *
- * Up to 4 compact session cards (GET_AGENT_SESSIONS, recency-sorted); one
- * click resumes at /chat/{agent}/{session}. Below `sm` the strip is a
- * vertical list capped at 3 full-width rows (doc mobile spec); cards are
- * ≥44px tap targets with a visible structure (responsive.md T7 — no
- * hover-only affordance).
- */
-
 import { MessageCircle } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
@@ -17,7 +7,7 @@ import * as React from "react";
 
 import { EmptyState } from "@/components/primitives/empty-state";
 import { RelativeTime } from "@/components/primitives/relative-time";
-import { Card } from "@/components/ui/card";
+
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
@@ -37,14 +27,11 @@ export function ResumeStrip({ sessions, loading, error }: ResumeStripProps) {
 
   if (loading) {
     return (
-      <div
-        role="status"
-        className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4"
-      >
+      <div role="status" className="divide-y">
         {Array.from({ length: 4 }).map((_, index) => (
           <Skeleton
             key={index}
-            className={cn("h-24 w-full rounded-lg", index === 3 && "hidden sm:block")}
+            className={cn("h-12 w-full rounded-lg", index === 3 && "hidden sm:block")}
           />
         ))}
       </div>
@@ -74,50 +61,37 @@ export function ResumeStrip({ sessions, loading, error }: ResumeStripProps) {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    <div className="divide-y">
       {sessions.slice(0, 4).map((session, index) => {
-        const href = session.agentId
-          ? `/chat/${session.agentId}/${session.id}`
-          : "/chat";
+        const href = session.agentId ? `/chat/${session.agentId}/${session.id}` : "/chat";
         return (
-          <Card
+          <Link
             key={session.id}
+            href={href}
             className={cn(
-              "transition-colors duration-150 hover:border-primary/40",
-              // Mobile caps the strip at 3 full-width rows (doc mobile spec).
-              index === 3 && "hidden sm:block",
+              "flex min-h-12 items-center gap-3 px-2 py-2 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              index === 3 && "hidden sm:flex",
             )}
           >
-            <Link
-              href={href}
-              className="block min-h-11 space-y-1 rounded-lg p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
-            >
-              {session.agentName && (
-                <p className="truncate text-sm font-medium text-foreground">
-                  {session.agentName}
-                </p>
-              )}
-              <p
-                className={cn(
-                  "truncate text-sm",
-                  session.agentName
-                    ? "text-muted-foreground"
-                    : "font-medium text-foreground",
-                )}
-              >
+            <MessageCircle aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+            <span className="flex min-w-0 flex-1 flex-col gap-0.5 sm:flex-row sm:items-center sm:gap-4">
+              <span className="line-clamp-2 flex-1 break-words text-sm font-medium sm:block sm:truncate">
                 {session.title || t("resume.untitled")}
-              </p>
-              {/* One meta line, as in the chat history rows: the status
-                  stands in for the timestamp while there is one. */}
+              </span>
+              {session.agentName && (
+                <span className="truncate text-xs text-muted-foreground sm:w-1/4">
+                  {session.agentName}
+                </span>
+              )}
+            </span>
+            <span className="text-right text-xs text-muted-foreground sm:min-w-24">
               {visibleSessionActivity(session) ? (
                 <SessionActivityBadge session={session} />
               ) : (
-                <p className="text-xs text-muted-foreground">
-                  <RelativeTime date={session.updatedAt} />
-                </p>
+                <RelativeTime date={session.updatedAt} />
               )}
-            </Link>
-          </Card>
+            </span>
+          </Link>
         );
       })}
     </div>

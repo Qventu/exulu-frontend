@@ -10,7 +10,7 @@
  * nobody has opened it yet rather than specifically you.
  */
 
-export type SessionActivity = "working" | "unread" | null;
+export type SessionActivity = "working" | "waiting" | "unread" | null;
 
 /**
  * How long a `generating_since` stamp is believed. A backend that restarts
@@ -21,6 +21,7 @@ export type SessionActivity = "working" | "unread" | null;
 export const WORKING_STALE_MS = 10 * 60 * 1000;
 
 export type SessionActivityFields = {
+  waiting_for_approval?: boolean | null;
   generating_since?: string | Date | null;
   last_answer_at?: string | Date | null;
   last_seen_at?: string | Date | null;
@@ -43,6 +44,7 @@ export const sessionActivity = (
     return "working";
   }
 
+  if (session.waiting_for_approval) return "waiting";
   const answeredAt = asTime(session.last_answer_at);
   if (answeredAt === null) return null;
 

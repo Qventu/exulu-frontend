@@ -18,11 +18,7 @@ import * as React from "react";
 import { toast } from "sonner";
 
 import { RBACControl } from "@/components/rbac";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -40,9 +36,12 @@ import {
   useProjectOptions,
   type ResolvedSetting,
 } from "../hooks";
-import { MEETING_BOT_START } from "../queries";
+import { localJoinTime } from "../meeting-state";
+import { MEETING_BOT_CONTROL, MEETING_BOT_START } from "../queries";
 import {
   sanitizeRightsMode,
+  parsePostProcessingPrompts,
+  type Job,
   type ComposerPrimaryAction,
   type Mode,
   type PostProcessingPrompt,
@@ -57,6 +56,7 @@ const ALLOWED_MODES: Mode[] = ["private", "users", "roles", "public"];
 const LANGUAGES = ["en", "de", "fr", "es", "it", "nl", "pt"] as const;
 
 export interface MeetingComposerProps {
+  booking?: Job;
   onStarted: () => void;
   /** Reports the current Start action so NewTranscriptDialog's shared footer
    *  can render it — the dialog owns Cancel/footer chrome now (Task 9). */
@@ -85,6 +85,7 @@ export interface MeetingComposerProps {
 }
 
 export function MeetingComposer({
+  booking,
   onStarted,
   onPrimaryActionChange,
   defaultPostProcessingPrompts,
@@ -95,11 +96,11 @@ export function MeetingComposer({
 }: MeetingComposerProps) {
   const t = useTranslations("transcriptions");
 
-  const [meetingUrl, setMeetingUrl] = React.useState("");
-  const [title, setTitle] = React.useState("");
-  const [joinMode, setJoinMode] = React.useState<"now" | "schedule">("now");
-  const [joinAt, setJoinAt] = React.useState("");
-  const [language, setLanguage] = React.useState("auto");
+  const [meetingUrl, setMeetingUrl] = React.useState(booking?.meeting_url ?? "");
+  const [title, setTitle] = React.useState(booking?.title ?? "");
+  const [joinMode, setJoinMode] = React.useState<"now" | "schedule">(booking ? "schedule" : "now");
+  const [joinAt, setJoinAt] = React.useState(() => localJoinTime(booking?.join_at));
+  const [language, setLanguage] = React.useState(booking?.language ?? "auto");
   const [botName, setBotName] = React.useState("");
   // Defaults ON (2026-09-22): a bot sitting unannounced in a Teams waiting
   // room is the leading cause of "bot finished without a recording" — nobody
@@ -117,31 +118,39 @@ export function MeetingComposer({
     resolveNotifyChatSeed(defaultNotifyChat),
     true,
   );
-  const [projectId, setProjectId] = React.useState("");
+  const [projectId, setProjectId] = React.useState(booking?.project_id ?? "");
   // Seeded from the workspace default (final fix wave, Fix 1) — see
   // composer.tsx's identical seeding for the full rationale.
   const [rightsMode, setRightsMode] = useSeededValue<Mode>(
-    sanitizeRightsMode(defaultRightsMode, ALLOWED_MODES),
+    sanitizeRightsMode(booking?.target_rights_mode ?? defaultRightsMode, ALLOWED_MODES),
     "private",
   );
-  const [rbacUsers, setRbacUsers] = React.useState<RbacUser[]>([]);
-  const [rbacRoles, setRbacRoles] = React.useState<RbacRole[]>([]);
+  const [rbacUsers, setRbacUsers] = React.useState<RbacUser[]>(booking?.target_rbac_users ?? []);
+  const [rbacRoles, setRbacRoles] = React.useState<RbacRole[]>(booking?.target_rbac_roles ?? []);
   // Seeded from the workspace defaults, re-synced at most once if they
   // hadn't loaded yet at mount, never once the admin edits a row
   // (use-seeded-post-processing-rows.ts) — task-7 brief, Step 4. Still fully
   // removable: the user can delete any or all rows before starting.
-  const [ppRows, setPpRows] = useSeededPostProcessingRows(defaultPostProcessingPrompts);
-  const [optionsOpen, setOptionsOpen] = React.useState(false);
+  const [ppRows, setPpRows] = useSeededPostProcessingRows(
+    booking
+      ? parsePostProcessingPrompts(booking.post_processing_prompts)
+      : defaultPostProcessingPrompts,
+  );
+  const [optionsOpen, setOptionsOpen] = React.useState(!!booking);
+  const [problem, setProblem] = React.useState("");
   const [busy, setBusy] = React.useState(false);
 
   const projects = useProjectOptions();
   const { prompts, agents } = usePostProcessingOptions();
 
-  const [startBot] = useMutation(MEETING_BOT_START);
+  const [startBot] = useMutation(booking ? MEETING_BOT_CONTROL : MEETING_BOT_START);
 
   const canStart =
     meetingUrl.trim().length > 0 &&
     !busy &&
+    (!booking ||
+      (meetingUrl.trim().startsWith("https://") &&
+        new Date(joinAt).getTime() >= Date.now() + 600000)) &&
     (joinMode === "now" || joinAt.length > 0) &&
     // Every post-processing row must be fully specified before we send it.
     postProcessingRowsComplete(ppRows);
@@ -149,32 +158,42 @@ export function MeetingComposer({
   const onStart = React.useCallback(async () => {
     if (!meetingUrl.trim()) return;
     setBusy(true);
+    setProblem("");
     try {
-      await startBot({
+      const { data } = await startBot({
         variables: {
+          ...(booking ? { id: booking.id, action: "EDIT" } : {}),
           input: {
+            ...(booking
+              ? { expectedUpdatedAt: booking.updatedAt }
+              : { bot_name: botName || null, notify_chat: notifyChat }),
             meeting_url: meetingUrl.trim(),
-            join_at:
-              joinMode === "schedule" && joinAt
-                ? new Date(joinAt).toISOString()
-                : null,
+            join_at: joinMode === "schedule" && joinAt ? new Date(joinAt).toISOString() : null,
             language: language === "auto" ? null : language,
             title: title || null,
-            bot_name: botName || null,
-            notify_chat: notifyChat,
             project_id: projectId || null,
             target_rights_mode: rightsMode,
             target_rbac_users: rbacUsers,
             target_rbac_roles: rbacRoles,
-            post_processing_prompts: ppRows.filter(
-              (r) => r.prompt_id && r.agent_id,
-            ),
+            post_processing_prompts: ppRows.filter((r) => r.prompt_id && r.agent_id),
           },
         },
       });
-      toast.success(t("toasts.meetingStarted"));
+      const job = booking ? data?.meetingBotControl : data?.meetingBotStart;
+      if (!job || job.status === "failed") throw new Error(t("toasts.meetingStartFailed"));
+      toast.success(t(booking ? "meeting.saved" : "toasts.meetingStarted"));
       onStarted();
     } catch (err: unknown) {
+      if (booking) {
+        setProblem(
+          t(
+            err instanceof Error && err.message.includes("MEETING_STATE_CHANGED")
+              ? "meeting.changed"
+              : "meeting.editFailed",
+          ),
+        );
+        return;
+      }
       toast.error(t("toasts.meetingStartFailed"), {
         description: err instanceof Error ? err.message : undefined,
       });
@@ -183,6 +202,7 @@ export function MeetingComposer({
     }
   }, [
     meetingUrl,
+    booking,
     startBot,
     joinMode,
     joinAt,
@@ -203,12 +223,12 @@ export function MeetingComposer({
   // sync with what Start would currently do.
   React.useEffect(() => {
     onPrimaryActionChange({
-      label: t("composer.startMeeting"),
+      label: t(booking ? "meeting.save" : "composer.startMeeting"),
       disabled: !canStart,
       busy,
       run: onStart,
     });
-  }, [canStart, busy, onStart, onPrimaryActionChange, t]);
+  }, [booking, canStart, busy, onStart, onPrimaryActionChange, t]);
 
   const projectName = projects.find((p) => p.id === projectId)?.name;
   const optionsSummary = [
@@ -223,6 +243,16 @@ export function MeetingComposer({
 
   return (
     <div className="space-y-4">
+      {problem && (
+        <p role="alert" className="text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+      {booking && (
+        <p className="text-sm text-muted-foreground">
+          {t("meeting.editHint", { zone: Intl.DateTimeFormat().resolvedOptions().timeZone })}
+        </p>
+      )}
       <div className="space-y-2">
         <Label htmlFor="meeting-url">{t("composer.meetingUrl")}</Label>
         <Input
@@ -269,19 +299,16 @@ export function MeetingComposer({
               <Label>{t("composer.joinTiming")}</Label>
               <div className="flex flex-wrap items-center gap-3">
                 <Select
+                  disabled={!!booking}
                   value={joinMode}
-                  onValueChange={(value) =>
-                    setJoinMode(value as "now" | "schedule")
-                  }
+                  onValueChange={(value) => setJoinMode(value as "now" | "schedule")}
                 >
                   <SelectTrigger className="w-40">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="now">{t("composer.joinNow")}</SelectItem>
-                    <SelectItem value="schedule">
-                      {t("composer.joinSchedule")}
-                    </SelectItem>
+                    <SelectItem value="schedule">{t("composer.joinSchedule")}</SelectItem>
                   </SelectContent>
                 </Select>
                 {joinMode === "schedule" && (
@@ -304,9 +331,7 @@ export function MeetingComposer({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="auto">
-                    {t("composer.autoDetect")}
-                  </SelectItem>
+                  <SelectItem value="auto">{t("composer.autoDetect")}</SelectItem>
                   {LANGUAGES.map((code) => (
                     <SelectItem key={code} value={code}>
                       {t(`lang.${code}`)}
@@ -325,7 +350,7 @@ export function MeetingComposer({
                 straight off the resolved setting (not the ON-by-default
                 seed above) so this is the literal truth, not the UX
                 default. */}
-            {recordersMayOverrideBot ? (
+            {booking ? null : recordersMayOverrideBot ? (
               <>
                 <div className="space-y-2">
                   <Label htmlFor="bot-name">{t("composer.botName")}</Label>
@@ -342,11 +367,7 @@ export function MeetingComposer({
                   <Label htmlFor="notify-chat" className="font-normal">
                     {t("composer.notifyChat")}
                   </Label>
-                  <Switch
-                    id="notify-chat"
-                    checked={notifyChat}
-                    onCheckedChange={setNotifyChat}
-                  />
+                  <Switch id="notify-chat" checked={notifyChat} onCheckedChange={setNotifyChat} />
                 </div>
               </>
             ) : (
@@ -370,9 +391,7 @@ export function MeetingComposer({
               <Label>{t("composer.project")}</Label>
               <Select
                 value={projectId || "none"}
-                onValueChange={(value) =>
-                  setProjectId(value === "none" ? "" : value)
-                }
+                onValueChange={(value) => setProjectId(value === "none" ? "" : value)}
               >
                 <SelectTrigger>
                   <SelectValue placeholder={t("composer.noProject")} />

@@ -14,7 +14,6 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
-import { UserContext } from "@/app/(application)/authenticated";
 import type { PageInfo } from "@/components/primitives/data-table";
 import { ConfigContext } from "@/components/shell/config-context";
 import { getToken } from "@/lib/api/client";
@@ -30,11 +29,8 @@ import {
   GET_PROJECT_AGENTS,
   GET_PROJECT_BY_ID,
   GET_PROJECTS,
-  GET_PROJECTS_BY_IDS,
-  GET_USER_FAVOURITE_PROJECTS,
   REMOVE_AGENT_SESSION_BY_ID,
   UPDATE_AGENT_SESSION_PROJECT,
-  UPDATE_USER_FAVOURITE_PROJECTS,
 } from "./queries";
 
 /** Legacy list window (project-nav.tsx:51) — now a visible "Load more" step. */
@@ -91,132 +87,7 @@ export function useProjectsIndex(search: string) {
   };
 }
 
-/* ------------------- favorites: ONE shared source of truth ------------------- */
-
-/**
- * Module-scoped favorites store shared by every `useFavoriteProjects`
- * instance. UserContext is a once-per-login server snapshot
- * (app/(application)/layout.tsx) with no setter and no Apollo backing, so
- * seeding component-local state from it made every hook instance diverge
- * after the first toggle — and the full-array UPDATE_USER_FAVOURITE_PROJECTS
- * write then silently wiped stars set elsewhere. All instances now read this
- * one store (index rows, the detail-header star and re-navigations always
- * agree); it is seeded from the snapshot, re-anchored to the backend on
- * mount (GET_USER_FAVOURITE_PROJECTS) and advanced by each toggle.
- */
-let favoriteIdsStore: string[] | null = null;
-let favoriteTogglesInFlight = 0;
-const favoriteStoreListeners = new Set<() => void>();
-
-function readFavoriteIdsStore(): string[] | null {
-  return favoriteIdsStore;
-}
-
-function writeFavoriteIdsStore(ids: string[]) {
-  favoriteIdsStore = ids;
-  favoriteStoreListeners.forEach((listener) => listener());
-}
-
-function subscribeFavoriteIdsStore(listener: () => void): () => void {
-  favoriteStoreListeners.add(listener);
-  return () => {
-    favoriteStoreListeners.delete(listener);
-  };
-}
-
-/**
- * Favorites (inventory 3-4): ids live in the shared module store above,
- * persisted via UPDATE_USER_FAVOURITE_PROJECTS. The full-array write is
- * always computed from the latest shared state (never a stale per-mount
- * seed), and a failed mutation reverts only the toggled project so a
- * concurrent successful toggle is never clobbered.
- */
-export function useFavoriteProjects() {
-  const { user } = React.useContext(UserContext);
-  const userId = user?.id;
-  const seed: string[] | undefined = user?.favourite_projects;
-
-  const storeIds = React.useSyncExternalStore(
-    subscribeFavoriteIdsStore,
-    readFavoriteIdsStore,
-    readFavoriteIdsStore,
-  );
-  // Until the store is first written, fall back to the login-time snapshot.
-  const favoriteIds = React.useMemo(
-    () => storeIds ?? seed ?? [],
-    [storeIds, seed],
-  );
-
-  // Re-anchor to the backend on mount: the snapshot can be stale (stars
-  // toggled in another tab — or before this page got its own store writes).
-  useQuery(GET_USER_FAVOURITE_PROJECTS, {
-    fetchPolicy: "network-only",
-    variables: { id: userId },
-    skip: !userId,
-    onCompleted: (result) => {
-      const server = result?.userById?.favourite_projects;
-      // Never clobber an optimistic toggle that is still in flight.
-      if (Array.isArray(server) && favoriteTogglesInFlight === 0) {
-        writeFavoriteIdsStore(server);
-      }
-    },
-  });
-
-  const { data, previousData, loading } = useQuery(GET_PROJECTS_BY_IDS, {
-    fetchPolicy: "cache-and-network",
-    variables: { ids: favoriteIds },
-    skip: favoriteIds.length === 0,
-  });
-
-  const [updateFavorites] = useMutation(UPDATE_USER_FAVOURITE_PROJECTS);
-
-  const toggleFavorite = React.useCallback(
-    async (projectId: string) => {
-      const base = readFavoriteIdsStore() ?? seed ?? [];
-      const removing = base.includes(projectId);
-      const next = removing
-        ? base.filter((id) => id !== projectId)
-        : [...base, projectId];
-      writeFavoriteIdsStore(next);
-      favoriteTogglesInFlight++;
-      try {
-        const { data: result } = await updateFavorites({
-          variables: { id: userId, favourite_projects: next },
-        });
-        const confirmed = result?.usersUpdateOne?.item?.favourite_projects;
-        // Adopt the server-confirmed array — unless a newer toggle is still
-        // in flight (its optimistic state supersedes this response).
-        if (Array.isArray(confirmed) && favoriteTogglesInFlight === 1) {
-          writeFavoriteIdsStore(confirmed);
-        }
-      } catch (mutationError) {
-        // Revert ONLY this project; concurrent toggles may have advanced the
-        // store since.
-        const current = readFavoriteIdsStore() ?? [];
-        writeFavoriteIdsStore(
-          removing
-            ? current.includes(projectId)
-              ? current
-              : [...current, projectId]
-            : current.filter((id) => id !== projectId),
-        );
-        throw mutationError;
-      } finally {
-        favoriteTogglesInFlight--;
-      }
-    },
-    [updateFavorites, userId, seed],
-  );
-
-  const fetched: ProjectRow[] =
-    data?.projectByIds ?? previousData?.projectByIds ?? [];
-  // Client filter keeps un-starring instant while the query catches up.
-  const favorites = fetched.filter((project) =>
-    favoriteIds.includes(project.id),
-  );
-
-  return { favoriteIds, favorites, loading, toggleFavorite };
-}
+export { useFavoriteProjects } from "@/hooks/use-favourite-projects";
 
 /** Detail load by id (inventory 15). */
 export function useProject(projectId: string | undefined) {

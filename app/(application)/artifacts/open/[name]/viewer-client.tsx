@@ -59,6 +59,8 @@ const AgentPanel = dynamic(() => import("./agent-panel").then((module) => module
 export type ViewerStatus = "ready" | "notFound" | "expired" | "noAccess" | "password" | "error";
 
 export interface ArtifactViewerProps {
+  displayTitle?: string;
+  description?: string;
   name: string;
   filename: string;
   authMode: "public" | "password" | "regular";
@@ -92,6 +94,8 @@ export interface ArtifactViewerProps {
 
 export function ArtifactViewer({
   name,
+  displayTitle,
+  description,
   filename,
   authMode,
   status,
@@ -328,7 +332,10 @@ export function ArtifactViewer({
           </Link>
         </Button>
         <div className="flex min-w-0 flex-1 items-center gap-2">
-          <span className="truncate font-medium">{name}</span>
+          <div className="min-w-0">
+            <h1 className="line-clamp-2 break-words text-sm font-medium [overflow-wrap:anywhere]" title={displayTitle || name}>{displayTitle || name}</h1>
+            {description && <p className="hidden truncate text-xs text-muted-foreground md:block" title={description}>{description}</p>}
+          </div>
           <Badge variant="secondary" className="hidden shrink-0 md:inline-flex">{t(type.labelKey)}</Badge>
         </div>
         <div className="flex shrink-0 items-center gap-1">
@@ -407,6 +414,7 @@ export function ArtifactViewer({
             initialSession={panelSession}
             initialMessages={panelSession ? initialMessages : []}
             artifactName={name}
+            artifactTitle={displayTitle || name}
             open
             onClose={closePanel}
             onWidthChange={onPanelWidthChange}
@@ -435,7 +443,7 @@ function AgentTrigger({ slots, onChoose }: { slots: ResolvedSlot[]; onChoose: (k
     return (
       <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={label} title={label} onClick={() => onChoose(only.key)}>
         <Bot aria-hidden="true" className="size-4 md:mr-1" />
-        <span className="hidden md:inline">{only.label}</span>
+        <span className="hidden max-w-48 truncate md:inline">{label}</span>
       </Button>
     );
   }

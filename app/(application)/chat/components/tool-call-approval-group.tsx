@@ -54,7 +54,8 @@ export const ToolCallApprovalGroup = ({
 }: ToolCallApprovalGroupProps) => {
   const t = useTranslations("chat");
 
-  const toolName = toolType.replace("tool-", "").replace(/_/g, " ");
+  const web = toolType === "tool-Internet_Search";
+  const toolName = web ? t("approval.web") : toolType.replace("tool-", "").replace(/_/g, " ");
   const summary = summarizeToolGroup(parts);
   const count = parts.length;
 
@@ -115,9 +116,9 @@ export const ToolCallApprovalGroup = ({
   const isSingle = pendingCount === 1;
 
   const visible = summary.inputSummaries
-    .filter((value): value is string => !!value)
-    .slice(0, VISIBLE_SUMMARIES);
-  const hiddenCount = count - visible.length;
+    .filter((value, i): value is string => !!value && (!web || parts[i]?.state === "approval-requested"))
+    .slice(0, web ? count : VISIBLE_SUMMARIES);
+  const hiddenCount = (web ? pendingCount : count) - visible.length;
 
   return (
     <Card className="mt-3 border-border bg-card">
@@ -134,7 +135,7 @@ export const ToolCallApprovalGroup = ({
                 : t("approval.groupTitle", { tool: toolName, count: pendingCount })}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              {isSingle
+              {web ? t("approval.scope") : isSingle
                 ? t("approval.description")
                 : t("approval.groupDescription", { count: pendingCount })}
             </p>
@@ -148,7 +149,7 @@ export const ToolCallApprovalGroup = ({
               {visible.map((value, index) => (
                 <li
                   key={`${value}-${index}`}
-                  className="truncate break-all font-mono text-xs text-muted-foreground"
+                  className={cn("break-all font-mono text-xs text-muted-foreground", !web && "truncate")}
                 >
                   {value}
                 </li>
@@ -174,8 +175,8 @@ export const ToolCallApprovalGroup = ({
             variant="outline"
             className="h-11 sm:h-9 sm:flex-1"
             onClick={() => {
-              respondToAll(true);
               onApproveForChat(toolType);
+              respondToAll(true);
             }}
           >
             {t("approval.allowForChat")}

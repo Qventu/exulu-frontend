@@ -35,6 +35,7 @@ import type { AgentSession } from "@/types/models/agent-session";
 import { useChatSession, type ChatSessionController } from "../hooks";
 import { useProgressRelay, useTurnProgress } from "../use-turn-progress";
 import { CHAT_COLUMN, useChatShell } from "./chat-shell";
+import { WebSearchNotice } from "./web-search-notice";
 import { ChatHeader } from "./chat-header";
 import { Composer } from "./composer";
 import { MemoryPanelContent } from "./memory-panel";
@@ -183,7 +184,8 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
         <ChatHeader controller={controller} />
 
         {/* Conversation — MessageColumn owns the scroll container (V2). */}
-        <MessageColumn controller={controller} />
+        <MessageColumn controller={controller} showSavedWork={!compact} />
+        <WebSearchNotice agent={agent} grants={controller.preApprovedTools} revoke={controller.revokePreApprovedTool} />
 
         {/* Item 37 — inline error alert, in-column at the shared width; raw
             error detail one level deeper behind a Details disclosure (L4). */}

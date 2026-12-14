@@ -53,7 +53,8 @@ export const ToolCallApproval = ({
     (part as { type: string }).type?.replace("tool-", "") || "command";
   // The demo shows German tool names (lib/demo/overlays.ts), as the tool
   // header does in message-column.tsx; the product keeps the spaced raw name.
-  const toolName = isDemoMode()
+  const web = rawToolName === "Internet_Search";
+  const toolName = web ? t("approval.web") : isDemoMode()
     ? toolLabel(rawToolName)
     : rawToolName.replace(/_/g, " ");
   // The id persisted for pre-approval — byte-identical to today's behavior
@@ -118,7 +119,7 @@ export const ToolCallApproval = ({
                 {t("approval.title", { tool: toolName })}
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                {t("approval.description")}
+                {t(web ? "approval.scope" : "approval.description")}
               </p>
             </div>
           </div>
@@ -127,7 +128,7 @@ export const ToolCallApproval = ({
           {isCreateProject ? (
             <CreateProjectApprovalSummary input={part.input} />
           ) : inputSummary && (
-            <p className="line-clamp-3 break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground">
+            <p className={cn("break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground", !web && "line-clamp-3")}>
               {inputSummary}
             </p>
           )}
@@ -145,8 +146,8 @@ export const ToolCallApproval = ({
                 variant="outline"
                 className="h-11 sm:h-9 sm:flex-1"
                 onClick={() => {
-                  addToolApprovalResponse({ id: approvalId, approved: true });
                   onApproveForChat(toolId);
+                  addToolApprovalResponse({ id: approvalId, approved: true });
                 }}
               >
                 {t("approval.allowForChat")}

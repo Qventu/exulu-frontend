@@ -74,7 +74,15 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
   const removeSkill = (id: string) => editor.setSkills(editor.skills.filter((s) => s.id !== id));
 
   const handleConfigUpdate = (toolId: string, value: any, name: string) => {
-    editor.setTools(editor.tools.map((t) => (t.id === toolId ? { ...t, config: t.config.map((c) => (c.name === name ? { ...c, variable: value } : c)) } : t)));
+    editor.setTools(editor.tools.map((tool) => {
+      if (tool.id !== toolId) return tool;
+      const config = tool.config ?? [];
+      // Tools saved before the switch existed do not have a row for it yet.
+      if (tool.id === "internet_search" && name === "automatic_web_search" && !config.some(c => c.name === name)) {
+        return {...tool, config: [...config, {name, type: "boolean" as const, variable: String(value)}]};
+      }
+      return {...tool, config: config.map(c => c.name === name ? {...c, variable:value} : c)};
+    }));
   };
 
   const renderConfigElement = (tool: ExuluTool, config: any[], update: (value: any, name: string) => void) =>
@@ -121,6 +129,7 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
     <section id="tools" className="scroll-mt-20 space-y-6">
       <div className="space-y-1">
         <h2 className="text-lg font-medium">{t("editor.sections.tools")}</h2>
+        <p className="max-w-prose text-sm text-muted-foreground">{t("editor.tools.guide")}</p>
         <p className="text-sm text-muted-foreground">{t("editor.tools.overview", { tools: enabledTools.length + orphanTools.length, skills: enabledSkills.length, agents: enabledAgents.length })}</p>
       </div>
 

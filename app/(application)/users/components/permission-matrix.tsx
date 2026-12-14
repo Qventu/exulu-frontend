@@ -99,6 +99,7 @@ export interface PermissionMatrixLabels {
   area: (key: PermissionAreaKey) => string;
   /** Per-area description shown in the info tooltip. */
   areaDescription: (key: PermissionAreaKey) => string;
+  agentEffect?: (level: PermissionLevel) => string;
   /** The "None" / "Read" / "Write" segmented control labels. */
   none: string;
   read: string;
@@ -152,7 +153,7 @@ export function PermissionMatrix({
           return (
             <div
               key={area}
-              className="flex min-h-11 items-center justify-between gap-3 rounded-md border bg-card px-3 py-2 md:min-h-0"
+              className="flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-md border bg-card px-3 py-2 md:min-h-0"
             >
               <div className="flex min-w-0 items-center gap-2">
                 <Icon
@@ -222,6 +223,11 @@ export function PermissionMatrix({
                   {labels.write}
                 </ToggleGroupItem>
               </ToggleGroup>
+              {area === "agents" && labels.agentEffect && (
+                <p aria-live="polite" className="w-full text-xs leading-relaxed text-muted-foreground">
+                  {labels.agentEffect(level)}
+                </p>
+              )}
             </div>
           );
         })}

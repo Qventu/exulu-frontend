@@ -31,6 +31,8 @@ import { EmptyState } from "@/components/primitives/empty-state";
 import { Toolbar } from "@/components/primitives/toolbar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { FavoriteToggle } from "@/components/primitives/favorite-toggle";
+import { toast } from "sonner";
 import { useFavouriteAgents } from "@/hooks/use-favourite-agents";
 import { resolveFavouriteAgents } from "@/lib/agents/favourites";
 import type { Agent } from "@/types/models/agent";
@@ -39,34 +41,55 @@ import { GET_AGENTS } from "../queries";
 
 const GRID = "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3";
 
-function AgentCard({ agent, onSelect }: { agent: Agent; onSelect: (agent: Agent) => void }) {
+type Stars = ReturnType<typeof useFavouriteAgents>;
+function AgentCard({
+  agent,
+  onSelect,
+  stars,
+}: {
+  agent: Agent;
+  stars: Stars;
+  onSelect: (agent: Agent) => void;
+}) {
+  const t = useTranslations("home.saved");
+  const pressed = stars.favouriteIds.includes(agent.id);
   return (
-    <button
-      type="button"
-      onClick={() => onSelect(agent)}
-      className="min-h-11 rounded-lg border bg-card p-4 text-left transition-colors duration-150 hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
-    >
-      <div className="flex items-start gap-3">
-        <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
-          <AgentVisual agent={agent} status="ready" className="size-12" />
-        </div>
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex items-center gap-2">
-            <p className="truncate font-medium">{agent.name}</p>
+    <div className="flex items-start rounded-lg border bg-card hover:border-primary/50">
+      <button
+        type="button"
+        onClick={() => onSelect(agent)}
+        className="min-h-11 min-w-0 flex-1 rounded-lg p-4 text-left transition-colors duration-150 hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+      >
+        <div className="flex items-start gap-3">
+          <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
+            <AgentVisual agent={agent} status="ready" className="size-12" />
           </div>
-          {agent.modelName && (
-            <Badge variant="secondary" className="max-w-full text-xs">
-              <span className="truncate">{agent.modelName}</span>
-            </Badge>
-          )}
-          {agent.description && (
-            <p className="line-clamp-2 text-sm text-muted-foreground">
-              {agent.description}
-            </p>
-          )}
+          <div className="min-w-0 flex-1 space-y-1">
+            <div className="flex items-center gap-2">
+              <p className="truncate font-medium">{agent.name}</p>
+            </div>
+            {agent.modelName && (
+              <Badge variant="secondary" className="max-w-full text-xs">
+                <span className="truncate">{agent.modelName}</span>
+              </Badge>
+            )}
+            {agent.description && (
+              <p className="line-clamp-2 text-sm text-muted-foreground">{agent.description}</p>
+            )}
+          </div>
         </div>
-      </div>
-    </button>
+      </button>
+      {stars.canFavorite && (
+        <FavoriteToggle
+          className="md:size-11"
+          pressed={pressed}
+          label={t(pressed ? "remove" : "add", { name: agent.name })}
+          onToggle={() => {
+            void stars.toggleFavourite(agent.id).catch(() => toast.error(t("error")));
+          }}
+        />
+      )}
+    </div>
   );
 }
 
@@ -75,12 +98,14 @@ function AgentSection({
   title,
   icon,
   agents,
+  stars,
   onSelect,
 }: {
   id: string;
   title: string;
   icon?: React.ReactNode;
   agents: Agent[];
+  stars: Stars;
   onSelect: (agent: Agent) => void;
 }) {
   return (
@@ -91,7 +116,7 @@ function AgentSection({
       </h2>
       <div className={GRID}>
         {agents.map((agent) => (
-          <AgentCard key={agent.id} agent={agent} onSelect={onSelect} />
+          <AgentCard stars={stars} key={agent.id} agent={agent} onSelect={onSelect} />
         ))}
       </div>
     </section>
@@ -116,15 +141,13 @@ export function AgentGrid({ onSelect, autoFocusSearch = false }: AgentGridProps)
     },
   });
 
-  const agents: Agent[] = React.useMemo(
-    () => data?.agentsPagination?.items || [],
-    [data],
-  );
+  const agents: Agent[] = React.useMemo(() => data?.agentsPagination?.items || [], [data]);
 
   // Starred agents, in star order, resolved against this very roster — the
   // grid only offers active agents, so a starred inactive one is simply not
   // here (no extra fetch; the ids are the shared store's).
-  const { favouriteIds } = useFavouriteAgents();
+  const stars = useFavouriteAgents();
+  const { favouriteIds } = stars;
   const favouriteAgents = React.useMemo(
     () => resolveFavouriteAgents(favouriteIds, [], agents),
     [favouriteIds, agents],
@@ -174,6 +197,7 @@ export function AgentGrid({ onSelect, autoFocusSearch = false }: AgentGridProps)
         !search && favouriteAgents.length > 0 ? (
           <div className="space-y-6">
             <AgentSection
+              stars={stars}
               id={favouritesId}
               title={t("chat.agentSelect.favourites")}
               icon={<Star aria-hidden="true" className="size-4" />}
@@ -181,6 +205,7 @@ export function AgentGrid({ onSelect, autoFocusSearch = false }: AgentGridProps)
               onSelect={onSelect}
             />
             <AgentSection
+              stars={stars}
               id={allId}
               title={t("chat.agentSelect.allAgents")}
               agents={agents}
@@ -190,7 +215,7 @@ export function AgentGrid({ onSelect, autoFocusSearch = false }: AgentGridProps)
         ) : (
           <div className={GRID}>
             {filteredAgents.map((agent) => (
-              <AgentCard key={agent.id} agent={agent} onSelect={onSelect} />
+              <AgentCard stars={stars} key={agent.id} agent={agent} onSelect={onSelect} />
             ))}
           </div>
         )
@@ -220,11 +245,7 @@ export function AgentGrid({ onSelect, autoFocusSearch = false }: AgentGridProps)
  * Exists because /chat/page.tsx is a server component and cannot pass an
  * onSelect function across the RSC boundary.
  */
-export function AgentGridNavigator({
-  autoFocusSearch,
-}: {
-  autoFocusSearch?: boolean;
-}) {
+export function AgentGridNavigator({ autoFocusSearch }: { autoFocusSearch?: boolean }) {
   const router = useRouter();
   return (
     <AgentGrid

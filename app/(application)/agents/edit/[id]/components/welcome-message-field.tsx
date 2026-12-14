@@ -47,6 +47,9 @@ export function WelcomeMessageField({
           <p className="text-sm text-muted-foreground">
             {t("editor.chatExperience.welcomeDescription")}
           </p>
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            {t("editor.chatExperience.guideHint")}
+          </p>
         </div>
         <Textarea
           id="agent-welcome-message"

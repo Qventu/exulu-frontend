@@ -90,7 +90,7 @@ function AccessBadge({ item }: { item: ArtifactListItem }) {
   const Icon = item.authMode === "public" ? Globe : item.authMode === "password" ? Lock : Users;
   const label = item.authMode === "public" ? t("accessPublic") : item.authMode === "password" ? t("accessPassword") : t("accessLogin");
   return (
-    <Badge variant="outline" className="gap-1 whitespace-nowrap">
+    <Badge variant="outline" className="max-w-full gap-1 whitespace-normal [overflow-wrap:anywhere]">
       <Icon aria-hidden="true" className="size-3" />
       {label}
     </Badge>
@@ -139,7 +139,8 @@ function RowDetail({ item, legacy, stale, owner, activeTag, actions }: Pick<Arti
   const modifiedBy = item.updatedByMe ? t("you") : item.updatedBy?.name;
 
   return (
-    <div className="flex flex-col gap-3 px-1 py-1">
+    <div className="flex flex-col gap-3 px-1 py-1 [overflow-wrap:anywhere]">
+      <p className="font-medium">{item.displayTitle}</p>
       {!legacy && (
         <p className="text-sm">
           <span className="text-muted-foreground">{t("usedBy")} </span>
@@ -200,7 +201,7 @@ function RowDetail({ item, legacy, stale, owner, activeTag, actions }: Pick<Arti
         </Detail>
       </dl>
       {item.type.kind === "template" ? (
-        <div className="flex flex-wrap gap-2 lg:hidden">
+        <div className="flex flex-wrap gap-2">
           <Button type="button" size="sm" variant="outline" onClick={() => actions.onDownload(item)}>
             <Download aria-hidden="true" className="mr-1.5 size-4" />
             {t("download")}
@@ -292,15 +293,16 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
           {canFavorite && <FavoriteToggle pressed={favorite} onToggle={onToggleFavorite} label={favorite ? t("unfavorite") : t("favorite")} />}
         </TableCell>
         <TableCell className="py-1.5 pl-1">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <div className="flex min-w-0 items-start gap-3">
+            <span className="library-symbol flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <Icon aria-hidden="true" className="size-4" />
             </span>
             <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex min-w-0 items-center gap-1.5">
+              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                 <Link
                   href={item.href}
-                  className={cn("truncate rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", !item.expired && "text-foreground")}
+                  title={item.displayTitle}
+                  className={cn("line-clamp-2 min-w-0 basis-full rounded-sm font-medium [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring", !item.expired && "text-foreground")}
                   aria-label={`${t("open")}: ${item.displayTitle}`}
                 >
                   {item.displayTitle}
@@ -338,7 +340,7 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
                 ) : null}
                 {item.type.fileKind === "app"
                   ? item.agentSlots.slice(0, 2).map((slot) => (
-                      <Badge key={slot.key} variant="outline" className="hidden h-5 max-w-36 shrink-0 gap-1 px-1.5 font-normal lg:inline-flex" title={t("usedByAgent", { name: slot.agentName ?? slot.key })}>
+                      <Badge key={slot.key} variant="outline" className="inline-flex h-5 max-w-full gap-1 px-1.5 font-normal" title={t("usedByAgent", { name: slot.agentName ?? slot.key })}>
                         <Bot aria-hidden="true" className="size-3 shrink-0" />
                         <span className="truncate">{slot.agentName ?? slot.key}</span>
                         <span className="sr-only">{t("agentBound")}</span>
@@ -346,7 +348,7 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
                     ))
                   : null}
                 {shownTags.length > 0 ? (
-                  <span className="hidden min-w-0 shrink-0 items-center gap-1 lg:flex">
+                  <span className="library-tags flex min-w-0 flex-wrap items-center gap-1">
                     {shownTags.map((tag) => (
                       <TagChip key={tag} tag={tag} active={activeTag === tag} onClick={() => actions.onTagClick(tag)} />
                     ))}
@@ -363,23 +365,24 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
                   </span>
                 ) : null}
               </div>
-              <div className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
                 {second ? <span className="truncate">{second.text}</span> : null}
-                <span className={cn("truncate md:hidden", second && "shrink-0")}>
-                  {second ? " · " : ""}
+                <span className="library-inline-type truncate">
                   {t(item.type.labelKey)}
                 </span>
+                <span className="library-inline-access [overflow-wrap:anywhere]">
+                  {t(item.authMode==="public"?"accessPublic":item.authMode==="password"?"accessPassword":"accessLogin")}
+                </span>
                 {stale ? (
-                  <span className="hidden shrink-0 items-center gap-1 md:inline-flex">
+                  <span className="inline-flex max-w-full items-center gap-1">
                     {second ? <span aria-hidden="true">·</span> : null}
                     <Clock aria-hidden="true" className="size-3" />
                     {t("stale")}
                   </span>
                 ) : null}
               </div>
-            </div>
             {template ? (
-              <div className="hidden shrink-0 items-center gap-1 lg:flex">
+              <div className="library-template mt-1 flex flex-wrap items-center gap-1">
                 <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => actions.onDownload(item)} aria-label={`${t("download")}: ${item.displayTitle}`}>
                   <Download aria-hidden="true" className="mr-1.5 size-4" />
                   {t("download")}
@@ -392,28 +395,29 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
                 ) : null}
               </div>
             ) : null}
+            </div>
           </div>
         </TableCell>
-        <TableCell className="hidden py-1.5 md:table-cell">
+        <TableCell className="library-type py-1.5">
           <Badge variant="secondary">{t(item.type.labelKey)}</Badge>
         </TableCell>
-        <TableCell className="hidden truncate py-1.5 text-sm lg:table-cell">{owner}</TableCell>
-        <TableCell className="hidden py-1.5 text-sm md:table-cell">
+        <TableCell className="library-owner truncate py-1.5 text-sm">{owner}</TableCell>
+        <TableCell className="library-date py-1.5 text-sm">
           <span className="block whitespace-nowrap tabular-nums text-muted-foreground">{formatDate(item.updatedAt)}</span>
           {modifiedBy ? <span className="block truncate text-xs text-muted-foreground">{modifiedBy}</span> : null}
         </TableCell>
         {!legacy && (
           <>
-            <TableCell className="hidden whitespace-nowrap py-1.5 text-sm text-muted-foreground lg:table-cell">
+            <TableCell className="library-usage truncate py-1.5 text-sm text-muted-foreground">
               {item.lastOpenedAt ? <RelativeTime date={item.lastOpenedAt} /> : t("neverOpened")}
             </TableCell>
-            <TableCell className="hidden py-1.5 text-right text-sm tabular-nums text-muted-foreground lg:table-cell">{item.opens30d ?? 0}</TableCell>
+            <TableCell className="library-usage truncate py-1.5 text-right text-sm tabular-nums text-muted-foreground">{item.opens30d ?? 0}</TableCell>
           </>
         )}
-        <TableCell className="hidden py-1.5 xl:table-cell">
+        <TableCell className="library-access py-1.5">
           <AccessBadge item={item} />
         </TableCell>
-        <TableCell data-row-ignore className="py-1.5 pl-0">
+        <TableCell data-row-ignore className="library-actions py-1.5 pl-0 pr-2">
           <div className="flex items-center justify-end">
             <Button type="button" variant="ghost" size="icon" className="hidden md:inline-flex" aria-label={`${t("copyLink")}: ${item.displayTitle}`} title={t("copyLink")} onClick={() => actions.onCopyLink(item)}>
               <Copy aria-hidden="true" className="size-4" />

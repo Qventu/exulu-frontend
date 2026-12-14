@@ -7,6 +7,7 @@
  * variable (VariableSelectionElement).
  */
 
+import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { RerankerSelector } from "@/components/reranker-selector";
@@ -37,11 +38,23 @@ export function ToolConfigurationElement({
   config,
   variables,
 }: ToolConfigurationElementProps) {
+  const t = useTranslations("agents.editor.tools");
   return (
     <>
       {tool.config?.map((configItem, configIndex) => {
         const configEntry = config.find((c) => c.name === configItem.name);
         const currentValue = configEntry?.variable ?? "";
+
+        if (tool.id === "internet_search" && configItem.name === "automatic_web_search" && configItem.type === "boolean") {
+          return <div key={configItem.name} className="space-y-2 rounded-md border p-3">
+            <label className="flex items-center justify-between gap-3 text-sm font-medium">
+              {t("automaticSearch")}
+              <Switch aria-label={t("automaticSearch")} checked={currentValue === "true" || currentValue === true}
+                onCheckedChange={value => update(String(value),configItem.name)} />
+            </label>
+            <p className="text-xs leading-relaxed text-muted-foreground">{t("automaticSearchHint")}</p>
+          </div>;
+        }
 
         if (configItem.name === "reranker") {
           return (

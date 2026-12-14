@@ -160,6 +160,16 @@
         "successDescription": "Password has been reset for {email}.",
         "failedTitle": "Couldn't reset password",
         "failedDescription": "Please try again."
+      },
+      "agentPreview": {
+        "show": "Check agent access",
+        "close": "Hide agent access",
+        "retry": "Couldn’t load access. Try again",
+        "scope": "Saved role, team and sharing settings for workspace agents. Tools and knowledge sources may have their own permissions.",
+        "empty": "No workspace agents visible with these permissions.",
+        "use": "Can chat",
+        "inactive": "Inactive",
+        "configure": "Can configure"
       }
     },
     "roles": {
@@ -196,7 +206,12 @@
         "none": "None",
         "read": "Read",
         "write": "Write",
-        "infoLabel": "About this area"
+        "infoLabel": "About this area",
+        "agentsEffect": {
+          "none": "No agent access through this role. Check the user’s effective access before changing it.",
+          "read": "View and use shared agents. Check the agent’s sharing settings and tool and knowledge access separately. Memory follows the agent’s own policy.",
+          "write": "Also create agents and change configurations where the agent’s own permissions allow it. Using a shared agent alone requires only Read."
+        }
       },
       "confirmDeleteTitle": "Delete role?",
       "confirmDeleteDescription": "The role \"{name}\" will be deleted permanently. Members of this role keep their accounts but lose its grants. This cannot be undone.",
@@ -572,7 +587,8 @@
         "welcomeDescription": "Shown when the agent is first loaded in chat. Write it in English: it is the default, used for English and for any language without a version below.",
         "welcomeLabel": "Welcome message",
         "welcomeTranslationsDescription": "Optional. Readers using one of these languages see this version instead of the default.",
-        "welcomeTranslationsLabel": "Language versions"
+        "welcomeTranslationsLabel": "Language versions",
+        "guideHint": "For a guided workflow, include a link to the current guide, its owner and the date of the last verified run. Repeat this in each language."
       },
       "developer": {
         "curlLabel": "curl",
@@ -892,7 +908,8 @@
         "newPerWeek": "New memories per week",
         "lastWeeks": "Last 6 weeks",
         "noUsageYet": "No answers have used memories yet.",
-        "conflictsLine": "Possible conflicts"
+        "conflictsLine": "Possible conflicts",
+        "policyGuide": "Retrieval brings relevant saved information into the conversation. Saving a new memory is a separate decision. Check who can see it before accepting a proposed save."
       },
       "notFoundDescription": "This agent could not be loaded. It may have been deleted, or you may not have access.",
       "notFoundTitle": "Agent not found",
@@ -990,7 +1007,11 @@
         "pickerNoResults": "Nothing matches.",
         "pickerAlreadyEnabled": "Enabled",
         "pickerSelected": "{selected} selected · {addable} available",
-        "pickerAdd": "Add {count}"
+        "pickerAdd": "Add {count}",
+        "automaticSearch": "Web search without asking",
+        "automaticSearchHint": "When on, this agent can send search queries to Perplexity for everyone who uses it. Other tool and memory approvals are unchanged. Turn it off and save to restore prompts for unapproved searches.",
+        "guide": "Give an agent a task. Add searchable records such as a product catalogue under Knowledge. A skill describes a repeatable procedure and can include reference files. A tool performs an action, such as a web search.",
+        "authorSkills": "Create and edit skills"
       },
       "unsavedChanges": "Unsaved changes to this agent",
       "sessionOptimization": {
@@ -1536,7 +1557,14 @@
         "files": "Files",
         "noFiles": "No files",
         "private": "The project is only visible to you at first."
-      }
+      },
+      "web": "Web search",
+      "scope": "Search queries go to Perplexity. Allowing this chat also covers future searches in this chat in this browser, until you revoke it.",
+      "enabled": "Web search allowed for this chat in this browser",
+      "auto": "This agent can send searches to Perplexity without asking.",
+      "revoke": "Revoke",
+      "onceOnly": "Couldn’t save your choice in this browser. Only the current request is approved.",
+      "revokeFailed": "Couldn’t revoke permission. Check your browser storage before continuing."
     },
     "attach": {
       "addKnowledge": "Add knowledge",
@@ -1802,7 +1830,8 @@
       "switchAgentDescription": "Choose an agent to start a new chat with.",
       "switchAgentTitle": "Switch agent",
       "title": "Chat history",
-      "untitled": "Untitled chat"
+      "untitled": "Untitled chat",
+      "waiting": "Waiting for approval"
     },
     "imageGen": {
       "confirmDeleteStyle": "Confirm delete",
@@ -2929,7 +2958,7 @@
       "emptyDescription": "Your recent conversations will appear here.",
       "emptyTitle": "No conversations yet",
       "error": "Your recent conversations could not be loaded.",
-      "title": "Pick up where you left off",
+      "title": "Recent chats",
       "untitled": "Untitled conversation"
     },
     "vitals": {
@@ -2943,6 +2972,30 @@
       "title": "Last 24 hours",
       "tokens": "Tokens",
       "vsAvg": "vs 7-day avg: {value}"
+    },
+    "saved": {
+      "title": "Favourites",
+      "browse": "Find work",
+      "hide": "Done",
+      "intro": "Use the star to save work here for next time.",
+      "artifacts": "Browse artifacts",
+      "agents": "Choose an agent",
+      "projects": "Open a project",
+      "more": "Show all ({count})",
+      "less": "Show less",
+      "action": "Start chat",
+      "add": "Add {name} to favourites",
+      "remove": "Remove {name} from favourites",
+      "removed": "Removed {name} from favourites",
+      "undo": "Undo",
+      "error": "Couldn’t save favourites. Try again.",
+      "load": "Couldn’t load favourites.",
+      "retry": "Try again",
+      "activity": "Activity",
+      "shortcut": "Saved work",
+      "legacy": "Only the first 500 artifacts are available here.",
+      "open": "Open",
+      "configure": "Configure"
     }
   },
   "keys": {
@@ -5972,6 +6025,32 @@
       "recording": "Recording {time}",
       "finishing": "Finishing…",
       "back": "Back to the recording"
+    },
+    "meeting": {
+      "edit": "Edit booking",
+      "save": "Save changes",
+      "saved": "Booking updated",
+      "cancel": "Cancel attendance",
+      "cancelHint": "The Notetaker will not join. This does not cancel the meeting.",
+      "cancelled": "Attendance cancelled",
+      "leave": "Remove Notetaker",
+      "stop": "Stop recording",
+      "stopHint": "The bot leaves permanently. The meeting continues and any captured recording goes to review. Wait for confirmation before discussing private topics.",
+      "pending": "Departure requested. Wait for confirmation before discussing private topics.",
+      "check": "Check status",
+      "ended": "Bot has left the meeting",
+      "unconfirmed": "Departure not confirmed. Check the participant list and ask the host to remove the bot if necessary.",
+      "editHint": "Use local time ({zone}). Both start times must be at least ten minutes away. This only changes the bot booking.",
+      "editFailed": "The change is unconfirmed. Check the link, time and status before trying again.",
+      "changed": "The booking has changed or the bot is joining. Reopen the booking to see its current status.",
+      "cancelFailed": "Cancellation unconfirmed. The bot may still join. Check the booking again.",
+      "live": "Recording in progress",
+      "joining": "Joining meeting",
+      "waiting": "In the waiting room",
+      "idle": "In the meeting, not recording",
+      "unknown": "Awaiting bot status",
+      "scheduled": "Scheduled for {date}",
+      "close": "Close"
     }
   },
   "variables": {
@@ -6407,7 +6486,8 @@
     "bulkSharingPasswordHint": "All selected artifacts get this password.",
     "bulkSharingSave": "Apply",
     "bulkDeleteTitle": "Delete {count, plural, one {# artifact} other {# artifacts}}?",
-    "bulkDeleteDescription": "Their share links stop working for everyone. The files themselves stay in storage. If you only want them out of the list, archive them instead."
+    "bulkDeleteDescription": "Their share links stop working for everyone. The files themselves stay in storage. If you only want them out of the list, archive them instead.",
+    "sortMenu": "Sort by"
   },
   "sessionOptimization": {
     "title": "Session optimization",

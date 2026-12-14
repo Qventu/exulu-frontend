@@ -318,6 +318,7 @@ export function MemorySection({ editor, refs }: EditorSectionProps) {
       <div className="space-y-1">
         <p className="text-sm font-medium">{t("editor.memory.howTitle", { agent: agentName })}</p>
         <p className="text-xs text-muted-foreground">{t("editor.memory.howHint")}</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">{t("editor.memory.policyGuide")}</p>
       </div>
       {/* Primary switch: the ONE place memory retrieval is turned on. */}
       <SettingRow htmlFor="memory-retrieval-enabled" label={t("editor.memory.retrievalLabel")} description={t("editor.memory.retrievalHint", { agent: agentName })}>

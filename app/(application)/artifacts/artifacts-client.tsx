@@ -169,7 +169,7 @@ export function ArtifactsClient() {
   const archiveEmpty = view.scope === "archive" && view.total === 0;
 
   return (
-    <PageShell>
+    <PageShell className="max-w-[96rem]">
       <PageHeader
         title={t("title")}
         description={t("description")}

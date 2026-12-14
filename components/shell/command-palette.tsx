@@ -37,7 +37,13 @@ import { useTheme } from "next-themes";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { GROUP_I18N_KEYS, activeEntryFor, visibleEntries, type NavConfig, type NavEntry } from "@/components/shell/nav-config";
+import {
+  GROUP_I18N_KEYS,
+  activeEntryFor,
+  visibleEntries,
+  type NavConfig,
+  type NavEntry,
+} from "@/components/shell/nav-config";
 import { useLanguage } from "@/components/shell/language-provider";
 import { ShimmeringText } from "@/components/primitives/shimmering-text";
 import {
@@ -59,7 +65,8 @@ import {
   PALETTE_SEARCH_PROMPTS,
   PALETTE_SEARCH_SKILLS,
 } from "@/lib/graphql/operations/palette";
-import type { RightsUser } from "@/lib/rights";
+import { useSharedArtifacts } from "@/hooks/use-shared-artifacts";
+import { can, type RightsUser } from "@/lib/rights";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------------ */
@@ -93,9 +100,7 @@ function readRecentPageIds(): string[] {
   try {
     const raw = window.localStorage.getItem(RECENT_PAGES_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    return Array.isArray(parsed)
-      ? parsed.filter((id): id is string => typeof id === "string")
-      : [];
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
   } catch {
     // localStorage unavailable (private mode, SSR) — recents silently off.
     return [];
@@ -105,10 +110,7 @@ function readRecentPageIds(): string[] {
 function pushRecentPageId(id: string): void {
   try {
     const next = [id, ...readRecentPageIds().filter((prev) => prev !== id)];
-    window.localStorage.setItem(
-      RECENT_PAGES_KEY,
-      JSON.stringify(next.slice(0, RECENT_PAGES_MAX)),
-    );
+    window.localStorage.setItem(RECENT_PAGES_KEY, JSON.stringify(next.slice(0, RECENT_PAGES_MAX)));
   } catch {
     // Ignore quota/availability errors — recents are a nicety, not a feature.
   }
@@ -153,11 +155,14 @@ const LOCALE_NAME_KEYS: Partial<Record<Locale, string>> = {
 };
 
 interface PaletteNamedItem {
+  active?: boolean;
+  canConfigure?: boolean;
   id: string;
   name?: string | null;
 }
 
 interface PaletteSessionItem {
+  waiting_for_approval?: boolean | null;
   id: string;
   title?: string | null;
   /** Owning agent id — sessions live at /chat/{agent}/{id}. */
@@ -246,10 +251,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   }, [term]);
 
   /* ---- RBAC-visible entries (single source of truth, §1) ---- */
-  const visible = React.useMemo(
-    () => (user ? visibleEntries(user, config) : []),
-    [user, config],
-  );
+  const visible = React.useMemo(() => (user ? visibleEntries(user, config) : []), [user, config]);
   const visibleById = React.useMemo(
     () => new Map(visible.map((entry) => [entry.id, entry])),
     [visible],
@@ -272,18 +274,13 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   /* ---- matching for static groups (cmdk filter is off: results mix
          async server data with client items, so we filter ourselves) ---- */
   const matches = React.useCallback(
-    (label: string) =>
-      term === "" || label.toLocaleLowerCase().includes(term.toLocaleLowerCase()),
+    (label: string) => term === "" || label.toLocaleLowerCase().includes(term.toLocaleLowerCase()),
     [term],
   );
 
-  const entryLabel = React.useCallback(
-    (entry: NavEntry) => t(entry.i18nKey),
-    [t],
-  );
+  const entryLabel = React.useCallback((entry: NavEntry) => t(entry.i18nKey), [t]);
   const entryGroupLabel = React.useCallback(
-    (entry: NavEntry) =>
-      entry.group === "top" ? null : t(GROUP_I18N_KEYS[entry.group]),
+    (entry: NavEntry) => (entry.group === "top" ? null : t(GROUP_I18N_KEYS[entry.group])),
     [t],
   );
 
@@ -305,8 +302,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   });
   const recentSessions: PaletteSessionItem[] = (
     term === ""
-      ? ((recentSessionsQuery.data?.agent_sessionsPagination?.items ??
-          []) as PaletteSessionItem[])
+      ? ((recentSessionsQuery.data?.agent_sessionsPagination?.items ?? []) as PaletteSessionItem[])
       : []
   ).filter((session) => Boolean(session.agent));
 
@@ -314,9 +310,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   const navigateEntries = React.useMemo(
     () =>
       visible.filter((entry) =>
-        entry.route !== null
-          ? true
-          : entry.id === "send-feedback" && Boolean(onSendFeedback),
+        entry.route !== null ? true : entry.id === "send-feedback" && Boolean(onSendFeedback),
       ),
     [visible, onSendFeedback],
   );
@@ -341,9 +335,11 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   const nameFilter = [{ name: { contains: debounced } }];
   const searchVariables = { page: 1, limit: SEARCH_PAGE_SIZE, filters: nameFilter };
 
+  const artifactsSearch = useSharedArtifacts(searching && visibleById.has("artifacts"));
   const agentsSearch = useQuery(PALETTE_SEARCH_AGENTS, {
+    fetchPolicy: "no-cache",
     skip: !searching || !visibleById.has("agents"),
-    variables: searchVariables,
+    variables: { search: debounced },
   });
   const sessionsSearch = useQuery(PALETTE_CHAT_SESSIONS, {
     skip: !searching || !visibleById.has("chat"),
@@ -372,6 +368,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   const searchPending =
     term.length >= SEARCH_MIN_CHARS &&
     (debouncing ||
+      artifactsSearch.loading ||
       agentsSearch.loading ||
       sessionsSearch.loading ||
       projectsSearch.loading ||
@@ -387,9 +384,8 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   }
 
   const searchGroups: SearchGroupView[] = [];
-  if (searching && !searchPending) {
-    const named = (data: { items?: PaletteNamedItem[] } | undefined) =>
-      data?.items ?? [];
+  if (searching && !debouncing) {
+    const named = (data: { items?: PaletteNamedItem[] } | undefined) => data?.items ?? [];
     const pushGroup = (
       key: string,
       ownerId: string,
@@ -402,26 +398,51 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
       }
     };
 
+    const needle = debounced.toLocaleLowerCase();
+    const matches = artifactsSearch.items.filter(
+      (item) =>
+        !item.archived &&
+        !item.expired &&
+        [item.displayTitle, item.name].some((value) => value.toLocaleLowerCase().includes(needle)),
+    );
+    const artifacts = matches.slice(0, SEARCH_PAGE_SIZE).map((item) => ({
+      id: item.id,
+      label: `${item.displayTitle} · ${t("artifacts." + item.type.labelKey)} · ${t("home.saved.open")}`,
+      href: item.href,
+    }));
+    if (artifactsSearch.error || artifactsSearch.legacy || matches.length > SEARCH_PAGE_SIZE) {
+      artifacts.push({ id: "library", label: t("home.saved.artifacts"), href: "/artifacts" });
+    }
+    pushGroup(
+      "artifacts",
+      "artifacts",
+      t("navigation.artifacts") + (artifactsSearch.legacy ? " · " + t("home.saved.legacy") : ""),
+      artifacts,
+    );
+    const agents: PaletteNamedItem[] = agentsSearch.data?.agentAccessPreview ?? [];
     pushGroup(
       "agents",
       "agents",
       t("palette.search.agents"),
-      named(agentsSearch.data?.agentsPagination).map((item) => ({
-        id: item.id,
-        label: item.name ?? item.id,
-        href: `/agents/edit/${item.id}`,
-      })),
+      agents
+        .filter((item) => item.active)
+        .map((item) => ({
+          id: item.id,
+          label: `${item.name ?? item.id} · ${t("home.saved.action")}`,
+          href: `/chat/${item.id}/new`,
+        })),
     );
     pushGroup(
       "sessions",
       "chat",
       t("palette.search.chatSessions"),
-      ((sessionsSearch.data?.agent_sessionsPagination?.items ??
-        []) as PaletteSessionItem[])
+      ((sessionsSearch.data?.agent_sessionsPagination?.items ?? []) as PaletteSessionItem[])
         .filter((item) => Boolean(item.agent))
         .map((item) => ({
           id: item.id,
-          label: item.title || t("palette.untitledSession"),
+          label:
+            (item.title || t("palette.untitledSession")) +
+            (item.waiting_for_approval ? " · " + t("chat.history.waiting") : ""),
           href: `/chat/${item.agent}/${item.id}`,
         })),
     );
@@ -431,10 +452,24 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
       t("palette.search.projects"),
       named(projectsSearch.data?.projectsPagination).map((item) => ({
         id: item.id,
-        label: item.name ?? item.id,
+        label: `${item.name ?? item.id} · ${t("home.saved.open")}`,
         href: `/projects/${item.id}`,
       })),
     );
+    if (user && can(user, { area: "agents", level: "write" })) {
+      pushGroup(
+        "configure",
+        "agents",
+        t("home.saved.configure"),
+        agents
+          .filter((item) => item.canConfigure)
+          .map((item) => ({
+            id: item.id,
+            label: `${item.name ?? item.id} · ${t("home.saved.configure")}`,
+            href: `/agents/edit/${item.id}`,
+          })),
+      );
+    }
     pushGroup(
       "prompts",
       "prompts",
@@ -452,9 +487,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
       ((contextsSearch.data?.contexts?.items ?? []) as PaletteNamedItem[])
         // The contexts resolver has no filter args — substring-match here.
         .filter((item) =>
-          (item.name ?? "")
-            .toLocaleLowerCase()
-            .includes(debounced.toLocaleLowerCase()),
+          (item.name ?? "").toLocaleLowerCase().includes(debounced.toLocaleLowerCase()),
         )
         .slice(0, SEARCH_PAGE_SIZE)
         .map((item) => ({
@@ -551,9 +584,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
               placeholder={t("palette.placeholder")}
             />
             <CommandList className="max-h-[min(420px,60dvh)]">
-              {!searchPending ? (
-                <CommandEmpty>{t("palette.empty")}</CommandEmpty>
-              ) : null}
+              {!searchPending ? <CommandEmpty>{t("palette.empty")}</CommandEmpty> : null}
 
               {showRecent ? (
                 <CommandGroup heading={t("palette.groups.recent")}>
@@ -574,15 +605,31 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
                         value={`recent-session-${session.id}`}
                         icon={chatIcon}
                         label={session.title || t("palette.untitledSession")}
-                        suffix={suffixFor(t("palette.search.chatSessions"), t)}
-                        onSelect={() =>
-                          navigateTo(`/chat/${session.agent}/${session.id}`)
+                        suffix={
+                          session.waiting_for_approval
+                            ? t("chat.history.waiting")
+                            : suffixFor(t("palette.search.chatSessions"), t)
                         }
+                        onSelect={() => navigateTo(`/chat/${session.agent}/${session.id}`)}
                       />
                     ) : null,
                   )}
                 </CommandGroup>
               ) : null}
+
+              {searchGroups.map((group) => (
+                <CommandGroup key={`search-${group.key}`} heading={group.heading}>
+                  {group.items.map((item) => (
+                    <PaletteRow
+                      key={`search-${group.key}-${item.id}`}
+                      value={`search-${group.key}-${item.id}`}
+                      icon={group.icon}
+                      label={item.label}
+                      onSelect={() => navigateTo(item.href)}
+                    />
+                  ))}
+                </CommandGroup>
+              ))}
 
               {filteredNavigate.length > 0 ? (
                 <CommandGroup heading={t("palette.groups.navigate")}>
@@ -619,11 +666,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
 
               {searchPending ? (
                 <CommandGroup heading={t("palette.groups.search")}>
-                  <div
-                    role="status"
-                    aria-live="polite"
-                    className="flex flex-col"
-                  >
+                  <div role="status" aria-live="polite" className="flex flex-col">
                     {Array.from({ length: 3 }, (_, index) => (
                       <div
                         key={index}
@@ -631,13 +674,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
                         className="flex h-9 items-center px-2 text-sm"
                       >
                         {reducedMotion ? (
-                          <span
-                            className={
-                              index === 0
-                                ? "text-muted-foreground"
-                                : "invisible"
-                            }
-                          >
+                          <span className={index === 0 ? "text-muted-foreground" : "invisible"}>
                             {t("palette.searching")}
                           </span>
                         ) : (
@@ -652,20 +689,6 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
                   </div>
                 </CommandGroup>
               ) : null}
-
-              {searchGroups.map((group) => (
-                <CommandGroup key={`search-${group.key}`} heading={group.heading}>
-                  {group.items.map((item) => (
-                    <PaletteRow
-                      key={`search-${group.key}-${item.id}`}
-                      value={`search-${group.key}-${item.id}`}
-                      icon={group.icon}
-                      label={item.label}
-                      onSelect={() => navigateTo(item.href)}
-                    />
-                  ))}
-                </CommandGroup>
-              ))}
 
               {filteredPreferences.length > 0 ? (
                 <CommandGroup heading={t("palette.groups.preferences")}>
@@ -693,10 +716,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
 /* ------------------------------------------------------------------ */
 
 /** "— {group}" muted suffix ("Variables — Administration", §4). */
-function suffixFor(
-  group: string | null,
-  t: ReturnType<typeof useTranslations>,
-): string | null {
+function suffixFor(group: string | null, t: ReturnType<typeof useTranslations>): string | null {
   return group === null ? null : t("palette.inGroup", { group });
 }
 
@@ -717,9 +737,7 @@ function PaletteRow({
     <CommandItem value={value} onSelect={onSelect} className="gap-2">
       <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="truncate">{label}</span>
-      {suffix ? (
-        <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span>
-      ) : null}
+      {suffix ? <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span> : null}
     </CommandItem>
   );
 }

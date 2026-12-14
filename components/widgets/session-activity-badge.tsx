@@ -63,6 +63,14 @@ export function SessionActivityBadge({
     );
   }
 
+  if (activity === "waiting") {
+    return (
+      <span className={cn(ROW, "text-primary", className)} title={t("history.waiting")}>
+        <span className="truncate">{t("history.waiting")}</span>
+      </span>
+    );
+  }
+
   if (activity === "unread") {
     return (
       <span className={cn(ROW, className)}>

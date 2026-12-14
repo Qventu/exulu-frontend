@@ -3,8 +3,7 @@
  * queries/queries.ts (codebase-structure §4 Wave 2: the feature stops
  * importing the monolith; the monolith itself shrinks in the Tail phase).
  *
- * Backend contract is untouched: same operations, same variables, same
- * selection sets as the monolith copies.
+ * Meeting controls share the job fields to refresh the same Apollo row.
  */
 import { gql } from "@apollo/client";
 
@@ -38,6 +37,14 @@ const TRANSCRIPTION_JOB_FIELDS = `
   video_s3key
   chunk_count
   last_chunk_at
+`;
+
+export const MEETING_BOT_CONTROL = gql`
+  mutation MeetingBotControl($id: ID!, $action: MeetingBotAction!, $input: MeetingEditInput) {
+    meetingBotControl(id: $id, action: $action, input: $input) {
+      ${TRANSCRIPTION_JOB_FIELDS}
+    }
+  }
 `;
 
 export const GET_TRANSCRIPTION_JOBS = gql`

@@ -127,7 +127,7 @@ export function AgentToolCard({
               <div className="flex-1 min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h4 className="text-base font-medium capitalize">
-                    {tool.name?.replace(/_/g, " ")}
+                    {tool.id === "skill_author" ? t("editor.tools.authorSkills") : tool.name?.replace(/_/g, " ")}
                   </h4>
 
                   <Badge
@@ -295,7 +295,7 @@ export function AgentToolCard({
                         </div>
                         <div>
                           <SheetTitle className="capitalize">
-                            {tool.name?.replace(/_/g, " ")}
+                            {tool.id === "skill_author" ? t("editor.tools.authorSkills") : tool.name?.replace(/_/g, " ")}
                           </SheetTitle>
                           <div className="mt-1 flex items-center gap-2">
                             <Badge
@@ -365,7 +365,7 @@ export function AgentToolCard({
                   <Sheet open={drillOpen} onOpenChange={setDrillOpen}>
                     <SheetContent className="w-full overflow-y-auto sm:max-w-[540px]">
                       <SheetHeader>
-                        <SheetTitle>{tool.name?.replace(/_/g, " ")}</SheetTitle>
+                        <SheetTitle>{tool.id === "skill_author" ? t("editor.tools.authorSkills") : tool.name?.replace(/_/g, " ")}</SheetTitle>
                         <SheetDescription>
                           {t("editor.tools.subAgentSheetDescription")}
                         </SheetDescription>

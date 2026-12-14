@@ -21,6 +21,7 @@
 
 import { readToolProgress } from "@/components/tool-progress";
 import { ToolProgressBar } from "@/components/ai-elements/tool-progress";
+import { SavedWorkDialog } from "./saved-work-dialog";
 import { isDemoMode } from "@/lib/demo/flag";
 import { toolLabel } from "@/lib/demo/overlays";
 import type {
@@ -98,6 +99,7 @@ export interface MessageColumnProps {
    *  receive a usable nonce flow, and the public page keeps the JWT
    *  server-side so a submit could not authenticate anyway). */
   guestMode?: boolean;
+  showSavedWork?: boolean;
 }
 
 /**
@@ -389,7 +391,7 @@ export function makeClaimCheck(claimChecks: Record<string, ClaimCheckState>, gue
   return ClaimCheckForColumn;
 }
 
-export function MessageColumn({ controller, guestMode = false }: MessageColumnProps) {
+export function MessageColumn({ controller, guestMode = false, showSavedWork = false }: MessageColumnProps) {
   const t = useTranslations("chat");
   const { user } = useContext(UserContext);
   const { agent, messages, status, catchingUp } = controller;
@@ -499,7 +501,7 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
     <SessionProjectContext.Provider value={controller.session?.project ?? ""}>
       <Conversation data-demo-id="chat-messages">
         {isEmpty && (
-          <div className="flex size-full items-center justify-center overflow-y-hidden">
+          <div className="flex size-full items-center justify-center overflow-y-auto">
             <div
               className={cn(
                 CHAT_COLUMN,
@@ -535,6 +537,7 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
                   className="py-0"
                 />
               )}
+              {showSavedWork && !guestMode && !catchingUp && !isDemoMode() && !controller.session?.id && <SavedWorkDialog />}
             </div>
           </div>
         )}

@@ -213,6 +213,7 @@ export const GET_AGENT_SESSIONS = gql`
         rights_mode
         session_items
         generating_since
+        waiting_for_approval
         last_answer_at
         last_seen_at
         RBAC {

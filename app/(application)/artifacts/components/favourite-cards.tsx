@@ -58,7 +58,7 @@ function FavouriteCard({ item, canFavorite, onUnfavorite }: CardProps) {
         className="flex min-w-0 flex-1 flex-col after:absolute after:inset-0 after:rounded-lg focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2"
       >
         <ArtifactPreview item={item} className="border-b" />
-        <span className="flex min-w-0 items-start gap-2 p-3 pr-12">
+        <span className="flex min-w-0 items-start gap-2 p-3 pr-14">
           <Icon
             aria-hidden="true"
             className="mt-0.5 size-4 shrink-0 text-muted-foreground"
@@ -66,7 +66,7 @@ function FavouriteCard({ item, canFavorite, onUnfavorite }: CardProps) {
           <span className="min-w-0 flex-1">
             <span
               className={cn(
-                "block truncate text-sm font-medium",
+                "line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]",
                 !item.expired && "text-foreground",
               )}
             >
@@ -85,7 +85,7 @@ function FavouriteCard({ item, canFavorite, onUnfavorite }: CardProps) {
       </Link>
       {canFavorite ? (
         <FavoriteToggle
-          className="absolute bottom-2 right-2 z-10"
+          className="absolute bottom-2 right-1 z-10"
           pressed
           label={t("unfavorite")}
           onToggle={() => onUnfavorite(item.name)}
