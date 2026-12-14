@@ -6427,7 +6427,9 @@
     "tokens": "{amount} Tokens",
     "groups": {
       "search": "Suchergebnisse",
-      "alwaysOn": "Immer aktiv"
+      "alwaysOn": "Immer aktiv",
+      "history": "Verlauf",
+      "auxiliary": "Hilfsaufrufe"
     },
     "measures": {
       "dedupe_search_hits": {
@@ -6447,6 +6449,19 @@
       "stable_prompt": {
         "label": "Stabiler Prompt für das Caching des Anbieters",
         "description": "Senkt die Kosten über den Cache des Anbieters, nicht durch weniger Tokens. Darum gibt es keine Token-Angabe."
+      },
+      "old_tool_outputs": {
+        "label": "Werkzeug-Ergebnisse aus früheren Runden kürzen",
+        "description": "Ergebnisse von Werkzeugen aus früheren Runden werden gekürzt, bevor sie wieder an das Modell gehen.",
+        "turns": "Die letzten Runden vollständig behalten",
+        "note": "Ältere Ergebnisse werden in Dreiergruppen von Runden gekürzt. Eine Runde bleibt deshalb unter Umständen etwas länger vollständig, als hier eingestellt."
+      },
+      "utility_model": {
+        "label": "Hilfsmodell für Suchlenkung, Vorschläge und Aufgabenbezeichnungen",
+        "own": "Eigenes Modell des Agenten",
+        "unavailable": "{id} (nicht verfügbar)",
+        "calls": "{count, plural, one {# Aufruf verlagert} other {# Aufrufe verlagert}}",
+        "note": "Such-Werkzeuge mit eigenem Hilfsmodell behalten es."
       }
     }
   }

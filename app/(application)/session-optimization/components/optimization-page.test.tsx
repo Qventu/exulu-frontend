@@ -26,6 +26,14 @@ vi.mock("../hooks", async (orig) => ({
   useOptimizationSettings: () => hooks.settings,
   useOptimizationSavings: () => ({ data: hooks.savings, loading: false }),
 }));
+// The utility-model select reads the model catalogue; no Apollo provider here.
+vi.mock("@apollo/client", async (orig) => ({
+  ...(await orig<typeof import("@apollo/client")>()),
+  useQuery: () => ({
+    data: { litellmCatalog: [{ model_name: "gpt-5-mini" }, { model_name: "gemini-flash" }] },
+    loading: false,
+  }),
+}));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const settings = (over: Partial<OptimizationSettings> = {}): OptimizationSettings => ({
@@ -35,8 +43,12 @@ const settings = (over: Partial<OptimizationSettings> = {}): OptimizationSetting
     dedupe_search_hits: true,
     search_result_cap_enabled: true,
     search_result_cap_tokens: 20000,
+    old_tool_outputs_enabled: true,
+    old_tool_outputs_turns: 3,
+    utility_model: "",
   },
   capRange: { min: 5000, max: 50000, step: 5000 },
+  turnsRange: { min: 1, max: 10, step: 1 },
   ...over,
 });
 
@@ -45,7 +57,9 @@ const savings = (over: Partial<OptimizationSavings> = {}): OptimizationSavings =
   inputTokens: 880,
   savedTokens: 120,
   savedShare: 0.12,
+  utilityCalls: 0,
   measures: [
+    { measure: "old_tool_outputs", tokens: 80, alwaysOn: false },
     { measure: "dedupe_search_hits", tokens: 40, alwaysOn: false },
     { measure: "search_result_cap", tokens: 60, alwaysOn: false },
     { measure: "slim_search_output", tokens: 20, alwaysOn: true },
@@ -135,6 +149,9 @@ describe("OptimizationPage", () => {
           dedupe_search_hits: true,
           search_result_cap_enabled: false,
           search_result_cap_tokens: 20000,
+          old_tool_outputs_enabled: true,
+          old_tool_outputs_turns: 3,
+          utility_model: "",
         },
       }),
     };
@@ -158,7 +175,7 @@ describe("OptimizationPage", () => {
   it("without traffic every figure says no data yet, never 0 %", () => {
     hooks.savings = savings({ inputTokens: 0, savedTokens: 0, savedShare: 0, measures: [] });
     show();
-    expect(screen.getAllByText("no data yet").length).toBe(4);
+    expect(screen.getAllByText("no data yet").length).toBe(5);
     expect(screen.queryByText(/0 %/)).toBeNull();
   });
 

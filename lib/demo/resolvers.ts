@@ -425,8 +425,12 @@ let demoSessionOptimization = {
     dedupe_search_hits: true,
     search_result_cap_enabled: false,
     search_result_cap_tokens: 20000,
+    old_tool_outputs_enabled: true,
+    old_tool_outputs_turns: 3,
+    utility_model: "",
   },
   capRange: { min: 5000, max: 60000, step: 1000 },
+  turnsRange: { min: 1, max: 10, step: 1 },
 };
 let demoFolderSeq = 0;
 
@@ -590,7 +594,9 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
       inputTokens: 48_200_000,
       savedTokens: 11_300_000,
       savedShare: 0.19,
+      utilityCalls: 1240,
       measures: [
+        { measure: "old_tool_outputs", tokens: 2_400_000, alwaysOn: false },
         { measure: "search_result_cap", tokens: 0, alwaysOn: false },
         { measure: "dedupe_search_hits", tokens: 1_900_000, alwaysOn: false },
         { measure: "slim_search_output", tokens: 3_000_000, alwaysOn: true },
