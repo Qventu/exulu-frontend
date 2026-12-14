@@ -120,7 +120,9 @@ export function ArtifactTable({ sections, collapsed, onToggleSection, sort, onSo
             <TableHead className="w-12 px-1 md:w-11 md:px-2">
               <span className="sr-only">{t("favorite")}</span>
             </TableHead>
-            <SortHeader label={t("columnName")} sortKey="title" sort={sort} onSort={onSort} className="pl-1" />
+            {/* Give the title all remaining width. Group and detail colSpans otherwise
+                split it with empty columns when the container hides metadata. */}
+            <SortHeader label={t("columnName")} sortKey="title" sort={sort} onSort={onSort} className="w-full pl-1" />
             <SortHeader label={t("columnType")} sortKey="type" sort={sort} onSort={onSort} className="library-type w-28" />
             <SortHeader label={t("columnOwner")} sortKey="owner" sort={sort} onSort={onSort} className="library-owner w-32" />
             <SortHeader label={t("columnModified")} sortKey="updatedAt" sort={sort} onSort={onSort} className="library-date w-40" />
