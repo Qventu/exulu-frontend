@@ -157,18 +157,21 @@ describe("SessionOptimizationSection", () => {
 
   it("own values: the new measures store only the changed key", () => {
     render(<Harness initial={{ mode: "own", measures: {} }} />);
-    fireEvent.click(screen.getByRole("checkbox", { name: /Shorten tool outputs/ }));
-    expect(staged.current).toEqual({
-      mode: "own",
-      measures: { old_tool_outputs_enabled: false },
-    });
+    // The turns field is only editable while the measure is on, so change it first.
     const turns = screen.getByRole("spinbutton");
+    expect(turns.hasAttribute("disabled")).toBe(false);
     fireEvent.change(turns, { target: { value: "6" } });
     fireEvent.blur(turns);
     expect(staged.current).toEqual({
       mode: "own",
+      measures: { old_tool_outputs_turns: 6 },
+    });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Shorten tool outputs/ }));
+    expect(staged.current).toEqual({
+      mode: "own",
       measures: { old_tool_outputs_enabled: false, old_tool_outputs_turns: 6 },
     });
+    expect(screen.getByRole("spinbutton").hasAttribute("disabled")).toBe(true);
   });
 
   it("does not show the controls for the other choices", () => {

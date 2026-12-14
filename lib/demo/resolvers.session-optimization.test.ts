@@ -37,7 +37,7 @@ describe("demo session optimization", () => {
       dedupe_search_hits: true,
       search_result_cap_enabled: false,
       search_result_cap_tokens: 30000,
-      old_tool_outputs_enabled: true,
+      old_tool_outputs_enabled: false,
       old_tool_outputs_turns: 3,
       utility_model: "",
     });
