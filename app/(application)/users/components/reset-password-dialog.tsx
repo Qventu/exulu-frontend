@@ -7,7 +7,7 @@
  * (U14). Toast fires only AFTER the mutation resolves (U4).
  */
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

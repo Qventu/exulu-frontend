@@ -16,7 +16,7 @@
  */
 import { useQuery } from "@apollo/client";
 import type { ChatAddToolApproveResponseFunction, DynamicToolUIPart } from "ai";
-import { Bookmark, CheckCircle2, Loader2, Trash2, XCircle } from "lucide-react";
+import { Bookmark, CheckCircle2, Loader2, Trash2, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

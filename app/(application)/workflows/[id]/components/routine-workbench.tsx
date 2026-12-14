@@ -45,7 +45,7 @@
  */
 
 import { useMutation } from "@apollo/client";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

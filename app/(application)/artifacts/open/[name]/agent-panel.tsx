@@ -54,7 +54,7 @@
  */
 
 import type { UIMessage } from "ai";
-import { PanelRightClose, PanelRightOpen } from "lucide-react";
+import { PanelRightClose, PanelRightOpen } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

@@ -12,7 +12,7 @@
  * `runTranscriptPostProcessing` needs).
  */
 import { useMutation, useQuery } from "@apollo/client";
-import { Check, ChevronDown, Loader2 } from "lucide-react";
+import { Check, ChevronDown, Loader2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

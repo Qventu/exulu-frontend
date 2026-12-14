@@ -9,7 +9,7 @@
  * The header pill itself only reflects speaker naming (brief's exact wording:
  * "N speakers unnamed" / "Ready to save"); the popover lists all four checks.
  */
-import { AlertTriangle, CheckCircle2, Circle } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Circle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import {

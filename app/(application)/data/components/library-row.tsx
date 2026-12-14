@@ -29,7 +29,7 @@
  */
 
 import { motion, useReducedMotion } from "framer-motion";
-import { FolderInput } from "lucide-react";
+import { FolderInput } from "@/components/icons";
 
 import { isDemoMode } from "@/lib/demo/flag";
 import { useTranslations } from "next-intl";

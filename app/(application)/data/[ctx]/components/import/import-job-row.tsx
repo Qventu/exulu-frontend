@@ -17,7 +17,7 @@
  * caller owns its own async logic (the mutation, the download fetch, the
  * retry hand-off) and its own in-flight state (`busy`).
  */
-import { Download, RotateCcw } from "lucide-react";
+import { Download, RotateCcw } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

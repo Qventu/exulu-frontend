@@ -12,7 +12,7 @@
  */
 
 import { useMutation, useQuery } from "@apollo/client";
-import { ExternalLink, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
+import { ExternalLink, ThumbsDown, ThumbsUp, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

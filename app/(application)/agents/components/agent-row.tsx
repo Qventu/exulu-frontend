@@ -31,14 +31,14 @@ import {
   Info,
   MessageCircle,
   Pencil,
-} from "lucide-react";
+} from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
-import AgentVisual from "@/components/lottie";
+import { AgentAvatar } from "@/components/agent-avatar";
 import { FavoriteToggle } from "@/components/primitives/favorite-toggle";
 import { OverflowMenu, type OverflowMenuItem } from "@/components/primitives/overflow-menu";
 import { RelativeTime } from "@/components/primitives/relative-time";
@@ -47,69 +47,6 @@ import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { cn } from "@/lib/utils";
 import type { Agent } from "@/types/models/agent";
-
-/** Honors prefers-reduced-motion for the Lottie avatar (philosophy §6). */
-function usePrefersReducedMotion(): boolean {
-  return React.useSyncExternalStore(
-    (onChange) => {
-      const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-      mql.addEventListener("change", onChange);
-      return () => mql.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
-    () => false,
-  );
-}
-
-export interface AgentAvatarProps {
-  agent: Agent;
-  /** Tailwind size class pair, e.g. "size-8". */
-  className?: string;
-  /** Monogram font size, e.g. "text-sm". */
-  monogramClassName?: string;
-}
-
-/**
- * Shared avatar visual (items 14 + 17): the agent's image when set, the
- * animated Lottie AgentVisual otherwise — and the monogram fallback under
- * prefers-reduced-motion (the Lottie loop is content, but it must pause for
- * reduced-motion users; the monogram keeps identity without movement).
- * Decorative: consumers carry the accessible name in adjacent text.
- */
-export function AgentAvatar({
-  agent,
-  className,
-  monogramClassName,
-}: AgentAvatarProps) {
-  const reducedMotion = usePrefersReducedMotion();
-
-  return (
-    <span
-      aria-hidden="true"
-      className={cn(
-        "flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary/20 to-primary/5",
-        className,
-      )}
-    >
-      {agent.image ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={agent.image}
-          alt=""
-          className="size-full rounded-full object-cover"
-        />
-      ) : reducedMotion ? (
-        <span
-          className={cn("font-semibold text-primary", monogramClassName)}
-        >
-          {agent.name?.charAt(0).toUpperCase() || "A"}
-        </span>
-      ) : (
-        <AgentVisual agent={agent} status="ready" className="size-full" />
-      )}
-    </span>
-  );
-}
 
 export interface AgentRowProps {
   agent: Agent;
@@ -203,11 +140,7 @@ export function AgentRow({
         aria-current={selected || undefined}
         className="flex min-h-11 min-w-0 flex-1 items-center gap-3 rounded-md text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
       >
-        <AgentAvatar
-          agent={agent}
-          className="size-8"
-          monogramClassName="text-sm"
-        />
+        <AgentAvatar agent={agent} className="size-8" />
         <span className="flex min-w-0 flex-1 items-center gap-2">
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">

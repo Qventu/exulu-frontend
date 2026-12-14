@@ -5,7 +5,7 @@ import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import { useTranslations } from "next-intl";
 import TextareaAutosize from "react-textarea-autosize";
-import { ArrowLeft, ArrowUp } from "lucide-react";
+import { ArrowLeft, ArrowUp } from "@/components/icons";
 import { StopIcon, ExclamationTriangleIcon } from "@radix-ui/react-icons";
 
 import { ConfigContext } from "@/components/shell/config-context";

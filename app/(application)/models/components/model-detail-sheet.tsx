@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, ChevronRight, Check } from "lucide-react";
+import { ChevronDown, ChevronRight, Check } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

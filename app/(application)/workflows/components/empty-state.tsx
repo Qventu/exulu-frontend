@@ -9,7 +9,7 @@
  * created exclusively from chat).
  */
 
-import { Workflow } from "lucide-react";
+import { Workflow } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

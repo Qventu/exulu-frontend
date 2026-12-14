@@ -6,7 +6,7 @@
  * (only that key), then the hook refetches; a failed save shows a toast and
  * the control falls back to the stored value.
  */
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

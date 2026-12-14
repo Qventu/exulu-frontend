@@ -6,13 +6,13 @@ import {
   Image as ImageIcon,
   LayoutTemplate,
   Presentation,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 
 import type { ArtifactKind } from "@/lib/artifacts/artifact-type";
 
 /** One icon per artifact kind — the table's type cell, the favourite cards and their previews. */
-export const KIND_ICON: Record<ArtifactKind, LucideIcon> = {
+export const KIND_ICON: Record<ArtifactKind, AppIcon> = {
   app: AppWindow,
   pdf: FileText,
   slides: Presentation,

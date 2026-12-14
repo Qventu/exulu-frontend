@@ -23,7 +23,7 @@
  *   email" (back to step 1, email preserved).
  */
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { signIn } from "next-auth/react";
 import { useTranslations } from "next-intl";

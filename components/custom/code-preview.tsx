@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
-import { CopyIcon, DownloadIcon, InfoIcon } from "lucide-react";
+import { Copy as CopyIcon, Download as DownloadIcon, Info as InfoIcon } from "@/components/icons";
 
 SyntaxHighlighter.registerLanguage("json", json);
 SyntaxHighlighter.registerLanguage("javascript", javascript);

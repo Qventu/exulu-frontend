@@ -21,7 +21,7 @@
  * (file-tree.tsx owns the in-tree empty copy).
  */
 
-import { FilePlus, FolderPlus } from "lucide-react";
+import { FilePlus, FolderPlus } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

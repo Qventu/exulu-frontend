@@ -10,7 +10,7 @@
  * shared primitives layer).
  */
 
-import { Check, RotateCcw, Search } from "lucide-react";
+import { Check, RotateCcw, Search } from "@/components/icons";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";

@@ -14,7 +14,7 @@
  * dialog reused).
  */
 
-import { Plus, Upload } from "lucide-react";
+import { Plus, Upload } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";

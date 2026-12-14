@@ -18,7 +18,7 @@
  * one overlay at a time, never menu-in-dialog nesting.
  */
 
-import { type LucideIcon, MoreHorizontal } from "lucide-react";
+import { type AppIcon, MoreHorizontal } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
 export interface OverflowMenuItem {
   /** Visible item label (already translated by the consumer). */
   label: string;
-  icon?: LucideIcon;
+  icon?: AppIcon;
   /**
    * Action callback. For destructive items, open the shared ConfirmDialog
    * from here (rendered outside the menu); never mutate without confirmation.

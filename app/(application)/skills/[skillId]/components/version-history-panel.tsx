@@ -17,8 +17,8 @@ import {
   GitBranch,
   GitCompare,
   History,
-  TagIcon,
-} from "lucide-react";
+  Tag as TagIcon,
+} from "@/components/icons";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 

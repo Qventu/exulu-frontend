@@ -19,7 +19,7 @@
  *   flows into the preview (motion budget; reduced motion gets instant).
  */
 
-import { Moon, Sun } from "lucide-react";
+import { Moon, Sun } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

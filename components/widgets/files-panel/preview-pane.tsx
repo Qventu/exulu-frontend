@@ -9,7 +9,7 @@
  * controls meet ≥44px touch targets below `md`.
  */
 
-import { ArrowLeft, Download, Loader2 } from "lucide-react";
+import { ArrowLeft, Download, Loader2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 

@@ -21,7 +21,7 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { Database, FileX2, X } from "lucide-react";
+import { Database, FileX2, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

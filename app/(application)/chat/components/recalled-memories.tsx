@@ -2,7 +2,7 @@
 
 import { useMutation } from "@apollo/client";
 import type { UIMessage } from "ai";
-import { Brain, ChevronDownIcon, Globe, Lock, Trash2 } from "lucide-react";
+import { Brain, ChevronDown as ChevronDownIcon, Globe, Lock, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

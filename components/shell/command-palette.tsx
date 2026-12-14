@@ -31,7 +31,7 @@
 import { useQuery } from "@apollo/client";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { useReducedMotion } from "framer-motion";
-import { Languages, Monitor, Moon, PanelLeft, Sun, type LucideIcon } from "lucide-react";
+import { Languages, Monitor, Moon, PanelLeft, Sun, type AppIcon } from "@/components/icons";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { useTranslations } from "next-intl";
@@ -379,7 +379,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   interface SearchGroupView {
     key: string;
     heading: string;
-    icon: LucideIcon;
+    icon: AppIcon;
     items: { id: string; label: string; href: string }[];
   }
 
@@ -512,7 +512,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
   interface PreferenceItem {
     id: string;
     label: string;
-    icon: LucideIcon;
+    icon: AppIcon;
     run: () => void;
   }
   const preferenceItems: PreferenceItem[] = [
@@ -728,14 +728,14 @@ function PaletteRow({
   onSelect,
 }: {
   value: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   label: string;
   suffix?: string | null;
   onSelect: () => void;
 }) {
   return (
     <CommandItem value={value} onSelect={onSelect} className="gap-2">
-      <Icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+      <Icon weight="duotone" className="destination-icon size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       <span className="truncate">{label}</span>
       {suffix ? <span className="shrink-0 text-xs text-muted-foreground">{suffix}</span> : null}
     </CommandItem>

@@ -22,7 +22,7 @@
  */
 
 import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
-import { Archive, Info, PackageOpen, Save, Trash2, XCircle } from "lucide-react";
+import { Archive, Info, PackageOpen, Save, Trash2, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";

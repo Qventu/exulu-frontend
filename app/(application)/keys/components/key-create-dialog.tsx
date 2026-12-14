@@ -20,7 +20,7 @@
  * chips wrap. Step transition: 200 ms fade/rise, reduced-motion safe.
  */
 
-import { Loader2, Plus, X } from "lucide-react";
+import { Loader2, Plus, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

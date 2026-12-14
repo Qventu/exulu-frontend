@@ -30,7 +30,7 @@
  * agent-produced ones.
  */
 
-import { FolderOpen, Info, MessageSquare, Users } from "lucide-react";
+import { FolderOpen, Info, MessageSquare, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import {
     useCallback,

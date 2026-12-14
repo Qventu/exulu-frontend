@@ -8,7 +8,7 @@
  * because the install route lives on this same origin).
  */
 
-import { Copy, Terminal } from "lucide-react";
+import { Copy, Terminal } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

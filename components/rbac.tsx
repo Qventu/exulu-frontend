@@ -9,7 +9,7 @@ import { useState, useEffect, useCallback } from "react";
 import { useApolloClient, useQuery } from "@apollo/client";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { User } from "@/types/models/user";
-import { Check, ChevronsUpDown, Users, Lock, Globe, Settings, Trash2, Loader2, Folder, Building2 } from "lucide-react";
+import { Check, ChevronsUpDown, Users, Lock, Globe, Settings, Trash2, Loader2, Folder, Building2 } from "@/components/icons";
 import { Input } from "@/components/ui/input";
 import {
   Dialog,

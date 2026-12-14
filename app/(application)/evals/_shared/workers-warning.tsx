@@ -11,7 +11,7 @@
  * design/pages/evals.md §3 — workers-disabled affordance.
  */
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/components/icons";
 import Link from "next/link";
 import { useContext } from "react";
 import { useTranslations } from "next-intl";

@@ -15,7 +15,7 @@
  * stagger cheap on a long list.
  */
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

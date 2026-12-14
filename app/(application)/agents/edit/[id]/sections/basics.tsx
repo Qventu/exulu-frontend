@@ -9,7 +9,7 @@
  * bg-primary-10), never bg-gray-500.
  */
 
-import { FileText, Image as ImageIcon, Text, Video, Volume2 } from "lucide-react";
+import { FileText, Image as ImageIcon, Text, Video, Volume2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

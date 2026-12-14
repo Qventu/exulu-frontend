@@ -7,7 +7,7 @@
  * ./page.tsx note, mirrors agents/edit/[id]/components/editor-error-view).
  */
 
-import { ClipboardType } from "lucide-react";
+import { ClipboardType } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { EmptyState } from "@/components/primitives/empty-state";

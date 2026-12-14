@@ -11,7 +11,7 @@
  * `<EmptyState>`).
  */
 
-import { Pencil, Wallet } from "lucide-react";
+import { Pencil, Wallet } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import type { ColumnDef } from "@tanstack/react-table";
 import * as React from "react";

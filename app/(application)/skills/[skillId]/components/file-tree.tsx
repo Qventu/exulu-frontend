@@ -35,7 +35,7 @@ import {
   FolderPlus,
   Pencil,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

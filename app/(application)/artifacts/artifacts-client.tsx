@@ -30,7 +30,7 @@
  * collections — rather than controls that would fail.
  */
 
-import { LayoutGrid, Plus, Search, Tag, X } from "lucide-react";
+import { LayoutGrid, Plus, Search, Tag, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

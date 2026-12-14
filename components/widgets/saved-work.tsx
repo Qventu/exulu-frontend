@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, Bot, FolderOpen, LayoutGrid, Star } from "lucide-react";
+import { ArrowRight, AgentIcon, FolderOpen, LayoutGrid, Star } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
@@ -20,7 +20,7 @@ import {
 const destinations = {
   artifacts: { icon: LayoutGrid, href: "/artifacts" },
   projects: { icon: FolderOpen, href: "/projects" },
-  agents: { icon: Bot, href: "/chat?choose=1" },
+  agents: { icon: AgentIcon, href: "/chat?choose=1" },
 };
 type Kind = keyof typeof destinations;
 interface Group {
@@ -122,7 +122,7 @@ function SavedGroup({ group }: { group: Group }) {
   return (
     <section className="grid min-w-0 items-start gap-1 py-3 md:grid-cols-[8rem_minmax(0,1fr)] md:gap-4">
       <h3 className="flex items-center gap-2 px-2 text-sm font-medium text-muted-foreground md:pt-3">
-        <Icon aria-hidden className="size-4" />
+        <Icon aria-hidden weight="duotone" className="destination-icon -mx-0.5 size-5 shrink-0 text-primary dark:text-violet-300" />
         {nav(kind)}
       </h3>
       <div className="min-w-0">
@@ -254,7 +254,7 @@ export function SavedWork() {
                   className="h-11 max-sm:w-full max-sm:justify-start"
                 >
                   <Link href={href}>
-                    <Icon aria-hidden className="mr-2 size-4" />
+                    <Icon aria-hidden weight="duotone" className="mr-2 size-4" />
                     {t(kind)}
                   </Link>
                 </Button>

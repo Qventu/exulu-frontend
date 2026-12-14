@@ -26,8 +26,8 @@ import {
   FolderOpen,
   Plus,
   Wrench,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -56,7 +56,7 @@ function MenuEntry({
   onSelect,
   disabled = false,
 }: {
-  icon: LucideIcon;
+  icon: AppIcon;
   label: string;
   description?: string;
   trailing?: React.ReactNode;

@@ -18,7 +18,7 @@
  * - ribbon is taller on touch viewports (h-12 < md), speaker colors come from
  *   the chart token scale.
  */
-import { Loader2, Pause, Play } from "lucide-react";
+import { Loader2, Pause, Play } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

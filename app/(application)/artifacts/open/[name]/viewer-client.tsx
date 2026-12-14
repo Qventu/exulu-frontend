@@ -21,7 +21,7 @@
 
 import { useApolloClient } from "@apollo/client";
 import type { UIMessage } from "ai";
-import { ArrowLeft, Bot, Download, ExternalLink, FileWarning, LayoutGrid, Lock } from "lucide-react";
+import { ArrowLeft, AgentIcon, Download, ExternalLink, FileWarning, LayoutGrid, Lock } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -442,7 +442,7 @@ function AgentTrigger({ slots, onChoose }: { slots: ResolvedSlot[]; onChoose: (k
     const label = t("openAgentNamed", { name: only.label });
     return (
       <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={label} title={label} onClick={() => onChoose(only.key)}>
-        <Bot aria-hidden="true" className="size-4 md:mr-1" />
+        <AgentIcon aria-hidden="true" className="size-4 md:mr-1" />
         <span className="hidden max-w-48 truncate md:inline">{label}</span>
       </Button>
     );
@@ -452,7 +452,7 @@ function AgentTrigger({ slots, onChoose }: { slots: ResolvedSlot[]; onChoose: (k
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={t("openAgentPanel")} title={t("openAgentPanel")}>
-          <Bot aria-hidden="true" className="size-4 md:mr-1" />
+          <AgentIcon aria-hidden="true" className="size-4 md:mr-1" />
           <span className="hidden md:inline">{t("openAgentPanel")}</span>
         </Button>
       </DropdownMenuTrigger>

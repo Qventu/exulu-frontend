@@ -23,7 +23,7 @@
  * contract, components/primitives/README.md §3).
  */
 
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import * as React from "react";
 
 import {

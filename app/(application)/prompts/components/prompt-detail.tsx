@@ -29,7 +29,7 @@
  *   collapsed history section
  */
 
-import { Bot, Edit, Link as LinkIcon, Trash2 } from "lucide-react";
+import { AgentIcon, Edit, Link as LinkIcon, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -349,7 +349,7 @@ export function PromptDetail({
                         variant="outline"
                         className="gap-1 text-muted-foreground"
                       >
-                        <Bot aria-hidden="true" className="size-3" />
+                        <AgentIcon aria-hidden="true" className="size-3" />
                         {name}
                       </Badge>
                     ))}

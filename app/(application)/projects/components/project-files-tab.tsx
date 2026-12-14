@@ -9,7 +9,7 @@
  * panel keep it current (rights can change while the page is open).
  */
 
-import { FolderLock } from "lucide-react";
+import { FolderLock } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

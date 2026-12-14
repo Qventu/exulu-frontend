@@ -7,7 +7,7 @@
  *
  * - Every surface sits in CHAT_COLUMN (max-w-3xl) — no 850px (U1/U9).
  * - Empty/new-session state is single-focal (item 31, fixes U9):
- *   AgentVisual when the agent has a custom animation, else the Logo —
+ *   AgentAvatar when the agent has a custom visual, else the Logo —
  *   never both; the welcome message renders as an assistant bubble, the
  *   default greeting as a quiet EmptyState. Starter suggestion chips are
  *   deliberately omitted — the suggestions endpoint needs an existing
@@ -46,7 +46,7 @@ import {
   ToolInput,
   ToolOutput,
 } from "@/components/ai-elements/tool";
-import AgentVisual from "@/components/lottie";
+import { AgentAvatar } from "@/components/agent-avatar";
 import Logo from "@/components/logo";
 import { MessageRenderer } from "@/components/message-renderer";
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -473,7 +473,7 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
   // Single focal point (item 31, fixes U9): the agent's own visual when one
   // is configured, otherwise the platform logo — never both.
   const hasAgentVisual = Boolean(
-    agent.animation_idle || agent.animation_responding,
+    agent.image || agent.animation_idle || agent.animation_responding,
   );
 
   const handleFeedback = (
@@ -507,7 +507,7 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
               )}
             >
               {hasAgentVisual ? (
-                <AgentVisual agent={agent} status={status} className="w-40" />
+                <AgentAvatar agent={agent} status={status} className={agent.animation_idle ? "size-40 rounded-none bg-transparent" : "size-20"} />
               ) : (
                 <Logo
                   alt={agent.name}
@@ -591,7 +591,7 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
               // RecalledMemoriesComponent above — MessageRenderer's frozen
               // component-prop shape has no room for either.
               ClaimCheckComponent={ClaimCheckComponent}
-              AgentVisualComponent={AgentVisual}
+              AgentVisualComponent={AgentAvatar}
             />
           ) : null}
         </ConversationContent>

@@ -21,7 +21,7 @@
  * state mirrors the real layout (philosophy §6).
  */
 
-import { Minus, TrendingDown, TrendingUp, type LucideIcon } from "lucide-react";
+import { Minus, TrendingDown, TrendingUp, type AppIcon } from "@/components/icons";
 import { useLocale } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
@@ -50,10 +50,10 @@ export interface StatCardProps
   loading?: boolean;
   /** Makes the whole card a link (e.g. Home → /analytics). */
   href?: string;
-  icon?: LucideIcon;
+  icon?: AppIcon;
 }
 
-const DELTA_ICONS: Record<StatCardDelta["direction"], LucideIcon> = {
+const DELTA_ICONS: Record<StatCardDelta["direction"], AppIcon> = {
   up: TrendingUp,
   down: TrendingDown,
   flat: Minus,

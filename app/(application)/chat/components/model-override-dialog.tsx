@@ -18,7 +18,7 @@
  *   (h-dvh + rounded-none), centered small dialog from `sm` up.
  */
 
-import { Check, Cpu } from "lucide-react";
+import { Check, Cpu } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

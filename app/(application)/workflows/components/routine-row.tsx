@@ -12,7 +12,7 @@
  * keeping Delete + Edit reachable, fixing the trapped-capability bug).
  */
 
-import { Edit, Eye, Play, Trash2 } from "lucide-react";
+import { Edit, Eye, Play, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

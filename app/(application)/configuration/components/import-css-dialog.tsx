@@ -18,7 +18,7 @@
  * textarea is dvh-capped and 16 px on touch (no iOS focus zoom).
  */
 
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

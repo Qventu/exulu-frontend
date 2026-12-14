@@ -17,7 +17,7 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { Database, X } from "lucide-react";
+import { Database, X } from "@/components/icons";
 
 import { GET_ITEM_BY_ID } from "@/queries/queries";
 import { Item } from "@/types/models/item";

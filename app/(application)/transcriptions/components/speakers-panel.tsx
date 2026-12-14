@@ -10,7 +10,7 @@
  * Stage 4 (out of scope — brief's "Scope discipline"): no speaker name
  * *suggestions* from earlier transcripts, no speaker *Merge* control.
  */
-import { ChevronDown, Ear } from "lucide-react";
+import { ChevronDown, Ear } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

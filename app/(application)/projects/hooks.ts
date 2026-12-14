@@ -143,6 +143,7 @@ export function useProjectSessions(projectId: string | undefined) {
 
 export interface ProjectAgent {
   id: string;
+  category?: string | null;
   name: string;
   description?: string | null;
   modelName?: string | null;

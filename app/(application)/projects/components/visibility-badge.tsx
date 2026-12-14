@@ -9,7 +9,7 @@
  * hover-only datum — the same text is its accessible description).
  */
 
-import { Lock, Users } from "lucide-react";
+import { Lock, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

@@ -13,7 +13,7 @@
 
 import { useMutation, useQuery } from "@apollo/client";
 import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
-import { Pencil, Plus, Power, Sparkles, Trash2, Waypoints } from "lucide-react";
+import { Pencil, Plus, Power, Sparkles, Trash2, Waypoints } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

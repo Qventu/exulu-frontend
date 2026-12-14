@@ -14,7 +14,7 @@
 
 import "./artifact-table.css";
 import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from "@/components/ui/dropdown-menu";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronsUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronsUpDown } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

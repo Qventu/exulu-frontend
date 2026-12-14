@@ -18,7 +18,7 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { Bot, User, Workflow } from "lucide-react";
+import { AgentIcon, User, Workflow } from "@/components/icons";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -63,7 +63,7 @@ function ResourceIcon({ type }: { type: ResourceType }) {
     case "user":
       return <User aria-hidden="true" className="size-4" />;
     case "agent":
-      return <Bot aria-hidden="true" className="size-4" />;
+      return <AgentIcon aria-hidden="true" className="size-4" />;
     case "workflow":
       return <Workflow aria-hidden="true" className="size-4" />;
     default:

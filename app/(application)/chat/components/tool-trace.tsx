@@ -20,7 +20,7 @@
  */
 
 import type { DynamicToolUIPart } from "ai";
-import { ChevronRight, XCircle } from "lucide-react";
+import { ChevronRight, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { Tool, ToolContent, ToolHeader } from "@/components/ai-elements/tool";

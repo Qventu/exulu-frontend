@@ -9,7 +9,7 @@
  * 21 (bulk delete via ConfirmDialog).
  */
 
-import { Archive, PackageOpen, ShieldCheck, Trash2, X } from "lucide-react";
+import { Archive, PackageOpen, ShieldCheck, Trash2, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

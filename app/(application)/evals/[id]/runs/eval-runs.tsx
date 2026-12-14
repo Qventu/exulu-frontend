@@ -23,7 +23,7 @@
 import { useContext, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
 import { useTranslations } from "next-intl";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 import { toast } from "sonner";
 
 import { UserContext } from "@/app/(application)/authenticated";

@@ -27,7 +27,7 @@
  * paired.
  */
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";

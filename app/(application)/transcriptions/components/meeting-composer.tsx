@@ -12,7 +12,7 @@
  * Design doc: docs/superpowers/specs/2026-06-19-recall-meeting-recording-design.md
  */
 import { useMutation } from "@apollo/client";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

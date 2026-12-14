@@ -10,7 +10,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { Archive, File, Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { Archive, File, Sparkles, Wrench, type AppIcon } from "@/components/icons";
 
 import { Loading } from "@/components/primitives/loading";
 import { cn } from "@/lib/utils";
@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import type { Suggestion } from "./matching";
 import { optionId, type ComposerAutocomplete } from "./use-composer-autocomplete";
 
-const KIND_ICON: Record<Suggestion["kind"], LucideIcon> = {
+const KIND_ICON: Record<Suggestion["kind"], AppIcon> = {
   command: Archive,
   tool: Wrench,
   skill: Sparkles,

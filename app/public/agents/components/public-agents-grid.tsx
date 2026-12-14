@@ -9,8 +9,9 @@
  */
 
 import Link from "next/link";
+import { AgentAvatar, publicPortrait } from "@/components/agent-avatar";
 import { useTranslations } from "next-intl";
-import { Lock, UserRound } from "lucide-react";
+import { Lock, UserRound } from "@/components/icons";
 
 import type { PublicAgentMeta } from "@/lib/api/public-agents";
 import { Badge } from "@/components/ui/badge";
@@ -34,13 +35,10 @@ export function PublicAgentsGrid({ agents }: { agents: PublicAgentMeta[] }) {
           >
             <Card className="h-full transition-colors group-hover:border-primary/50 group-focus-visible:ring-2 group-focus-visible:ring-ring">
               <CardContent className="flex items-start gap-4 p-4">
-                {/* agent.image is an S3 key; resolving it requires an
-                    authenticated presigned-URL endpoint (getPresignedUrl)
-                    which is unavailable on unauthenticated public pages.
-                    Use the initial-letter avatar as a safe fallback. */}
-                <div className="flex size-12 shrink-0 items-center justify-center rounded-full bg-muted text-lg font-medium">
-                  {agent.name.charAt(0)}
-                </div>
+                <AgentAvatar
+                  agent={{ ...agent, image: publicPortrait(agent.image) }}
+                  className="size-12"
+                />
                 <div className="min-w-0 space-y-1">
                   <p className="truncate font-medium">{agent.name}</p>
                   <p className="line-clamp-2 text-sm text-muted-foreground">

@@ -11,13 +11,13 @@ import {
 import { cn } from "@/lib/utils";
 import type { ToolUIPart } from "ai";
 import {
-  CheckCircleIcon,
-  ChevronDownIcon,
-  CircleIcon,
-  ClockIcon,
-  WrenchIcon,
-  XCircleIcon,
-} from "lucide-react";
+  CheckCircle as CheckCircleIcon,
+  ChevronDown as ChevronDownIcon,
+  Circle as CircleIcon,
+  Clock as ClockIcon,
+  Wrench as WrenchIcon,
+  XCircle as XCircleIcon,
+} from "@/components/icons";
 import type { ComponentProps, ReactNode } from "react";
 import { isValidElement } from "react";
 import { CodeBlock } from "./code-block";

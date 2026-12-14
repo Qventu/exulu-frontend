@@ -11,7 +11,7 @@
  * read-only, write-only (`knowledge_base_editor` without the retrieval
  * tool), or both — the badge names whichever combination applies.
  */
-import { ExternalLink } from "lucide-react";
+import { ExternalLink } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 

@@ -17,7 +17,7 @@
  * user un-stars them.
  */
 
-import { Clock, FileText, Star } from "lucide-react";
+import { Clock, FileText, Star } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

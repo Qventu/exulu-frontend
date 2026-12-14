@@ -14,7 +14,7 @@
  * also a <Link>, same guarantee.
  */
 
-import { Copy, Play, Workflow } from "lucide-react";
+import { Copy, Play, Workflow } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

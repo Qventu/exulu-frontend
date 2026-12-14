@@ -21,7 +21,7 @@
  */
 
 import { useMutation, useQuery } from "@apollo/client";
-import { Bookmark, ChevronDown, Globe, Lock } from "lucide-react";
+import { Bookmark, ChevronDown, Globe, Lock } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

@@ -5,7 +5,7 @@
  * auto-run when a transcript is ready. Shared by the meeting-bot composer and
  * the record-on-this-device composer. Starts empty; the user opts in per job.
  */
-import { Plus, X } from "lucide-react";
+import { Plus, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "next-intl";
-import { Globe } from "lucide-react";
+import { Globe } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import type { Agent } from "@/types/models/agent";
 

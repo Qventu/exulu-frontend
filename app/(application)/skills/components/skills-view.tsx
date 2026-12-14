@@ -21,7 +21,7 @@
  * routes here.
  */
 
-import { ChevronLeft, ChevronRight, Plus, Sparkles, Terminal } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, Sparkles, Terminal } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";

@@ -13,7 +13,7 @@
  * - Honors `prefill` for the Retry-with-edits flow.
  */
 
-import { Clock, Loader2, Play, Zap } from "lucide-react";
+import { Clock, Loader2, Play, Zap } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useForm } from "react-hook-form";

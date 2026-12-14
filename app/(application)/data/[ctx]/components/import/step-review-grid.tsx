@@ -6,7 +6,7 @@ import {
   getCoreRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { Paperclip, X } from "lucide-react";
+import { Paperclip, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

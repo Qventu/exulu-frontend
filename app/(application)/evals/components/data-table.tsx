@@ -41,7 +41,7 @@ import {
 import { EmptyState } from "@/components/primitives/empty-state";
 import { RelativeTime } from "@/components/primitives/relative-time";
 import { Toolbar } from "@/components/primitives/toolbar";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "@/components/icons";
 import Link from "next/link";
 import { FilterOperator } from "@/types/models/filter";
 

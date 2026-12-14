@@ -16,7 +16,7 @@
  */
 
 import { useMutation } from "@apollo/client";
-import { Loader2, Play } from "lucide-react";
+import { Loader2, Play } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -35,7 +35,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StageCard } from "@/components/widgets/stage-card";
-import { Boxes } from "lucide-react";
+import { Boxes } from "@/components/icons";
 import type { Context } from "@/types/models/context";
 
 import { EXECUTE_SOURCE } from "../../queries";

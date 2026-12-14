@@ -15,7 +15,7 @@
  * refetch.
  */
 
-import { FolderPlus, Trash2 } from "lucide-react";
+import { FolderPlus, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

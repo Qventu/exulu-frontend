@@ -8,7 +8,7 @@
  * to the in-shell viewer, the star is a sibling control.
  */
 
-import { Globe, Lock, Star, Users } from "lucide-react";
+import { Globe, Lock, Star, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

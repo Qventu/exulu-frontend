@@ -22,7 +22,7 @@
  *   ConfirmDialog (anti-pattern #4: one pattern per job).
  */
 
-import { Loader2, Save } from "lucide-react";
+import { Loader2, Save } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

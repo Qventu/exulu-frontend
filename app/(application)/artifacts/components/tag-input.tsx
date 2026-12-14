@@ -9,7 +9,7 @@
  * would answer 400 (10 tags, 40 characters each).
  */
 
-import { ChevronsUpDown, Plus, X } from "lucide-react";
+import { ChevronsUpDown, Plus, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

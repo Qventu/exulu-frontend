@@ -1,6 +1,6 @@
 "use client";
 
-import { Bold, Italic, Underline } from "lucide-react";
+import { Bold, Italic, Underline } from "@/components/icons";
 
 import { useState } from "react";
 import {

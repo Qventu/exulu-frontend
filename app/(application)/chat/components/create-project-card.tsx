@@ -7,7 +7,7 @@
  * artifact hosting it) stays where it is.
  */
 
-import { ExternalLink, FolderOpen } from "lucide-react";
+import { ExternalLink, FolderOpen } from "@/components/icons";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { createContext, useContext } from "react";

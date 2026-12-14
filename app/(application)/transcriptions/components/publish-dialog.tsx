@@ -15,7 +15,7 @@
  * is that something happens *to* the transcript, and a staggered reveal reads
  * as a pipeline instead of a wall of bullets.
  */
-import { Check, Loader2, Share2, Sparkles, Users } from "lucide-react";
+import { Check, Loader2, Share2, Sparkles, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

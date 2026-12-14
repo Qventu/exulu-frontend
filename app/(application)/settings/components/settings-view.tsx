@@ -25,8 +25,8 @@ import {
   Monitor,
   Moon,
   Sun,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 import { motion, useReducedMotion } from "framer-motion";
 import Link from "next/link";
 import { useTheme } from "next-themes";
@@ -124,7 +124,7 @@ export function SettingsView() {
 
 const THEME_OPTIONS: ReadonlyArray<{
   value: "light" | "dark" | "system";
-  icon: LucideIcon;
+  icon: AppIcon;
   i18nKey: string;
 }> = [
   // Same labels as the user menu — one vocabulary for one mechanism.

@@ -10,7 +10,7 @@
  * embeddings.tsx:44, the knowledge feature — out-of-scope here).
  */
 
-import { Check, ChevronsUpDown } from "lucide-react";
+import { Check, ChevronsUpDown } from "@/components/icons";
 import * as React from "react";
 
 import { TextPreview } from "@/components/custom/text-preview";

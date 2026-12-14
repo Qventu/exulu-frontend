@@ -14,7 +14,7 @@
  * that resolves the copy and feeds it to the inner class as props.
  */
 
-import { TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

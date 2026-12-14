@@ -108,14 +108,23 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
       "motion-reduce:transition-none",
       // Focus: standard ring-offset pattern — keyboard parity with hover.
       "ring-offset-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2",
-      // Active (§2): quiet fill + weight; the indicator carries the purple.
+      // Active (§2): quiet fill + weight; the icon and indicator share the accent.
       isActive && "bg-sidebar-accent font-medium text-foreground",
       className,
     );
 
     const itemContent = (
       <>
-        <Icon aria-hidden="true" className="size-4 shrink-0" />
+        <Icon
+          aria-hidden="true"
+          weight={isActive ? "fill" : "duotone"}
+          className={cn(
+            "destination-icon -mx-0.5 size-5 shrink-0",
+            isActive || entry.id === "agents"
+              ? "text-primary dark:text-violet-300"
+              : "text-sidebar-foreground/80",
+          )}
+        />
         <AnimatePresence initial={false}>
           {!isRail ? (
             <motion.span

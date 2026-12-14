@@ -24,7 +24,7 @@
  */
 
 import { useApolloClient, useMutation, useQuery } from "@apollo/client";
-import { Edit, ExternalLink, Lock, Trash2, Unlock } from "lucide-react";
+import { Edit, ExternalLink, Lock, Trash2, Unlock } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

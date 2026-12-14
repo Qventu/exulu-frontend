@@ -21,7 +21,7 @@
  */
 
 import { useMutation, useQuery } from "@apollo/client";
-import { MoreHorizontal, Play, Plus, X, Pencil } from "lucide-react";
+import { MoreHorizontal, Play, Plus, X, Pencil } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useParams, useSearchParams } from "next/navigation";
 import { useContext, useEffect, useMemo, useState } from "react";

@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Search, Folder, ArrowLeft, Plus, X as XIcon, Check } from "lucide-react";
+import { Search, Folder, ArrowLeft, Plus, X as XIcon, Check } from "@/components/icons";
 import { toast } from "sonner";
 import { useTranslations } from "next-intl";
 // Cross-feature reuse — see instructions.tsx note. Promotion is scoped to the

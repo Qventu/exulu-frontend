@@ -25,7 +25,7 @@
  * 82 (single creation/edit form shared via shim).
  */
 
-import { Download, Expand, XCircle } from "lucide-react";
+import { Download, Expand, XCircle } from "@/components/icons";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

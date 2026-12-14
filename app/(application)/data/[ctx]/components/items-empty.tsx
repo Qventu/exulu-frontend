@@ -8,7 +8,7 @@
 
 import { isDemoMode } from "@/lib/demo/flag";
 import { EMPTY_STATES } from "@/lib/demo/overlays";
-import { Database, FilterX, Upload } from "lucide-react";
+import { Database, FilterX, Upload } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { EmptyState } from "@/components/primitives/empty-state";

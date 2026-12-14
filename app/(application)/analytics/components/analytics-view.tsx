@@ -30,7 +30,7 @@
  * bar so it stays reachable when the page scrolls (rule #9).
  */
 
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { ArrowRight, ExternalLink } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";

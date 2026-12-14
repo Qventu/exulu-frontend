@@ -10,7 +10,7 @@
  * "Configuration" + "Jobs (n failed)" — the latter mounts QueuePanel.
  */
 
-import { ChevronDown, type LucideIcon } from "lucide-react";
+import { ChevronDown, type AppIcon } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -32,7 +32,7 @@ export interface StageCardProps {
   /** Stage role — for icon + a11y; styling is identical. */
   stage: "sources" | "processor" | "embedder";
   /** Leading stage icon (ties the card to the flow strip above). */
-  icon?: LucideIcon;
+  icon?: AppIcon;
   /** Section heading rendered in the header. */
   title: string;
   /** Optional description rendered below the title. */

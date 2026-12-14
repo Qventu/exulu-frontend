@@ -36,8 +36,8 @@ import {
   Settings,
   Sun,
   SunMoon,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -73,7 +73,7 @@ export interface UserMenuProps {
 
 const THEME_OPTIONS: ReadonlyArray<{
   value: "light" | "dark" | "system";
-  icon: LucideIcon;
+  icon: AppIcon;
   i18nKey: string;
 }> = [
   { value: "light", icon: Sun, i18nKey: "navigation.userMenu.themeLight" },

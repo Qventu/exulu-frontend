@@ -16,7 +16,7 @@
  * The gallery itself is the route-local FileGallery (see file-gallery.tsx —
  * local stub of the FilePicker widget with the page-doc card-action fixes).
  */
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

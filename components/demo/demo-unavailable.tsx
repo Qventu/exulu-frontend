@@ -20,7 +20,7 @@
  * the product's shared catalogs would be carried by every real deployment.
  */
 
-import { Compass } from "lucide-react";
+import { Compass } from "@/components/icons";
 
 import { EmptyState } from "@/components/primitives/empty-state";
 import { hrefFor, startPosition } from "@/lib/demo/tour";

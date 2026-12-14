@@ -1,5 +1,7 @@
 "use client";
 
+import { AgentAvatar } from "@/components/agent-avatar";
+
 /**
  * AgentDetailPanel — the evolved L2 agent details surface (work item 2.8,
  * inventory items 22-28a; binding contract `AgentDetailPanelProps`).
@@ -36,7 +38,7 @@ import {
   Video,
   Volume2,
   Wrench,
-} from "lucide-react";
+} from "@/components/icons";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -223,21 +225,7 @@ export function AgentDetailPanel({
     <div className="flex flex-col gap-6 p-4 md:p-6">
       {/* Identity (item 23) */}
       <div className="flex flex-col items-center gap-3 text-center">
-        <span className="flex size-20 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-primary/20 to-primary/5">
-          {agent.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={agent.image}
-              alt=""
-              className="size-full rounded-full object-cover"
-            />
-          ) : (
-            // Monogram fallback (item 14)
-            <span aria-hidden="true" className="text-2xl font-semibold text-primary">
-              {agent.name?.charAt(0).toUpperCase() || "A"}
-            </span>
-          )}
-        </span>
+        <AgentAvatar agent={agent} className="size-20" />
         <div className="space-y-1.5">
           <h3 className="text-lg font-semibold">{agent.name}</h3>
           <div className="flex flex-wrap items-center justify-center gap-3">

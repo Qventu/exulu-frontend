@@ -29,7 +29,7 @@
  * `onRetryChunk`.
  */
 
-import { Loader2, Pencil, Play, Sparkles, Trash2 } from "lucide-react";
+import { Loader2, Pencil, Play, Sparkles, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

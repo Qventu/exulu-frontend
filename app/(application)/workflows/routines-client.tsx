@@ -20,7 +20,7 @@
  * whole window width (PageShell `wide`) so a run row has room for its names.
  */
 
-import { MessageSquare } from "lucide-react";
+import { MessageSquare } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

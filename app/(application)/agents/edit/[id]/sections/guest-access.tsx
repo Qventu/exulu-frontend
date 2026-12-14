@@ -9,7 +9,7 @@
  */
 
 import { gql, useLazyQuery } from "@apollo/client";
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

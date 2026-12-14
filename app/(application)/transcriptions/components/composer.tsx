@@ -7,7 +7,7 @@
  * are summarized inline so the P1 happy path is exactly: drop file → Start.
  */
 import { useMutation } from "@apollo/client";
-import { ChevronRight, FileAudio, Loader2, X } from "lucide-react";
+import { ChevronRight, FileAudio, Loader2, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

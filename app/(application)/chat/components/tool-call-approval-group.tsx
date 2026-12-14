@@ -19,7 +19,7 @@ import type {
   ChatAddToolApproveResponseFunction,
   DynamicToolUIPart,
 } from "ai";
-import { CheckCircle2, ShieldAlert, XCircle } from "lucide-react";
+import { CheckCircle2, ShieldAlert, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";

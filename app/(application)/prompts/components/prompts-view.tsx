@@ -27,13 +27,13 @@
  */
 
 import {
-  Bot,
+  AgentIcon,
   ChevronLeft,
   ChevronRight,
   ClipboardType,
   Plus,
   SearchX,
-} from "lucide-react";
+} from "@/components/icons";
 import { useQuery } from "@apollo/client";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -499,7 +499,7 @@ export function PromptsView() {
                   variant="secondary"
                   className="gap-1"
                 >
-                  <Bot aria-hidden="true" className="size-3" />
+                  <AgentIcon aria-hidden="true" className="size-3" />
                   <span>{agent?.name ?? agentId}</span>
                   <button
                     type="button"

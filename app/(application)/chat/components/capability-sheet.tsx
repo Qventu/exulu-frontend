@@ -19,7 +19,7 @@
 import * as React from "react";
 import { Anchor as PopoverAnchor } from "@radix-ui/react-popover";
 import { useTranslations } from "next-intl";
-import { Sparkles, Wrench, type LucideIcon } from "lucide-react";
+import { Sparkles, Wrench, type AppIcon } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -57,7 +57,7 @@ function CapabilitySection({
   controller,
 }: {
   title: string;
-  icon: LucideIcon;
+  icon: AppIcon;
   items: Array<{ id: string; name: string }>;
   controller: ChatSessionController;
 }) {

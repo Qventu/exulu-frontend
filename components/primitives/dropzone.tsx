@@ -1,6 +1,6 @@
 "use client";
 
-import { Upload } from "lucide-react";
+import { Upload } from "@/components/icons";
 import * as React from "react";
 
 import { cn } from "@/lib/utils";

@@ -16,7 +16,7 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { BookOpen, Layers, Network } from "lucide-react";
+import { BookOpen, Layers, Network } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

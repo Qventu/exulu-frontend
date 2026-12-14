@@ -24,7 +24,7 @@
  */
 
 import {
-  Bot,
+  AgentIcon,
   Brain,
   CodeSquare,
   Info,
@@ -32,8 +32,8 @@ import {
   Variable,
   Wallet,
   Workflow,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 import * as React from "react";
 
 import { Label } from "@/components/ui/label";
@@ -62,8 +62,8 @@ export type PermissionAreaKey =
   | "budget_management";
 
 /** Ordered list of areas + their icons — order is stable across renders. */
-const AREA_ICONS: Record<PermissionAreaKey, LucideIcon> = {
-  agents: Bot,
+const AREA_ICONS: Record<PermissionAreaKey, AppIcon> = {
+  agents: AgentIcon,
   workflows: Workflow,
   variables: Variable,
   users: UsersIcon,

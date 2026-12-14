@@ -26,7 +26,7 @@
 
 import { useQuery } from "@apollo/client";
 import { eachDayOfInterval, format } from "date-fns";
-import { Download, LayoutList, Loader2, PieChart as PieIcon } from "lucide-react";
+import { Download, LayoutList, Loader2, PieChart as PieIcon } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

@@ -27,7 +27,7 @@
  *   "tapping any item navigates and closes").
  */
 
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

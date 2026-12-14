@@ -23,7 +23,7 @@ import {
   ChevronRightIcon,
   DoubleArrowLeftIcon,
 } from "@radix-ui/react-icons";
-import { Database, FilterIcon, Search, X } from "lucide-react";
+import { Database, Filter as FilterIcon, Search, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";

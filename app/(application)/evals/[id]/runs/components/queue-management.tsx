@@ -29,8 +29,8 @@ import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
 import { format } from "date-fns";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
   Copy,
   Droplet,
   Loader2,
@@ -38,7 +38,7 @@ import {
   Play,
   RefreshCcw,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 

@@ -13,7 +13,7 @@
  * EmptyState can use "browse" as its action (item 80a).
  */
 
-import { Loader2, Upload } from "lucide-react";
+import { Loader2, Upload } from "@/components/icons";
 import { useFormatter, useTranslations } from "next-intl";
 import { useId, useRef, useState, type MutableRefObject } from "react";
 

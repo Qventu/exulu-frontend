@@ -7,7 +7,7 @@
  * create-prompt).
  */
 
-import { Plus, Settings } from "lucide-react";
+import { Plus, Settings } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

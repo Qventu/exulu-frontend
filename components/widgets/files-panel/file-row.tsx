@@ -14,7 +14,7 @@
 
 import { useState } from "react";
 import {
-    Bot,
+    AgentIcon,
     Download,
     Eye,
     File as FileIcon,
@@ -26,7 +26,7 @@ import {
     FolderInput,
     Link2,
     Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { ShareArtifactDialog } from "@/components/artifacts/share-artifact-dialog";
@@ -136,7 +136,7 @@ export function FileRow({
                                 aria-label={t("files.createdByAgent")}
                                 role="img"
                             >
-                                <Bot className="size-3.5" aria-hidden="true" />
+                                <AgentIcon className="size-3.5" aria-hidden="true" />
                             </span>
                         </div>
                     ) : (

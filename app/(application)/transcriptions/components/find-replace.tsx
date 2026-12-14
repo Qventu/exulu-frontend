@@ -23,7 +23,7 @@
  *
  * Stage 4 (out of scope): no "remembered for the project" vocabulary list.
  */
-import { Replace } from "lucide-react";
+import { Replace } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

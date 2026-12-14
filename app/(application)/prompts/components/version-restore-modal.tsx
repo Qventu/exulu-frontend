@@ -16,7 +16,7 @@
  */
 
 import { useMutation } from "@apollo/client";
-import { AlertTriangle, ArrowRight, RotateCcw } from "lucide-react";
+import { AlertTriangle, ArrowRight, RotateCcw } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { toast } from "sonner";

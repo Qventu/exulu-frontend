@@ -21,7 +21,7 @@
  * waits for "Replace". Rows the viewer cannot manage refuse the drag.
  */
 
-import { Bot, ChevronDown, Clock, Copy, Download, FileUp, Globe, History, Lock, Users } from "lucide-react";
+import { AgentIcon, ChevronDown, Clock, Copy, Download, FileUp, Globe, History, Lock, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -341,7 +341,7 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
                 {item.type.fileKind === "app"
                   ? item.agentSlots.slice(0, 2).map((slot) => (
                       <Badge key={slot.key} variant="outline" className="inline-flex h-5 max-w-full gap-1 px-1.5 font-normal" title={t("usedByAgent", { name: slot.agentName ?? slot.key })}>
-                        <Bot aria-hidden="true" className="size-3 shrink-0" />
+                        <AgentIcon aria-hidden="true" className="size-3 shrink-0" />
                         <span className="truncate">{slot.agentName ?? slot.key}</span>
                         <span className="sr-only">{t("agentBound")}</span>
                       </Badge>

@@ -10,7 +10,7 @@
  * name and sharing settings.
  */
 
-import { FileUp, X } from "lucide-react";
+import { FileUp, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

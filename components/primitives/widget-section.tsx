@@ -20,7 +20,7 @@
  * `meta` is an inline heading slot (e.g. a count badge).
  */
 
-import { ArrowRight, CircleAlert } from "lucide-react";
+import { ArrowRight, CircleAlert } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

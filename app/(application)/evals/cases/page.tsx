@@ -1,6 +1,6 @@
 "use client";
 
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useContext, useMemo, useRef, useState } from "react";
 

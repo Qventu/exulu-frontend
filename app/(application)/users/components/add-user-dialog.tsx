@@ -12,7 +12,7 @@
  *   try/catch around the mutation; success-only toast.
  */
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

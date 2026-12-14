@@ -24,7 +24,7 @@ import {
   GitBranch,
   History,
   RotateCcw,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useMemo, useState } from "react";
 

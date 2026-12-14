@@ -1,7 +1,7 @@
 "use client";
 
 import { SavedWork } from "@/components/widgets/saved-work";
-import { ArrowRight, Bot, Plus } from "lucide-react";
+import { ArrowRight, AgentIcon, Plus } from "@/components/icons";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
@@ -189,7 +189,7 @@ export function HomeDashboard() {
 
       {showOnboarding ? (
         <EmptyState
-          icon={Bot}
+          icon={AgentIcon}
           title={t("onboarding.title")}
           description={t("onboarding.description")}
           action={

@@ -6,7 +6,7 @@
  * getRequestConfig default export — see ../page.tsx).
  */
 
-import { FolderSearch } from "lucide-react";
+import { FolderSearch } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { EmptyState } from "@/components/primitives/empty-state";

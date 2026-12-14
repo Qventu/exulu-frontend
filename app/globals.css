@@ -284,9 +284,11 @@
   color: hsl(var(--foreground));
 }
 
-.lucide {
-  stroke-width: 1;
+/* Keep the lighter plane of small navigation glyphs legible on both themes. */
+.destination-icon [opacity="0.2"] {
+  opacity: 0.32;
 }
+
 /* Markdown Editor Theme Integration */
 .markdown-editor {
   border-radius: var(--radius);

@@ -9,13 +9,13 @@
 // Pure module: no JSX, no React — importable from server components
 // (route guards) and client components (sidebar, palette) alike.
 
-import type { LucideIcon } from "lucide-react";
+import type { AppIcon } from "@/components/icons";
 import {
   BarChart3,
   BookCheck,
-  Bookmark,
-  Bot,
-  Brain,
+  MemoryIcon,
+  AgentIcon,
+  KnowledgeIcon,
   ClipboardType,
   Code,
   Cpu,
@@ -28,17 +28,17 @@ import {
   Key,
   KeyRound,
   LayoutGrid,
-  ListChecks,
+  RoutinesIcon,
   MessageCircle,
   MessageSquarePlus,
   Palette,
   Settings,
-  Sparkles,
+  SkillsIcon,
   Users,
   Variable,
   Wallet,
   Workflow,
-} from "lucide-react";
+} from "@/components/icons";
 
 import { isDemoMode } from "@/lib/demo/flag";
 import { DEMO_NAV_ROUTES } from "@/lib/demo/nav-routes";
@@ -80,8 +80,8 @@ export interface NavEntry {
   route: string | null;
   /** Flat key into messages/*.json — label canon: nav label = page H1 = palette entry. */
   i18nKey: string;
-  /** lucide component ref (global stroke-width 1, rendered at size-4). */
-  icon: LucideIcon;
+  /** Shared destination icon for navigation and the command palette. */
+  icon: AppIcon;
   /** RBAC predicate, evaluated via lib/rights.ts#can (§1.2 notation). */
   requires: Requirement;
   /** Entry renders only when this backend config flag is enabled. */
@@ -165,7 +165,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     group: "build",
     route: "/agents",
     i18nKey: "navigation.agents",
-    icon: Bot,
+    icon: AgentIcon,
     requires: { area: "agents", level: "read" },
     aliases: ["/agents/edit/*"],
   },
@@ -174,7 +174,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     group: "build",
     route: "/data",
     i18nKey: "navigation.knowledge",
-    icon: Brain,
+    icon: KnowledgeIcon,
     // TODO(backend role-model): flip to { area: "knowledge", level: "read" }
     // once the backend ships the `knowledge` role key (navigation.md §1.2 —
     // spec gate `SA || role.knowledge:r+`, interim `SA || role.agents:r+`).
@@ -187,7 +187,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     group: "build",
     route: "/memory",
     i18nKey: "navigation.memory",
-    icon: Bookmark,
+    icon: MemoryIcon,
     requires: { area: "agents", level: "read" },
     aliases: ["/memory/*"],
   },
@@ -206,7 +206,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     group: "build",
     route: "/skills",
     i18nKey: "navigation.skills",
-    icon: Sparkles,
+    icon: SkillsIcon,
     requires: { area: "agents", level: "write" },
   },
   {
@@ -214,7 +214,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     group: "build",
     route: "/workflows",
     i18nKey: "navigation.routines",
-    icon: ListChecks,
+    icon: RoutinesIcon,
     // Read role gets the item + read-only page (workflows.md row 187).
     requires: { area: "workflows", level: "read" },
   },

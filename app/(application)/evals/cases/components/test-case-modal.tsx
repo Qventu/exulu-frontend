@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { useMutation } from "@apollo/client";
-import { Loader2, Plus, MessageSquare, Info, Sparkles, AlertCircle } from "lucide-react";
+import { Loader2, Plus, MessageSquare, Info, Sparkles, AlertCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import {
   Dialog,

@@ -21,7 +21,7 @@ import {
   useReactTable,
   VisibilityState,
 } from "@tanstack/react-table";
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useState } from "react";
 import * as React from "react";

@@ -2,7 +2,7 @@ import { Context } from "@/types/models/context";
 import { useContexts } from "@/hooks/contexts";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useState, useEffect, useMemo, useContext } from "react"
-import { ArrowLeft, Brain, Folder, FolderOpen, File, ChevronRight, X, Check, Plus, Loader2, LayersPlus, FilePlusCorner, Bookmark, Search, Database, AlertCircle, Pencil, Trash2 } from "lucide-react"
+import { ArrowLeft, Brain, Folder, FolderOpen, File, ChevronRight, X, Check, Plus, Loader2, LayersPlus, FilePlusCorner, Bookmark, Search, Database, AlertCircle, Pencil, Trash2 } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { useQuery, useMutation, useApolloClient } from "@apollo/client";
 import {
