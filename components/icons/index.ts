@@ -111,6 +111,7 @@ export { StackIcon as LayoutGrid } from "@phosphor-icons/react/dist/ssr/Stack";
 export { ListDashesIcon as LayoutList } from "@phosphor-icons/react/dist/ssr/ListDashes";
 export { LayoutIcon as LayoutTemplate } from "@phosphor-icons/react/dist/ssr/Layout";
 export { BooksIcon as Library } from "@phosphor-icons/react/dist/ssr/Books";
+export { LeafIcon as Leaf } from "@phosphor-icons/react/dist/ssr/Leaf";
 export { LightbulbIcon as Lightbulb } from "@phosphor-icons/react/dist/ssr/Lightbulb";
 export { LinkIcon as Link } from "@phosphor-icons/react/dist/ssr/Link";
 export { LinkSimpleIcon as Link2 } from "@phosphor-icons/react/dist/ssr/LinkSimple";

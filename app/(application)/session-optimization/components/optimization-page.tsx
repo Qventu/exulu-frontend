@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { MeasureControls, ShareFigure } from "@/components/session-optimization/measure-controls";
 
+import { EnergyEstimate } from "./energy-estimate";
 import { measureShare, useOptimizationSavings, useOptimizationSettings } from "../hooks";
 import type { MeasureValues, OptimizationSettingsPatch } from "../types";
 
@@ -28,6 +29,7 @@ const DAYS = 30;
 
 export function OptimizationPage() {
   const t = useTranslations("sessionOptimization");
+  const nav = useTranslations("navigation");
   const entitled = React.useContext(ConfigContext)?.entitlements?.["session-optimization"] === true;
   const { data: settings, loading, save } = useOptimizationSettings();
   const { data: savings } = useOptimizationSavings({ days: DAYS });
@@ -47,7 +49,12 @@ export function OptimizationPage() {
   };
 
   const header = (action?: React.ReactNode) => (
-    <PageHeader title={t("title")} description={t("description")} action={action} />
+    <PageHeader
+      breadcrumb={{ href: "/analytics", label: nav("analytics") }}
+      title={t("title")}
+      description={t("description")}
+      action={action}
+    />
   );
 
   if (loading && !settings) {
@@ -117,6 +124,14 @@ export function OptimizationPage() {
             <span className="text-muted-foreground">{t("noData")}</span>
           )}
         </p>
+
+        {licensed && savings && (
+          <EnergyEstimate
+            lowWh={savings.energyLowWh}
+            highWh={savings.energyHighWh}
+            tableVersion={savings.energyTableVersion}
+          />
+        )}
 
         <Collapsible defaultOpen className="space-y-4">
           <CollapsibleTrigger className="group flex items-center gap-1.5 text-sm font-medium">

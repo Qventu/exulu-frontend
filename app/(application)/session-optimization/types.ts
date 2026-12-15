@@ -16,15 +16,7 @@ export type OptimizationSettings = {
   turnsRange: { min: number; max: number; step: number };
 };
 
-export type OptimizationSavings = {
-  days: number;
-  inputTokens: number;
-  savedTokens: number;
-  savedShare: number;
-  /** Auxiliary calls that ran on the utility model: a count, not part of the saved share. */
-  utilityCalls: number;
-  measures: { measure: string; tokens: number; alwaysOn: boolean }[];
-};
+export type { OptimizationSavings } from "@/lib/session-savings/types";
 
 /** What `save` accepts: only the keys present are sent; omitted means leave alone. */
 export type OptimizationSettingsPatch = {

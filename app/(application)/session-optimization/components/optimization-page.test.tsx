@@ -58,6 +58,9 @@ const savings = (over: Partial<OptimizationSavings> = {}): OptimizationSavings =
   savedTokens: 120,
   savedShare: 0.12,
   utilityCalls: 0,
+  energyLowWh: 0,
+  energyHighWh: 0,
+  energyTableVersion: 1,
   measures: [
     { measure: "old_tool_outputs", tokens: 80, alwaysOn: false },
     { measure: "dedupe_search_hits", tokens: 40, alwaysOn: false },
@@ -92,6 +95,7 @@ describe("OptimizationPage", () => {
   it("shows the header figure, per-measure shares and the always-on rows", () => {
     show();
     expect(screen.getByText("Session optimization", { selector: "h1" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Analytics" }).getAttribute("href")).toBe("/analytics");
     expect(screen.getByText("-12 % input tokens").className).toContain("text-success");
     expect(screen.getByText("-4 %")).toBeTruthy();
     expect(screen.getByText("-6 %")).toBeTruthy();
@@ -207,5 +211,21 @@ describe("OptimizationPage", () => {
     hooks.settings = { data: undefined, loading: false, save: vi.fn() };
     show();
     expect(screen.getByText(en.sessionOptimization.loadError)).toBeTruthy();
+  });
+
+  it("shows the electricity estimate as a range under the token figure", () => {
+    hooks.savings = savings({ energyLowWh: 700, energyHighWh: 10000 });
+    show();
+    expect(screen.getByText(/0\.7–10 kWh electricity saved \(estimate\)/)).toBeTruthy();
+  });
+
+  it("hides the estimate when nothing is recorded or the instance is unlicensed", () => {
+    show();
+    expect(screen.queryByText(/electricity saved/)).toBeNull();
+    cleanup();
+    hooks.savings = savings({ energyLowWh: 700, energyHighWh: 10000 });
+    hooks.settings = { ...hooks.settings, data: settings({ licensed: false, enabled: false }) };
+    show(false);
+    expect(screen.queryByText(/electricity saved/)).toBeNull();
   });
 });

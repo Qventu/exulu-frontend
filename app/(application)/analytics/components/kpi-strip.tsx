@@ -66,14 +66,11 @@ export function KPIStrip({ lens }: KPIStripProps) {
     [locale],
   );
 
-  // Three independent measure projections off the same lens window. Each
-  // useActivityTotals call still issues 2 network requests (current +
-  // previous), but they hit the SAME backend path so they coalesce in the
-  // browser HTTP cache. That's a future optimisation if it shows up in
-  // metrics; for now correctness > clever sharing.
-  const spend = useActivityTotals(lens, "spend");
-  const tokens = useActivityTotals(lens, "tokens");
-  const requests = useActivityTotals(lens, "requests");
+  // All three KPIs project the same pair of responses.
+  const totals = useActivityTotals(lens);
+  const spend = totals("spend");
+  const tokens = totals("tokens");
+  const requests = totals("requests");
 
   const unfilteredQuery = React.useMemo<TagActivityQuery>(
     () => {
@@ -91,6 +88,7 @@ export function KPIStrip({ lens }: KPIStripProps) {
     ): { delta?: StatCardDelta; caption?: string } => {
       if (stat.current == null || stat.previous == null) return {};
       const caption = t("kpi.vsPrevious", { value: format(stat.previous) });
+      if (stat.previous === 0 && stat.current > 0) return { delta: {value:t("kpi.new"),direction:"up"}, caption };
       const percent =
         stat.previous > 0 ? ((stat.current - stat.previous) / stat.previous) * 100 : 0;
       if (percent === 0) {
@@ -131,7 +129,7 @@ export function KPIStrip({ lens }: KPIStripProps) {
     (overrides: Partial<Lens>): string => {
       const next: Lens = { ...lens, ...overrides };
       const qs = lensToSearchParams(next);
-      return qs ? `/analytics?${qs}` : "/analytics";
+      return `/analytics?section=usage${qs ? "&" + qs : ""}`;
     },
     [lens],
   );

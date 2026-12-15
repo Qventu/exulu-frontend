@@ -595,6 +595,9 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
       savedTokens: 11_300_000,
       savedShare: 0.19,
       utilityCalls: 1240,
+      energyLowWh: 113,
+      energyHighWh: 1_695,
+      energyTableVersion: 1,
       measures: [
         { measure: "old_tool_outputs", tokens: 2_400_000, alwaysOn: false },
         { measure: "search_result_cap", tokens: 0, alwaysOn: false },

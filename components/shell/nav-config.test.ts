@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   activeEntryFor,
+  activeSidebarIdFor,
   flagEnabled,
   GROUP_I18N_KEYS,
   groupsFor,
@@ -256,7 +257,22 @@ describe("persona matrix (§1.3)", () => {
     expect(sidebarIds).not.toContain("settings");
   });
 
-  it("super admin: everything (all 24 rows with full config)", () => {
+  it.each([
+    ["companion", "artifacts"],
+    ["session-optimization", "analytics"],
+  ])("%s stays searchable for admins and highlights %s in the sidebar", (tool, parent) => {
+    expect(ids(superAdmin)).toContain(tool);
+    expect(ids(p1User)).not.toContain(tool);
+    const sidebarIds = groupsFor(superAdmin, fullConfig).groups.flatMap((group) =>
+      group.entries.map((entry) => entry.id),
+    );
+    expect(sidebarIds).not.toContain(tool);
+    expect(sidebarIds).toContain(parent);
+    expect(activeEntryFor(`/${tool}`)?.id).toBe(tool);
+    expect(activeSidebarIdFor(`/${tool}`)).toBe(parent);
+  });
+
+  it("super admin: all destinations in the palette, top-level pages in the sidebar", () => {
     expect(ids(superAdmin, fullConfig)).toEqual(
       NAV_ENTRIES.map((entry) => entry.id),
     );
@@ -270,12 +286,10 @@ describe("persona matrix (§1.3)", () => {
       "administration",
     ]);
     expect(tree.suppressGroupHeaders).toBe(false);
-    // Administration after the keys/feedback moves: users, models, budgets,
-    // analytics, variables, configuration, companion, session-optimization.
     expect(
       tree.groups.find((group) => group.group === "administration")?.entries
-        .length,
-    ).toBe(8);
+        .map((entry) => entry.id),
+    ).toEqual(["users", "models", "budgets", "analytics", "variables", "configuration"]);
     expect(
       tree.groups
         .find((group) => group.group === "build")

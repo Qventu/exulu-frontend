@@ -39,15 +39,4 @@ export const SET_SESSION_OPTIMIZATION_SETTINGS = gql`
   }
 `;
 
-export const GET_SESSION_OPTIMIZATION_SAVINGS = gql`
-  query GetSessionOptimizationSavings($days: Int, $agentId: ID) {
-    sessionOptimizationSavings(days: $days, agentId: $agentId) {
-      days
-      inputTokens
-      savedTokens
-      savedShare
-      utilityCalls
-      measures { measure tokens alwaysOn }
-    }
-  }
-`;
+export { GET_SESSION_OPTIMIZATION_SAVINGS } from "@/lib/session-savings/queries";

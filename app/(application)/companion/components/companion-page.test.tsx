@@ -63,6 +63,7 @@ describe("CompanionPage", () => {
 
   test("not_configured shows no released list", () => {
     mount({ state: "not_configured" });
+    expect(screen.getByRole("link", { name: "Artifacts" }).getAttribute("href")).toBe("/artifacts");
     expect(screen.queryByText("Only what is in this list is reachable from outside.")).toBeNull();
   });
 

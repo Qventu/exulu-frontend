@@ -169,7 +169,7 @@ export function wasRangeReset(
   const to = Date.parse(toRaw);
   const valid = Number.isFinite(from) && Number.isFinite(to) && from <= to;
   if (!valid) return true;
-  return to - from > MAX_RANGE_DAYS * DAY_MS;
+  return Math.floor(to / DAY_MS) - Math.floor(from / DAY_MS) >= MAX_RANGE_DAYS;
 }
 
 /**
@@ -216,7 +216,7 @@ export function lensFromSearchParams(
     const from = Date.parse(fromRaw);
     const to = Date.parse(toRaw);
     const valid = Number.isFinite(from) && Number.isFinite(to) && from <= to;
-    const inBounds = valid && to - from <= MAX_RANGE_DAYS * DAY_MS;
+    const inBounds = valid && Math.floor(to / DAY_MS) - Math.floor(from / DAY_MS) < MAX_RANGE_DAYS;
     if (valid && inBounds) {
       customFrom = new Date(from).toISOString();
       customTo = new Date(to).toISOString();
@@ -280,12 +280,14 @@ export function resolveWindow(
   lens: Lens,
   anchor: Date = new Date(),
 ): { current: RangeWindow; previous: RangeWindow } {
-  const now = anchor.getTime();
+  // The provider accepts inclusive UTC dates, even for ISO timestamp inputs.
+  const midnight = (ms: number) => Math.floor(ms / DAY_MS) * DAY_MS;
+  const now = midnight(anchor.getTime());
   let fromMs: number;
   let toMs: number;
   if (lens.preset === "custom" && lens.customFrom && lens.customTo) {
-    fromMs = Date.parse(lens.customFrom);
-    toMs = Date.parse(lens.customTo);
+    fromMs = midnight(Date.parse(lens.customFrom));
+    toMs = midnight(Date.parse(lens.customTo));
   } else {
     toMs = now;
     const days =
@@ -296,11 +298,11 @@ export function resolveWindow(
           : lens.preset === "30d"
             ? 30
             : 14;
-    fromMs = now - days * DAY_MS;
+    fromMs = now - (days - 1) * DAY_MS;
   }
-  const duration = toMs - fromMs;
-  const prevTo = fromMs - 1;
-  const prevFrom = prevTo - duration;
+  const duration = toMs - fromMs + DAY_MS;
+  const prevTo = fromMs - DAY_MS;
+  const prevFrom = fromMs - duration;
   return {
     current: {
       from: new Date(fromMs).toISOString(),

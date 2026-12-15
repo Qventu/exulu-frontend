@@ -46,6 +46,7 @@ export function DimensionPicker({
   fullWidthBelowSm = false,
 }: DimensionPickerProps) {
   const t = useTranslations("analytics");
+  const triggerId = React.useId();
   return (
     <div
       className={cn(
@@ -54,7 +55,7 @@ export function DimensionPicker({
       )}
     >
       <label
-        htmlFor="analytics-dimension"
+        htmlFor={triggerId}
         className="shrink-0 whitespace-nowrap text-sm text-muted-foreground max-md:hidden"
       >
         {t("header.splitByLabel")}
@@ -66,7 +67,7 @@ export function DimensionPicker({
         }
       >
         <SelectTrigger
-          id="analytics-dimension"
+          id={triggerId}
           aria-label={t("header.splitByLabel")}
           className={cn(
             "shrink-0 max-md:h-11 sm:w-[160px]",

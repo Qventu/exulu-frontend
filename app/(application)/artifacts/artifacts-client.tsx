@@ -35,9 +35,11 @@ import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
+import { UserContext } from "@/app/(application)/authenticated";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PageHeader } from "@/components/primitives/page-header";
 import { PageShell } from "@/components/primitives/page-shell";
+import { PageToolLinks } from "@/components/shell/page-tool-links";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -82,6 +84,7 @@ const NO_SELECTION: ReadonlySet<string> = new Set();
 
 export function ArtifactsClient() {
   const t = useTranslations("artifacts");
+  const user = React.useContext(UserContext)?.user;
   const { items, loading, error, refetch, legacy } = useSharedArtifacts();
   const { favoriteNames, isFavorite, toggle, replaceFavorite, canFavorite } = useFavoriteArtifacts();
   const [dialog, setDialog] = React.useState<DialogState>(null);
@@ -177,10 +180,13 @@ export function ArtifactsClient() {
         description={t("description")}
         meta={items.length > 0 ? <span className="text-sm text-muted-foreground">{t("countOf", { shown: view.rows.length, total: view.total })}</span> : undefined}
         action={
-          <Button type="button" onClick={() => setCreateOpen(true)}>
-            <Plus aria-hidden="true" className="mr-2 size-4" />
-            {t("newArtifact")}
-          </Button>
+          <div className="flex flex-col gap-2 sm:items-end lg:flex-row lg:items-center">
+            <PageToolLinks parent="artifacts" user={user} />
+            <Button type="button" onClick={() => setCreateOpen(true)}>
+              <Plus aria-hidden="true" className="mr-2 size-4" />
+              {t("newArtifact")}
+            </Button>
+          </div>
         }
       />
 

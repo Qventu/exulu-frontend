@@ -54,10 +54,8 @@ export function ExploreRegion({ lens, onLensChange }: ExploreRegionProps) {
           </TabsList>
         </Tabs>
       </div>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <TrendChartCard lens={lens} />
-        </div>
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,2fr)_minmax(24rem,1fr)]">
+        <TrendChartCard lens={lens} />
         <BreakdownChartCard lens={lens} onLensChange={onLensChange} />
       </div>
     </section>
