@@ -276,6 +276,7 @@ export const GET_AGENT_POOL = gql`
 
 export const GET_MEMORY_NETWORK = gql`
   query MemoryNetwork($contextId: ID!) {
-    memoryNetwork(contextId: $contextId) { id name type createdAt links }
+    memoryNetwork(contextId: $contextId) { id name type createdAt links x y z }
+    contextMapTopics(contextId: $contextId) { id label count x y z }
   }
 `;

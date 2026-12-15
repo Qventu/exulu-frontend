@@ -4053,7 +4053,7 @@
     "empty": {
       "noPassages": "Für dich ist keine Passage dieser Basis verfügbar",
       "notMapped": "Diese Basis wurde noch nicht kartiert",
-      "notMappedHow": "Die Karte wird einmal pro Basis von der Administration berechnet, aus den hier gespeicherten Passagen.",
+      "notMappedHow": "Die Karte entsteht automatisch im Hintergrund, sobald genügend Passagen eingebettet sind.",
       "noWebgl": "Die Karte braucht Hardwarebeschleunigung, die dieser Browser nicht bietet",
       "statusUnknown": "Es ließ sich nicht feststellen, ob diese Basis kartiert wurde"
     },
@@ -4122,6 +4122,8 @@
       "review": "Konflikt",
       "noLinks": "Noch keine ähnlichen Erinnerungen in dieser Ansicht.",
       "help": "Zum Drehen ziehen. Jeder Lichtpunkt steht für eine für dich sichtbare Erinnerung.",
+      "regions": "Regionen",
+      "semantic": "Linien verbinden ähnliche Erinnerungen. Die Positionen folgen der semantischen Karte und sind an die Gehirnform angepasst.",
       "legend": "Linien verbinden ähnliche Erinnerungen. Die Positionen sind illustrativ.",
       "sample": "Angezeigt werden die neuesten {count} von {total} sichtbaren Erinnerungen."
     },

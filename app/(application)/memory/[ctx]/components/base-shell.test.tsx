@@ -198,9 +198,9 @@ const projection = (fitted: boolean) => ({
 });
 const network = {
   request: {query: GET_MEMORY_NETWORK, variables: {contextId:CONTEXT}},
-  result: {data: {memoryNetwork:[
-    {id:"mem-2",name:"Team check-in",type:"FACT",createdAt:"2026-10-12T10:00:00Z",links:["mem-1"]},
-    {id:"mem-1",name:"Weekly agenda",type:"RULE",createdAt:"2026-10-09T10:00:00Z",links:[]},
+  result: {data: {contextMapTopics:[], memoryNetwork:[
+    {id:"mem-2",x:null,y:null,z:null,name:"Team check-in",type:"FACT",createdAt:"2026-10-12T10:00:00Z",links:["mem-1"]},
+    {id:"mem-1",x:null,y:null,z:null,name:"Weekly agenda",type:"RULE",createdAt:"2026-10-09T10:00:00Z",links:[]},
   ]}},
 };
 const defaultMocks: MockedResponse[] = [
@@ -320,6 +320,28 @@ describe("BaseShell", () => {
     fireEvent.change(slider,{target:{value:"1"}});
     expect(screen.getByText("1 memory · 0 links")).toBeDefined();
     expect(screen.queryByText("Team check-in")).toBeNull();
+  });
+
+  it("groups only visible memories into regions and keeps replay scoped to the current step", async () => {
+    const mappedNetwork = {
+      ...network,
+      result: { data: {
+        memoryNetwork: network.result.data.memoryNetwork.map((n, i) => ({...n, x:i, y:0, z:0})),
+        contextMapTopics: ["Updates", "Plans", "Hidden"].map((label, i) => ({
+          id:String(i), x:i, y:0, z:0, label, count:24,
+        })),
+      }},
+    };
+    render(withProviders(<BaseShell context={validContext} initialMine={false} initialPage={1} />,
+      [projection(true), mappedNetwork, basesMock, usageMock, countsMock, conflictsMock]));
+    const group = await screen.findByRole("button", {name:"Updates 1"});
+    expect(screen.queryByText("Hidden")).toBeNull();
+    fireEvent.click(group);
+    expect(group.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.queryByText("Weekly agenda")).toBeNull();
+    fireEvent.change(screen.getByRole("slider"), {target:{value:"1"}});
+    expect(screen.queryByRole("group",{name:"Regions"})).toBeNull();
+    expect(screen.getByText("Weekly agenda")).toBeDefined();
   });
 
   it("retains the projected map when a projection is available", async () => {

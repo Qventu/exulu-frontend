@@ -4053,7 +4053,7 @@
     "empty": {
       "noPassages": "No passage on this base is available to you",
       "notMapped": "This base has not been mapped yet",
-      "notMappedHow": "An administrator fits the map once per base, from the passages already stored here.",
+      "notMappedHow": "The map builds automatically in the background once enough passages have embeddings.",
       "noWebgl": "The map needs hardware acceleration, which this browser does not offer",
       "statusUnknown": "Could not tell whether this base has been mapped"
     },
@@ -4122,6 +4122,8 @@
       "review": "Conflict",
       "noLinks": "No close matches in this view yet.",
       "help": "Drag to rotate. Each light represents a memory you can read.",
+      "regions": "Regions",
+      "semantic": "Lines connect similar memories. Positions follow the semantic map, adjusted to fit the brain.",
       "legend": "Lines connect similar memories. Positions are illustrative.",
       "sample": "Showing the latest {count} of {total} visible memories."
     },

@@ -19,10 +19,21 @@ import { RelativeTime } from "@/components/primitives/relative-time";
 import { GET_CONTEXT_PROJECTION_STATUS } from "@/lib/graphql/operations/context-map";
 import { cn } from "@/lib/utils";
 import { GET_MEMORY_NETWORK } from "../../queries";
-import { drawBrain, initialAngle, position } from "./brain-shape";
+import {
+  topicOf,
+  type MapTopic,
+} from "@/components/widgets/context-map/map-data";
+import {
+  brainLayout,
+  mapped,
+  type Coordinates,
+  drawBrain,
+  initialAngle,
+  position,
+} from "./brain-shape";
 import styles from "./memory-brain.module.css";
 
-export type BrainNode = {
+export type BrainNode = Coordinates & {
   id: string;
   name: string | null;
   type: string | null;
@@ -67,6 +78,8 @@ function colorOf(type: string | null) {
 
 function BrainScene({
   nodes,
+  highlighted,
+  regionColors,
   active,
   onSelect,
   onHover,
@@ -74,6 +87,8 @@ function BrainScene({
   muted,
 }: {
   nodes: BrainNode[];
+  highlighted: Set<string> | null;
+  regionColors: Map<string, string>;
   active: string | null;
   onSelect: (id: string) => void;
   onHover: (id: string | null) => void;
@@ -94,7 +109,11 @@ function BrainScene({
       return;
     drawBrain(canvas.current, angle);
   }, [angle]);
-  const coords = nodes.map((node, i) => ({ ...position(i, angle), node }));
+  const layout = React.useMemo(() => brainLayout(nodes), [nodes]);
+  const coords = nodes.map((node, i) => ({
+    ...position(layout[i]!, angle),
+    node,
+  }));
   const byId = new Map(coords.map((p) => [p.node.id, p]));
   const highlight = active ? byId.get(active) : null;
   const links = coords.flatMap((from) =>
@@ -108,12 +127,18 @@ function BrainScene({
         <path
           key={from.node.id + ":" + id}
           d={`M${from.x},${from.y} Q${controlX},${controlY} ${to.x},${to.y}`}
-          stroke={lit ? "#fff" : colorOf(from.node.type)}
+          stroke={
+            lit
+              ? "#fff"
+              : (regionColors.get(from.node.id) ?? colorOf(from.node.type))
+          }
           strokeWidth={lit ? 2.3 : 1.55}
           opacity={
             lit
               ? 0.98
-              : highlight
+              : highlight ||
+                  (highlighted &&
+                    !(highlighted.has(from.node.id) && highlighted.has(id)))
                 ? 0.09
                 : Math.max(0.22, 0.82 - nodes.length * 0.008)
           }
@@ -181,9 +206,15 @@ function BrainScene({
               style={{
                 left: x / 6.8 + "%",
                 top: y / 4 + "%",
-                color: colorOf(node.type),
+                color: regionColors.get(node.id) ?? colorOf(node.type),
                 zIndex: lit ? 40 : Math.round(10 + depth * 7),
-                opacity: highlight && !lit && !nearby ? 0.36 : 1,
+                opacity: highlight
+                  ? !lit && !nearby
+                    ? 0.32
+                    : 1
+                  : highlighted && !highlighted.has(node.id)
+                    ? 0.19
+                    : 1,
               }}
             >
               <span />
@@ -224,24 +255,43 @@ export function MemoryBrain(props: Props) {
   );
   const variables = { contextId: props.contextId };
   const projection = useQuery<{
-    contextProjectionStatus: { fitted: boolean; mappedChunks: number } | null;
+    contextProjectionStatus: {
+      fitted: boolean;
+      mappedChunks: number;
+      fittedAt: string | null;
+    } | null;
   }>(GET_CONTEXT_PROJECTION_STATUS, {
     variables,
-    skip: !!props.emptyState,
+    skip: !!props.emptyState || map,
+    pollInterval: 60_000,
     fetchPolicy: "cache-and-network",
   });
   const status = projection.data?.contextProjectionStatus;
   const canMap = status?.fitted && status.mappedChunks > 0;
-  const query = useQuery<{ memoryNetwork: BrainNode[] }>(GET_MEMORY_NETWORK, {
+  const query = useQuery<{
+    memoryNetwork: BrainNode[];
+    contextMapTopics: MapTopic[];
+  }>(GET_MEMORY_NETWORK, {
     variables,
     fetchPolicy: "no-cache",
     skip: !!props.emptyState || map,
   });
+  const { refetch } = query;
+  const revision = status && `${status.fittedAt}-${status.mappedChunks}`;
+  const lastRevision = React.useRef<string | undefined>(undefined);
+  React.useEffect(() => {
+    if (!revision || map || props.emptyState) return;
+    if (lastRevision.current && lastRevision.current !== revision) {
+      void refetch().catch(() => undefined);
+    }
+    lastRevision.current = revision;
+  }, [revision, map, props.emptyState, refetch]);
   if (map)
     return (
       <>
         <Button
           size="sm"
+          className="self-start"
           variant="outline"
           onClick={() => {
             const next = new URL(window.location.href);
@@ -258,14 +308,6 @@ export function MemoryBrain(props: Props) {
     );
   return (
     <div>
-      {canMap && (
-        <div className="mb-3 flex justify-end">
-          <Button size="sm" variant="outline" onClick={() => setMap(true)}>
-            <Network className="mr-2 size-4" />
-            {t("map")}
-          </Button>
-        </div>
-      )}
       {query.error && !props.emptyState ? (
         <div
           role="alert"
@@ -275,7 +317,7 @@ export function MemoryBrain(props: Props) {
           <Button
             size="sm"
             variant="outline"
-            onClick={() => void query.refetch().catch(() => undefined)}
+            onClick={() => void refetch().catch(() => undefined)}
           >
             {t("retry")}
           </Button>
@@ -284,6 +326,9 @@ export function MemoryBrain(props: Props) {
         <NetworkView
           {...props}
           nodes={query.data?.memoryNetwork ?? []}
+          topics={canMap ? (query.data?.contextMapTopics ?? []) : []}
+          fitted={!!canMap}
+          onExplore={() => setMap(true)}
           loading={!props.emptyState && query.loading}
         />
       )}
@@ -293,12 +338,21 @@ export function MemoryBrain(props: Props) {
 
 function NetworkView({
   nodes,
+  topics,
+  fitted,
+  onExplore,
   loading,
   visible,
   itemHref,
   conflicts,
   emptyState,
-}: Props & { nodes: BrainNode[]; loading: boolean }) {
+}: Props & {
+  nodes: BrainNode[];
+  topics: MapTopic[];
+  fitted: boolean;
+  onExplore: () => void;
+  loading: boolean;
+}) {
   const t = useTranslations("memory.network");
   const locale = useLocale();
   const [limit, setLimit] = React.useState<number | null>(null);
@@ -307,7 +361,53 @@ function NetworkView({
   const [hover, hoverNode] = React.useState<string | null>(null);
   const length = nodes.length;
   const step = Math.min(limit ?? length, length);
-  const shown = nodes.slice(length - step).reverse();
+  const [region, chooseRegion] = React.useState<string | null>(null);
+  const shown = React.useMemo(() => {
+    const rows = nodes.slice(length - step).reverse();
+    return fitted
+      ? rows
+      : rows.map((n) => ({ ...n, x: null, y: null, z: null }));
+  }, [nodes, length, step, fitted]);
+  const semantic = shown.some(mapped);
+  const groups = React.useMemo(() => {
+    const members = new Map<string, BrainNode[]>();
+    for (const n of shown) {
+      if (!mapped(n)) continue;
+      const id = topicOf(n, topics);
+      if (id == null) continue;
+      const bucket = members.get(id) ?? [];
+      bucket.push(n);
+      members.set(id, bucket);
+    }
+    return topics.flatMap((topic, index) => {
+      const group = members.get(topic.id);
+      if (!group?.length) return [];
+      // Private-only regions have no shared descriptive label. Use the closest
+      // visible memory as an example, scoped to this viewer and replay step.
+      const distance = (n: BrainNode) =>
+        mapped(n)
+          ? (n.x - topic.x) ** 2 + (n.y - topic.y) ** 2 + (n.z - topic.z) ** 2
+          : Infinity;
+      const example = group.reduce((a, b) =>
+        distance(a) <= distance(b) ? a : b,
+      );
+      const label = /^Topic \d+$/.test(topic.label)
+        ? example.name || topic.label
+        : topic.label;
+      return [
+        { id: topic.id, label, group, color: colors[index % colors.length]! },
+      ];
+    });
+  }, [topics, shown]);
+  const regionColors = React.useMemo(
+    () =>
+      new Map(
+        groups.flatMap((g) => g.group.map((n) => [n.id, g.color] as const)),
+      ),
+    [groups],
+  );
+  const current = groups.find((g) => g.id === region);
+  const highlighted = current ? new Set(current.group.map((n) => n.id)) : null;
   const selected = shown.find((n) => n.id === picked);
   const neighbors = selected
     ? shown.filter(
@@ -329,6 +429,7 @@ function NetworkView({
   const select = (id: string) => {
     setPlaying(false);
     pick(id);
+    chooseRegion(null);
     hoverNode(null);
   };
   React.useEffect(() => {
@@ -348,6 +449,55 @@ function NetworkView({
   const countLabel = t("counts", { count: step, links });
   return (
     <>
+      {fitted && (
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          {groups.length > 1 && (
+            <div
+              role="group"
+              aria-label={t("regions")}
+              className="flex min-w-0 items-center gap-2 overflow-x-auto py-1"
+            >
+              <span className="mr-1 text-xs font-medium text-muted-foreground">
+                {t("regions")}
+              </span>
+              {groups.map((g) => (
+                <button
+                  type="button"
+                  key={g.id}
+                  aria-pressed={g.id === current?.id}
+                  title={g.label}
+                  className="inline-flex shrink-0 max-w-full items-center gap-2 rounded-full border px-3 py-1.5 text-xs hover:bg-muted aria-pressed:border-violet-400 aria-pressed:bg-violet-500/10"
+                  onClick={() => {
+                    setPlaying(false);
+                    pick(null);
+                    hoverNode(null);
+                    chooseRegion(region === g.id ? null : g.id);
+                  }}
+                >
+                  <span
+                    className="size-2 shrink-0 rounded-full"
+                    style={{ backgroundColor: g.color }}
+                  />
+                  <span className="max-w-48 truncate">{g.label}</span>
+                  <span className="tabular-nums text-muted-foreground">
+                    {g.group.length}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <Button
+            size="sm"
+            className="ml-auto shrink-0"
+            variant="outline"
+            onClick={onExplore}
+          >
+            <Network className="mr-2 size-4" />
+            {t("map")}
+          </Button>
+        </div>
+      )}
       <section className={styles.network} aria-label={t("title")}>
         <div className={styles.space}>
           <div className="relative z-10 flex flex-wrap items-center justify-between gap-2 px-5 pt-4 text-sm">
@@ -358,6 +508,8 @@ function NetworkView({
           </div>
           <BrainScene
             nodes={shown}
+            highlighted={highlighted}
+            regionColors={regionColors}
             active={hover || selected?.id || null}
             onSelect={select}
             onHover={hoverNode}
@@ -372,6 +524,7 @@ function NetworkView({
                 onClick={() => {
                   if (!playing && step >= length) setLimit(1);
                   pick(null);
+                  chooseRegion(null);
                   hoverNode(null);
                   setPlaying(!playing);
                 }}
@@ -404,6 +557,7 @@ function NetworkView({
                     setPlaying(false);
                     pick(null);
                     hoverNode(null);
+                    chooseRegion(null);
                     setLimit(Number(e.target.value));
                   }}
                 />
@@ -455,15 +609,21 @@ function NetworkView({
                   </div>
                 ) : null}
                 <div className="flex items-center justify-between gap-2 px-5 pb-2 pt-4">
-                  <h3 className="text-sm font-semibold">
-                    {t(selected ? "related" : "recent")}
+                  <h3 className="truncate text-sm font-semibold">
+                    {current?.label ?? t(selected ? "related" : "recent")}
                   </h3>
                   <span className="text-xs tabular-nums text-muted-foreground">
-                    {neighbors?.length ?? shown.length}
+                    {neighbors?.length ?? current?.group.length ?? shown.length}
                   </span>
                 </div>
-                <div className={styles.list} key={selected?.id ?? "all"}>
-                  {(neighbors ?? recent).map((n) => (
+                <div
+                  className={styles.list}
+                  key={selected?.id ?? region ?? "all"}
+                >
+                  {(
+                    neighbors ??
+                    (current ? [...current.group].reverse() : recent)
+                  ).map((n) => (
                     <button
                       type="button"
                       key={n.id}
@@ -479,7 +639,10 @@ function NetworkView({
                     >
                       <span
                         className="size-2.5 shrink-0 rounded-full"
-                        style={{ backgroundColor: colorOf(n.type) }}
+                        style={{
+                          backgroundColor:
+                            regionColors.get(n.id) ?? colorOf(n.type),
+                        }}
                       />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium">
@@ -517,7 +680,7 @@ function NetworkView({
       </section>
       {!loading && (
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
-          {t("help")} {length > 0 && t("legend")}{" "}
+          {t("help")} {length > 0 && t(semantic ? "semantic" : "legend")}{" "}
           {visible > length &&
             length > 0 &&
             t("sample", { count: length, total: visible })}

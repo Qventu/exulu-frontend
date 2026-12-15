@@ -45,13 +45,62 @@ function project([x, y, z]: Vec3, { yaw, pitch }: ViewAngle): Point {
   };
 }
 
-// Keep positions stable while the user scrubs forward. The oldest visible
-// memory is always index 0. Distances on this surface are not similarity.
-export function position(index: number, angle: ViewAngle) {
-  const t = (((index * 0.61803398875 + 0.19) % 1) - 0.5) * 1.75;
-  const a = PI * (0.16 + 0.68 * ((index * 0.41421356 + 0.32) % 1));
-  return project(cortex(t, a, index % 3 === 2 ? -1 : 1), angle);
+export type Coordinates = {
+  x: number | null;
+  y: number | null;
+  z: number | null;
+};
+export function mapped(
+  point: Coordinates,
+): point is { x: number; y: number; z: number } {
+  return (
+    Number.isFinite(point.x) &&
+    Number.isFinite(point.y) &&
+    Number.isFinite(point.z)
+  );
 }
+
+// Bend the normalized map around the two hemispheres. Depth influences
+// the fold angle too, so viewing from the side still separates nearby points.
+// Resolve collisions in the initial view once, never during camera rotation.
+export function brainLayout(points: Coordinates[]) {
+  const occupied: Point[] = [];
+  return points.map((point, index) => {
+    const placed = mapped(point);
+    const t = placed
+      ? 0.91 * Math.tanh(point.x * 1.75)
+      : (((index * 0.61803398875 + 0.19) % 1) - 0.5) * 1.75;
+    const a = placed
+      ? PI / 2 + 1.19 * Math.tanh(1.9 * point.y + 0.44 * point.z)
+      : PI * (0.16 + 0.68 * ((index * 0.41421356 + 0.32) % 1));
+    const side = placed ? (point.z < 0 ? -1 : 1) : index % 3 === 2 ? -1 : 1;
+    let best = cortex(t, a, side);
+    let farthest = -1;
+    for (let k = 0; k < 64; k++) {
+      const radius = 0.082 * Math.sqrt(k);
+      const phase = k * 2.39996 + index;
+      const v = cortex(
+        Math.max(-0.94, Math.min(0.94, t + radius * cos(phase))),
+        Math.max(0.25, Math.min(PI - 0.25, a + radius * 2 * sin(phase))),
+        side,
+      );
+      const p = project(v, initialAngle);
+      const nearest = occupied.reduce(
+        (d, q) => Math.min(d, (q.x - p.x) ** 2 + (q.y - p.y) ** 2),
+        Infinity,
+      );
+      if (nearest > farthest) {
+        best = v;
+        farthest = nearest;
+      }
+      if (nearest >= 30 ** 2) break;
+    }
+    occupied.push(project(best, initialAngle));
+    return best;
+  });
+}
+export const position = (point: Vec3, angle: ViewAngle) =>
+  project(point, angle);
 
 type Strand = { path: Vec3[]; region: number };
 function anatomy() {
