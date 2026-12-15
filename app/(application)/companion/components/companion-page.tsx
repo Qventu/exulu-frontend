@@ -33,12 +33,19 @@ const TONE: Record<CompanionStatus["state"], StatusDotStatus> = {
 
 export function CompanionPage() {
   const t = useTranslations("companion");
+  const nav = useTranslations("navigation");
   const licensed = React.useContext(ConfigContext)?.entitlements?.rbac === true;
   const { status, loading, error, check } = useCompanionStatus(licensed);
   const released = useReleasedArtifacts(licensed && !!status && status.state !== "not_configured");
   const [offName, setOffName] = React.useState<string | null>(null);
 
-  const header = <PageHeader title={t("title")} description={t("description")} />;
+  const header = (
+    <PageHeader
+      breadcrumb={{ href: "/artifacts", label: nav("artifacts") }}
+      title={t("title")}
+      description={t("description")}
+    />
+  );
 
   if (!licensed) {
     return (

@@ -29,6 +29,7 @@ const DAYS = 30;
 
 export function OptimizationPage() {
   const t = useTranslations("sessionOptimization");
+  const nav = useTranslations("navigation");
   const entitled = React.useContext(ConfigContext)?.entitlements?.["session-optimization"] === true;
   const { data: settings, loading, save } = useOptimizationSettings();
   const { data: savings } = useOptimizationSavings({ days: DAYS });
@@ -48,7 +49,12 @@ export function OptimizationPage() {
   };
 
   const header = (action?: React.ReactNode) => (
-    <PageHeader title={t("title")} description={t("description")} action={action} />
+    <PageHeader
+      breadcrumb={{ href: "/analytics", label: nav("analytics") }}
+      title={t("title")}
+      description={t("description")}
+      action={action}
+    />
   );
 
   if (loading && !settings) {

@@ -1,36 +1,7 @@
 "use client";
 
-/**
- * AnalyticsView — client root for /analytics.
- *
- * /analytics is 100% LiteLLM-driven — data plumbing lives in ../hooks
- * (useActivityTotals / useActivityDaily / useActivityByTag) which call the
- * backend's /admin/litellm/tag-activity proxy.
- *
- * Composition:
- *   PageShell → PageHeader (RangePicker + Open LiteLLM admin link)
- *             → KPIStrip (lens-scoped totals)
- *             → ExploreRegion (Trend + Breakdown ChartCards)
- *             → Footer ghost-link row (Budgets / Evals, RBAC-gated)
- *
- * URL is the source of truth for the lens; router.replace writes, the
- * `useSearchParams` hook reads (rule #10a — no parallel local mirror).
- *
- * Deep-link compat: legacy ?type=AGENT_RUN / ?type=USER_BUDGET / etc URLs
- * are remapped by lensFromSearchParams to a `dimension` seed (AGENT_RUN→
- * agents, USER_BUDGET→users, …). Honest-gap types (WORKFLOW_RUN,
- * CONTEXT_*, EMBEDDER_*, SOURCE_UPDATE) are silently dropped to the
- * default Agents dimension because buildTags() emits no matching prefix
- * today. Either way the deep-link is honored AND a quiet one-shot toast
- * surfaces so the URL change isn't silent. lensToSearchParams never emits
- * ?type, so the URL canonicalises on the next router.replace.
- *
- * Mobile: PageHeader stacks (title row, RangePicker full-width below sm).
- * The MobileTopbarAction surfaces the same RangePicker in the global top
- * bar so it stays reachable when the page scrolls (rule #9).
- */
-
-import { ArrowRight, ExternalLink } from "lucide-react";
+import { AnalyticsHub, analyticsSection } from "../journey/hub";
+import { ArrowRight, ExternalLink, SlidersHorizontal } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -42,7 +13,13 @@ import { PageHeader } from "@/components/primitives/page-header";
 import { PageShell } from "@/components/primitives/page-shell";
 import { ConfigContext } from "@/components/shell/config-context";
 import { MobileTopbarAction } from "@/components/shell/mobile-topbar";
+import { PageToolLinks } from "@/components/shell/page-tool-links";
 import { Button } from "@/components/ui/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import { getLiteLLMAdminUrl } from "@/lib/litellm-admin-url";
 import { can, type RightsUser } from "@/lib/rights";
 
@@ -69,7 +46,10 @@ export interface AnalyticsViewProps {
  * router.replace(lensToSearchParams(...)) which canonicalises the URL (the
  * serialiser never emits ?type=).
  */
-const LEGACY_TYPES_REMAPPED_TO_DIMENSION: Record<string, "agents" | "users" | "projects" | "teams" | "roles" | "routines"> = {
+const LEGACY_TYPES_REMAPPED_TO_DIMENSION: Record<
+  string,
+  "agents" | "users" | "projects" | "teams" | "roles" | "routines"
+> = {
   AGENT_RUN: "agents",
   TOOL_CALL: "agents",
   USER_BUDGET: "users",
@@ -94,6 +74,8 @@ export function AnalyticsView({ initialLens }: AnalyticsViewProps) {
   const router = useRouter();
   const searchParams = useSearchParams();
 
+  const section = analyticsSection(searchParams);
+  const usage = section === "usage";
   const userContext = React.useContext(UserContext);
   const user = userContext?.user;
   const rightsUser: RightsUser = React.useMemo(
@@ -126,7 +108,7 @@ export function AnalyticsView({ initialLens }: AnalyticsViewProps) {
     (next: Partial<Lens>) => {
       const merged: Lens = { ...lens, ...next };
       const qs = lensToSearchParams(merged);
-      const target = qs ? `/analytics?${qs}` : "/analytics";
+      const target = `/analytics?section=usage${qs ? "&" + qs : ""}`;
       router.replace(target, { scroll: false });
     },
     [lens, router],
@@ -174,20 +156,17 @@ export function AnalyticsView({ initialLens }: AnalyticsViewProps) {
     });
   }, [searchParams, t]);
 
-  const canBudgets = can(rightsUser, { area: "budget_management", level: "read" });
+  const canBudgets = can(rightsUser, {
+    area: "budget_management",
+    level: "read",
+  });
   const canEvals = can(rightsUser, { area: "evals", level: "read" });
 
   const headerAction = (
-    <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
-      <DimensionPicker lens={lens} onLensChange={updateLens} fullWidthBelowSm />
-      <RangePicker lens={lens} onLensChange={updateLens} fullWidthBelowSm />
-      {litellmEnabled && (
-        <Button
-          asChild
-          variant="outline"
-          size="sm"
-          className="max-md:h-11"
-        >
+    <div className="flex flex-col gap-2 sm:items-end lg:flex-row lg:items-center">
+      <PageToolLinks parent="analytics" user={rightsUser} />
+      {usage && litellmEnabled && (
+        <Button asChild variant="outline" size="sm" className="max-md:h-11">
           <a href={adminUiUrl} target="_blank" rel="noopener noreferrer">
             <ExternalLink aria-hidden="true" className="mr-2 size-4" />
             {t("openLiteLLMAdmin")}
@@ -198,56 +177,95 @@ export function AnalyticsView({ initialLens }: AnalyticsViewProps) {
   );
 
   return (
-    <PageShell variant="content">
-      <MobileTopbarAction>
-        <div className="flex flex-col gap-2">
-          <DimensionPicker lens={lens} onLensChange={updateLens} fullWidthBelowSm />
-          <RangePicker lens={lens} onLensChange={updateLens} fullWidthBelowSm />
-        </div>
-      </MobileTopbarAction>
+    <PageShell variant="content" className="space-y-4">
+      <PageHeader title={t("title")} action={headerAction} />
+      <AnalyticsHub section={section} />
+      {usage && (
+        <>
+          <MobileTopbarAction>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="size-11"
+                  aria-label={`${t("header.dimension")} · ${t("range.label")}`}
+                >
+                  <SlidersHorizontal aria-hidden="true" className="size-4" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="flex w-auto max-w-[95vw] flex-col gap-2"
+              >
+                <DimensionPicker
+                  lens={lens}
+                  onLensChange={updateLens}
+                  fullWidthBelowSm
+                />
+                <RangePicker
+                  lens={lens}
+                  onLensChange={updateLens}
+                  fullWidthBelowSm
+                />
+              </PopoverContent>
+            </Popover>
+          </MobileTopbarAction>
 
-      <PageHeader
-        title={t("title")}
-        description={t("purpose")}
-        action={headerAction}
-      />
+          <div className="space-y-4">
+            <p className="text-sm text-muted-foreground">{t("purpose")}</p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <DimensionPicker
+                lens={lens}
+                onLensChange={updateLens}
+                fullWidthBelowSm
+              />
+              <RangePicker
+                lens={lens}
+                onLensChange={updateLens}
+                fullWidthBelowSm
+              />
+            </div>
+          </div>
 
-      <KPIStrip lens={lens} />
+          <KPIStrip lens={lens} />
 
-      <ExploreRegion lens={lens} onLensChange={updateLens} />
+          <ExploreRegion lens={lens} onLensChange={updateLens} />
 
-      {(canBudgets || canEvals) && (
-        <nav
-          aria-label={t("footer.label")}
-          className="flex flex-wrap items-center gap-2 pt-2"
-        >
-          {canBudgets && (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-sm text-muted-foreground max-md:h-11"
+          {(canBudgets || canEvals) && (
+            <nav
+              aria-label={t("footer.label")}
+              className="flex flex-wrap items-center gap-2 pt-2"
             >
-              <Link href="/budgets">
-                {t("footer.budgets")}
-                <ArrowRight aria-hidden="true" className="ml-1 size-3" />
-              </Link>
-            </Button>
+              {canBudgets && (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="text-sm text-muted-foreground max-md:h-11"
+                >
+                  <Link href="/budgets">
+                    {t("footer.budgets")}
+                    <ArrowRight aria-hidden="true" className="ml-1 size-3" />
+                  </Link>
+                </Button>
+              )}
+              {canEvals && (
+                <Button
+                  asChild
+                  variant="ghost"
+                  size="sm"
+                  className="text-sm text-muted-foreground max-md:h-11"
+                >
+                  <Link href="/evals">
+                    {t("footer.evals")}
+                    <ArrowRight aria-hidden="true" className="ml-1 size-3" />
+                  </Link>
+                </Button>
+              )}
+            </nav>
           )}
-          {canEvals && (
-            <Button
-              asChild
-              variant="ghost"
-              size="sm"
-              className="text-sm text-muted-foreground max-md:h-11"
-            >
-              <Link href="/evals">
-                {t("footer.evals")}
-                <ArrowRight aria-hidden="true" className="ml-1 size-3" />
-              </Link>
-            </Button>
-          )}
-        </nav>
+        </>
       )}
     </PageShell>
   );

@@ -41,7 +41,7 @@ import { SidebarGroup, SidebarMenu, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 
 import {
-  activeEntryFor,
+  activeSidebarIdFor,
   GROUP_I18N_KEYS,
   type NavEntry,
   type NavGroup as NavGroupId,
@@ -118,8 +118,8 @@ const NavGroup = React.forwardRef<HTMLDivElement, NavGroupProps>(
     const canCollapse = collapsible && !suppressHeader && !isRail;
 
     const containsActive = React.useMemo(() => {
-      const active = activeEntryFor(pathname ?? "/");
-      return active != null && entries.some((entry) => entry.id === active.id);
+      const activeId = activeSidebarIdFor(pathname ?? "/");
+      return entries.some((entry) => entry.id === activeId);
     }, [pathname, entries]);
 
     // SSR-safe default: expanded iff the active route lives here. The

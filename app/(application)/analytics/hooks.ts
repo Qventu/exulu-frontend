@@ -38,6 +38,7 @@ import {
   resolveWindow,
   type Dimension,
   type Lens,
+  type RangeWindow,
 } from "./lens";
 import {
   measureFromByTag,
@@ -113,6 +114,17 @@ export interface RangeTotalsStat {
   currentTotals: TagActivityResponse["totals"] | null;
 }
 
+function useWindowActivity(
+  { from, to }: RangeWindow,
+  prefix: string = CANONICAL_DEDUPE_TAG_PREFIX,
+) {
+  const query = React.useMemo<TagActivityQuery>(
+    () => ({ start_date: from, end_date: to, tag_prefix: prefix }),
+    [from, to, prefix],
+  );
+  return useTagActivity(query);
+}
+
 /**
  * Two parallel /tag-activity calls — current + previous-equal-length — both
  * gate `loading`. The legacy SummaryCard ASI bug stays fixed by
@@ -124,46 +136,21 @@ export interface RangeTotalsStat {
  * double-tags itself per dimension — id + name); without the slice we'd
  * count both halves and inflate totals.
  */
-export function useActivityTotals(
-  lens: Lens,
-  measureOverride?: "spend" | "tokens" | "requests",
-): RangeTotalsStat {
-  // `range` (not `window`) to avoid shadowing the global — keeps
-  // react-hooks/exhaustive-deps from complaining about a phantom dep.
+export function useActivityTotals(lens: Lens) {
   const range = React.useMemo(() => resolveWindow(lens), [lens]);
-
-  const currentQuery = React.useMemo<TagActivityQuery>(
-    () => ({
-      start_date: range.current.from,
-      end_date: range.current.to,
-      tag_prefix: CANONICAL_DEDUPE_TAG_PREFIX,
-    }),
-    [range.current.from, range.current.to],
-  );
-  const previousQuery = React.useMemo<TagActivityQuery>(
-    () => ({
-      start_date: range.previous.from,
-      end_date: range.previous.to,
-      tag_prefix: CANONICAL_DEDUPE_TAG_PREFIX,
-    }),
-    [range.previous.from, range.previous.to],
-  );
-
-  const current = useTagActivity(currentQuery);
-  const previous = useTagActivity(previousQuery);
-
-  const measure = measureOverride ?? lens.measure;
+  const current = useWindowActivity(range.current);
+  const previous = useWindowActivity(range.previous);
 
   const loading = current.loading || previous.loading;
   const error = Boolean(current.error || previous.error);
 
-  return {
+  return (measure: Lens["measure"]): RangeTotalsStat => ({
     current: loading || current.error ? null : measureFromTotals(current.data?.totals, measure),
     previous: loading || previous.error ? null : measureFromTotals(previous.data?.totals, measure),
     loading,
     error,
     currentTotals: current.data?.totals ?? null,
-  };
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -179,15 +166,7 @@ export interface DailyTrendStat {
 
 export function useActivityDaily(lens: Lens): DailyTrendStat {
   const range = React.useMemo(() => resolveWindow(lens), [lens]);
-  const query = React.useMemo<TagActivityQuery>(
-    () => ({
-      start_date: range.current.from,
-      end_date: range.current.to,
-      tag_prefix: CANONICAL_DEDUPE_TAG_PREFIX,
-    }),
-    [range.current.from, range.current.to],
-  );
-  const { data, loading, error, refetch } = useTagActivity(query);
+  const { data, loading, error, refetch } = useWindowActivity(range.current);
   return {
     rows: data?.daily ?? [],
     loading,
@@ -212,6 +191,7 @@ export interface BreakdownRow {
 }
 
 export interface BreakdownStat {
+  data: UseTagActivityResult["data"];
   rows: BreakdownRow[];
   loading: boolean;
   error: Error | null;
@@ -228,15 +208,7 @@ export interface BreakdownStat {
 export function useActivityByTag(lens: Lens): BreakdownStat {
   const range = React.useMemo(() => resolveWindow(lens), [lens]);
   const dimensionPrefix = DIMENSION_TAG_PREFIX[lens.dimension];
-  const query = React.useMemo<TagActivityQuery>(
-    () => ({
-      start_date: range.current.from,
-      end_date: range.current.to,
-      tag_prefix: dimensionPrefix,
-    }),
-    [range.current.from, range.current.to, dimensionPrefix],
-  );
-  const { data, loading, error, refetch } = useTagActivity(query);
+  const { data, loading, error, refetch } = useWindowActivity(range.current, dimensionPrefix);
 
   const rows = React.useMemo<BreakdownRow[]>(() => {
     const byTag = data?.byTag ?? [];
@@ -253,7 +225,7 @@ export function useActivityByTag(lens: Lens): BreakdownStat {
       .sort((a, b) => b.value - a.value);
   }, [data, dimensionPrefix, lens.measure]);
 
-  return { rows, loading, error, refetch };
+  return { rows, loading, error, refetch, data };
 }
 
 function stripPrefix(tag: string, prefix: string): string | null {

@@ -99,6 +99,8 @@ export interface NavEntry {
    * Used by `settings`, which lives in the user menu instead of the footer.
    */
   hiddenInSidebar?: boolean;
+  /** Linked from this page's header. Highlight the parent in the sidebar and drawer. */
+  parentId?: "artifacts" | "analytics";
 }
 
 /**
@@ -351,6 +353,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     i18nKey: "navigation.companion",
     icon: Globe,
     requires: "super_admin",
+    parentId: "artifacts",
   },
   {
     id: "session-optimization",
@@ -359,6 +362,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     i18nKey: "navigation.sessionOptimization",
     icon: Gauge,
     requires: "super_admin",
+    parentId: "analytics",
   },
 
   // — Personal (footer) —
@@ -485,10 +489,9 @@ export interface SidebarTree {
  * rendering rules of navigation.md §1.3 (group trims, header suppression).
  */
 export function groupsFor(user: RightsUser, config: NavConfig): SidebarTree {
-  // `hiddenInSidebar` entries (Settings) stay palette-visible but never
-  // render in the sidebar/drawer tree.
+  // Settings and page-specific tools stay available in the command palette.
   const visible = visibleEntries(user, config).filter(
-    (entry) => !entry.hiddenInSidebar,
+    (entry) => !entry.hiddenInSidebar && !entry.parentId,
   );
   const groups = BODY_GROUPS.map((group) => ({
     group,
@@ -506,6 +509,12 @@ export function groupsFor(user: RightsUser, config: NavConfig): SidebarTree {
 
 function firstSegment(path: string): string {
   return path.split("/").filter(Boolean)[0] ?? "";
+}
+
+/** The mobile title and command history still use the actual destination. */
+export function activeSidebarIdFor(pathname: string): string | undefined {
+  const entry = activeEntryFor(pathname);
+  return entry?.parentId ?? entry?.id;
 }
 
 /**

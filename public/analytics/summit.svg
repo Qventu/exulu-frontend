@@ -1,0 +1,247 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1200 360" fill="none">
+<title>From base camp to the summit</title>
+<style>
+  .night { display:none }
+  @media (prefers-color-scheme: dark) {
+    .sun { display:none }
+    .night { display:inline }
+    #sky stop:first-child {stop-color:#192341}
+    #sky stop:nth-child(2) {stop-color:#595489}
+    #sky stop:last-child {stop-color:#f5978c}
+    .clouds {opacity:.12}
+  }
+</style>
+<defs>
+  <path id="star" d="M0-6Q.6-.6 4 0 .6.6 0 6-.6.6-4 0-.6-.6 0-6Z"/>
+  <pattern id="stars" width="216" height="128" patternUnits="userSpaceOnUse" fill="#fff2c0">
+    <circle cx="31" cy="33" r=".8"/><circle cx="88" cy="16" r="1.2"/><circle cx="166" cy="64" r="1.5"/>
+    <circle cx="209" cy="87" r="1"/><circle cx="138" cy="28" r=".7"/><circle cx="44" cy="101" r=".7"/>
+    <circle cx="74" cy="66" r="1"/><circle cx="116" cy="116" r=".9"/><circle cx="151" cy="124" r="1"/>
+  </pattern>
+  <radialGradient id="lantern">
+    <stop stop-color="#ffcf79" stop-opacity=".85"/><stop offset="1" stop-color="#ff964a" stop-opacity="0"/>
+  </radialGradient>
+  <linearGradient id="sky" x2="0" y2="1">
+    <stop stop-color="#f6af88"/><stop offset=".54" stop-color="#ffda91"/><stop offset="1" stop-color="#fff3bc"/>
+  </linearGradient>
+
+  <linearGradient id="rock" x2=".08" y2="1">
+    <stop stop-color="#75628f"/><stop offset="1" stop-color="#cd94a5"/>
+  </linearGradient>
+  <linearGradient id="ice" x2="0" y2="1">
+    <stop stop-color="#fce9d3"/><stop offset="1" stop-color="#efac98"/>
+  </linearGradient>
+  <linearGradient id="land" x2=".15" y2="1">
+    <stop stop-color="#346582"/><stop offset="1" stop-color="#62afaf"/>
+  </linearGradient>
+  <linearGradient id="grass" x2=".65" y2=".6">
+    <stop stop-color="#eeb461"/><stop offset=".55" stop-color="#dcba66"/><stop offset="1" stop-color="#739775"/>
+  </linearGradient>
+  <radialGradient id="halo">
+    <stop stop-color="#fff5c3"/><stop offset="1" stop-color="#ffdf91" stop-opacity="0"/>
+  </radialGradient>
+  <g id="fir">
+    <path d="M-1 0v-19l-16 5 10-13-7 1 11-16-9 4 9-16-5 2 6-14-4 3L0-85l5 22-4-3 7 15-5-3 8 15-7-3 11 18-8-4 10 14-16-5V0Z"/>
+    <path fill="#f3d982" opacity=".17" d="M0-85l-6 22 4-3-6 14 5-2-9 16 9-4-11 16 7-1-10 13 13-7 2-7-2 1 4-15-5 3 6-15-4 2 3-13Z"/>
+  </g>
+  <g id="grove">
+    <use xlink:href="#fir" transform="translate(2 5) scale(.5 .68)"/><use xlink:href="#fir" transform="translate(16 3) scale(.6 .84)"/>
+    <use xlink:href="#fir" transform="translate(27 4) scale(.53 .64)"/><use xlink:href="#fir" transform="translate(41 0) scale(.85 1.16)"/>
+    <use xlink:href="#fir" transform="translate(55 2) scale(.65 .77)"/><use xlink:href="#fir" transform="translate(65 4) scale(.45 .58)"/>
+    <use xlink:href="#fir" transform="translate(78 2) scale(.65 .93)"/><use xlink:href="#fir" transform="translate(91 3) scale(.56 .64)"/>
+    <path d="M0 0v-18l15-14 12 7 10-9 23 10 30 3v21Z"/>
+  </g>
+  <g id="wood">
+    <use xlink:href="#grove"/><use xlink:href="#grove" transform="translate(90 0) scale(.9 1.3)"/>
+    <use xlink:href="#grove" transform="translate(170 0) scale(.8 .92)"/>
+    <use xlink:href="#grove" transform="translate(244 0) scale(1.3 1.4)"/>
+    <use xlink:href="#grove" transform="translate(358 0) scale(.94 .83)"/>
+  </g>
+  <g id="bird" stroke="#573e50" stroke-width="2.1" stroke-linecap="round">
+    <path d="M-12-5Q-4-5 0 1Q3-7 12-9"/>
+  </g>
+  <g id="daisy" stroke="#466c56" stroke-width="1.3">
+    <path d="M2 3L0-14M1-4l-6-4m6-2 4-4"/><circle cy="-15" r="2.8" fill="#ffce55" stroke="none"/>
+  </g>
+  <g id="flowers">
+    <use xlink:href="#daisy"/><use xlink:href="#daisy" transform="translate(15 7) scale(.72)"/>
+    <use xlink:href="#daisy" transform="translate(34 -2) scale(1.1) rotate(19)"/>
+    <use xlink:href="#daisy" transform="translate(25 -6) scale(.6)"/>
+    <path d="M4-4l-6-4-3-7 7 4Zm47 2 3-10 6-4-2 9Z" fill="#9cab54"/>
+    <g fill="#fa8054"><circle cx="7" cy="-2" r="3.3"/><circle cx="65" cy="-16" r="2.6"/><circle cx="70" cy="-20" r="2"/><circle cx="56" cy="-12" r="3.2"/></g>
+  </g>
+  <filter id="grain" x="0%" y="0%" width="100%" height="100%">
+    <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="3" stitchTiles="stitch"/>
+    <feColorMatrix type="saturate" values="0"/>
+  </filter>
+</defs>
+<!-- A hazy sunrise over the pass. -->
+<path fill="url(#sky)" d="M0 0h1200v234H0z"/>
+<g class="sun"><circle cx="466" cy="82" r="208" fill="url(#halo)"/>
+<circle cx="466" cy="82" r="53" fill="#fff6ca"/></g>
+<g class="night" fill="#fff5c9">
+  <path d="M0 0h1200v144H0Z" fill="url(#stars)"/>
+  <circle cx="466" cy="71" r="114" fill="url(#halo)" opacity=".28"/>
+</g>
+<g class="clouds" fill="#fff3cf">
+  <path opacity=".6" d="M0 32h109q25-22 60-7 38-20 71 8h43l6 4h47l7 3H0ZM238 90h70q9-7 23-5 19-17 42-1h36l9 5h47l15 3H223ZM590 52h63q17-13 34-8 22-24 64-5 27-9 46 7h38l9 4h39l9 3H577Z"/>
+  <path opacity=".72" d="M908 75h62q22-23 45-19 31-37 85-24 32-19 58 2l42 1v42H891ZM59 78h136l8 3H39ZM353 109h125l7 2H329ZM550 119h94l6 3H536Z"/>
+  <path opacity=".46" d="M38 52h110l12 2H21ZM1056 87h103l41 2h-165ZM735 18h59l27 2H719Z"/>
+</g>
+<g class="sun"><use xlink:href="#bird" transform="translate(331 55) rotate(-8) scale(.91)"/><use xlink:href="#bird" transform="translate(306 67) rotate(12) scale(.56)"/><use xlink:href="#bird" transform="translate(362 40) rotate(10) scale(.62)"/><use xlink:href="#bird" transform="translate(575 85) rotate(-8) scale(.46)"/><use xlink:href="#bird" transform="translate(592 75) scale(.64)"/></g>
+<path fill="#efab8a" d="M0 120 152 67l42 15 13-6 67 48 29-8 24 11 20-3 40 14 17-11 21 9 23-10 36 15 45-11 18 2 47-27 21 9 16-2 35-29 17 4 21-14 76 41 83-7 337-29v147H0Z"/>
+<path fill="#d78a84" d="m0 85 168 19 75 29 44 2 65 23 34-15 35 13 14-4 22 5 72-13 44 3 46-19 23-3 43-25 50 7 54-22 66 40 86 73H0Z"/>
+<path fill="#bb828f" d="M148 174l129-45 33 15 64 6 36 19 22-2 44 5 73-16 45 4 20-8 51-4 59-25 96 10v87H148Z"/>
+<!-- Broken ridges, warm faces and indigo shadows. -->
+<path fill="url(#rock)" d="M-8 147 82 56l10 9 11 1 51 41 21 4 10 14 25 6 35 18 54 11 28 11 39 5 97 36H0Z"/>
+<path fill="url(#ice)" d="m82 56 10 9 11 1 51 41 21 4 10 14 25 6 35 18-35-9-33-4-22-20 10 19-20-15-18-32 6 23-25-24-9-5-7-9-15 7-18 10Z"/>
+<path fill="#57547e" d="m0 99 32-12 17 7 33-38-11 32 6 8-21 25 28-17 12-16 28 48 24 8 26 6 38 29H0Z"/>
+<g transform="translate(-538 17) scale(.91)"><path fill="#e69f8e" d="m570 198 88-49 57-37 36-34 20 9 12-2 54 37 26 49Z"/>
+<path fill="#a16f89" d="m600 197 82-42 23-20 26-9 20-48 18 41 32 9 21 51Z"/>
+<path fill="#ffd7b6" d="m688 130 27-18 36-34-4 21-14 14-4-7-12 17-6-3Z"/>
+<path fill="url(#ice)" d="m560 211 81-26 72-36 37-6 33-30 18-6 29-35 15-5 23-24 11-3 12-16 34 39 34 29 17 7 27 20 59-46 18 5 97 108-113 40Z"/>
+<path fill="url(#rock)" d="m891 24 34 39 34 29 17 7 27 20 59-46 18 5 97 108-130 19-106-30-59-38-15-19 26 10-28-39 15 8-9-25 14-13Z"/>
+<path fill="#615b86" d="m891 24 12 47 5 6 26 46-24-15-6-19-9 7 18 37-25-16-11-18 2 16-33-28 11 24 16 14-12-6 14 28-64-35 50 50-98 5 29 29 361-4-34-34-36-5-16-5-39-29 28 4 16 13-20-32-37 25-32-7-23-23-32-16Z"/>
+<path fill="#fff3ce" d="m891 24-12 16-11 3-23 24-15 5-29 35 18-13 29-18-9 15 21-16 14-23-4 16 9-7-5 18 9-17 10-8-2-15 11 12-3-11 18 15Z"/>
+<path fill="#ebc6b4" d="m891 24 34 39 34 29 17 7 14 12-24-7-22-16 2 7-19-20 4 16-16-28 1-10-11-12Z"/>
+<path fill="#ad8197" d="m891 95 18 27 20 13-12-17 30 26 26 3 22 18-60-17-31-16ZM785 124l28-20-8 16 14 5-24 2-21 14Z"/></g>
+
+<!-- Snow fields on the far side of the pass -->
+<path fill="url(#ice)" d="m407 189 104-50 24-7 12-15 17-5 51-52 10 3 12 16 32 20 24 31 16 5 41 45Z"/>
+<path fill="#776989" d="m615 60 10 3 12 16 32 20 24 31 16 5 41 45-151-8-35-32 31 11-27-25 43 14-13-33 12 11 11 5-10-25 4-10Z"/>
+<path fill="#fff0d4" d="m615 60-21 22-10 21 18-21-5 17 12-18 6-7 13 12-4-10 19 13-18-26Zm-38 39-22 15-24 23 25-11Z"/>
+<path fill="#98829a" d="m504 185 63-35 22 3 32-16 39-2 42-22 21 4 22-11 20 4 28-23 37-6 28-27 4 2 15-13 57 70 33 11 12 17 31 11 99-17 91-61v166H517Z"/>
+<path fill="#f3caba" d="m765 110 28-23 37-6 28-27 4 2 15-13-16 35-2-8-30 27 3-10-14 3-27 17 4-13Z"/>
+<path fill="#6c668b" d="m877 43 13 40-3 15 36 42-18-9 12 30 88-5-26-15-12-17-33-11Zm323 39-34 34-41 24 19 18 56 13Z"/>
+<path fill="#f9dab8" d="m877 43 27 33-15-9-3-7-3 4Z"/>
+<path fill="#846d8b" d="M0 102l66 7 12 12 29 5 81 36 140-44 55 31 20-2 59 16 96-3 111-43 96-5 49 23L1200 101v183H0Z"/>
+<path fill="#536483" d="M0 165 49 141l47 2 23 8 20-12 25 6 46 21 50-16 41-6 114 23 95 5 116-36 54 4 92 19v76H0Z"/>
+<path fill="url(#land)" d="M0 102 73 154l57 11 94 12 36-8 128 25 93-17 66-3 149-34 78 35v103H0Z"/>
+<path fill="#88b8a9" d="m0 167 119 23 97 6 52-6 32 4 71-2 48 5 106-12-114 29-78 3-114-7 42 13L0 205Z"/>
+<path fill="#ffdfa1" opacity=".8" d="m255 204 164-8-99 10 68-2-123 10Z"/>
+<g fill="#31556a">
+  <use xlink:href="#wood" transform="translate(-10 164) skewY(12) scale(.5 .51)"/>
+  <use xlink:href="#wood" transform="translate(145 193) skewY(5) scale(.38 .24)"/>
+  <use xlink:href="#wood" transform="translate(328 228) skewY(-9) scale(.55 .29)"/>
+</g>
+<path fill="#224959" d="m0 128 68 39 85 12 47 15 100 19 85 3 54-22 70-12 54-9 164-21 45 14 110-26 37-8 159 6 122-19V360H0Z"/>
+<!-- The near ridge rises out of the pines. Its sunny edge leads to the flag. -->
+<path fill="#f5ba88" d="m0 248 109-15 87-10 46 5 33-16 64-9 15-9 41-14 46 4 33-9 61-4 12-13 34-1 48-23 26-8 19-17 48-1 22-12 24 8 50-6 26-11 19 2 30-7 16 5 24-5 16-10 32-3 31-15 38 1 36 16 21 30 27 17 18 24 28 9v209H0Z"/>
+<path fill="#486077" d="M0 262 140 244l52-9 49-2 66-17 28-4 61-31 31 4 31-3 70-4 37-11 53-18 29-11 30 1 43-12 24-20 15-3 50-5 25-12 19 2 30-7 16 5 22 2 33-13 19-6 29-7 37-8 36 16 21 30 27 17 18 24 29 9v209H0Z"/>
+<!-- Glacial faces -->
+<path fill="#334862" d="m578 167 96-17 30-1 55-32 45-4 52-18 47 4 26-6 33-15 80-21 32 4 31 10 21 30 27 17 18 24 29 9V360H382l35-33 62-86Z"/>
+<path fill="#1e334e" d="m1200 155-53-27-34-33-32-14-14-11-9 9 10 31-7 19 17 65-19-24 2 34-20-45-17 32-10 71-24 26-11 46-58 26h279Z"/>
+<path fill="#876d7e" d="m535 184 61-20 35-23 43-32 48-1 22-12 24 8-7 25 43-10-39 49-38 23 15-26-47 21-4 26-130 103 36-77-42 32-68 30Z"/>
+<path fill="#d08a76" d="m531 180 97-46 27-8 19-17 48-1 22-12-21 28-46 21-33 4-19 18-43 9-44 25Z"/>
+<path fill="#42516b" d="m744 96 24 8 39-7-24 22 10 9-13 26-25 28 13-27-28 35 6-28 21-37-23 9 11-17Z"/>
+<path fill="#768bab" d="m715 217 98-106 52-21 33 2 51-20 38-5 46-12 56 7 37 39 27 17 18 24 29 9v37l-64-30-14-22-9 7-11-36-17-14 7 25-16-13 8 44-27-49-9-27-26 15 21-5-22 25-19 18-14-6-4 28-63 66 8-34-35 16 22-38-55 47 11-36-71 43 52-63-47 30-38 9Z"/>
+<path fill="#f9c298" d="m763 138 33-37 16-3 22-11 19 2 30-7 16 5 24-5 26-10 32-3 31-15 38 1 36 16-32 10-28 8-37 21-30 46-26 18 7-23-44 47 22-42-68 49 18-38-43 38 35-68-46 48 17-36-15 5Z"/>
+<path fill="#ffe1b4" d="m782 122 30-24 22-11 19 2 30-7 16 5 24-5 26-10 32-3 31-15 38 1 36 16-32 10-18 6-30 15 11-16-33 9-41 32 10-17-51 26 24-29-45 18 16-22-27 15 6-12-37 21 8-12-24 17-2-7-20 11Z"/>
+<path fill="#fff5d8" d="m875 88 8-6 16 5 24-5 26-10 32-3 31-15 38 1 36 16-32 10-10 2-14-8-15 4-11-7-24 8 9-6-24 5-20-2-43 17 14-10-24 8Z"/>
+<path fill="#fff6dc" d="m1041 55 27 5 18 11 23 14 17 16 27 17-22-4-32-20-28-10-17-13-18-2ZM827 106l-20 16-12 5-14 3 20-16Zm-83-10-22 12-48 1-19 17 28-11 26 2 18-8 6 4Z"/>
+<path fill="#98a4ba" d="m1096 117 28 33-9-17 27 12 41 39-44-21-8 10-14-23 2 20-18-30Zm-40 20-25 52 16-10-14 44 31-47-10-14 2-25m-98 17-68 71 39-24-25 43 48-42 13-34-14 10Zm-142 40-35 35 7-18-60 43 54-62-12 26Z"/>
+<path fill="#142f46" d="m1200 224-43-42 2 29-21-27 8 49-36-26 4 26-43-41 9 24-26-14-18 57-21-12-11 39-29 5-11 17-25-3-38 55h299ZM524 338l75-35 3-26 30-34-6 43 61-40-26 31 32-16 1 17 36-50 10 30-26 34 27-11 36-32-18 44 38-22-24 43 81-47-69 72-65 21H511Z"/>
+<path fill="#28405a" d="m1168 217 32 31v54l-41-37 8 19-41-31 16 5-32-41 33 21-3-31 20 34Z"/>
+<path fill="#e9b089" d="m804 168 48-50-14 28-39 41Zm74-12 9-16 37-20-11 19-6-7Zm-83 78 75-58-47 56 4-17Zm194-117-25 23-22 30 26-19-4-12Z"/>
+<!-- High-altitude mist below the summit and the far rock pinnacles. -->
+<path fill="#95b1bd" opacity=".42" d="M1200 266q-24-11-61 7-58-4-74 25-37-3-56 14h-36l-27 8h254ZM806 331h52q33-14 50-9 22-11 52-11 16-23 73-25 35-34 85-12l82-2v88H673Z"/>
+<path fill="#b9c9cc" opacity=".55" d="M1200 301q-47-13-87 5-56-1-86 11-81-4-105 19h-60l-38 6h-36l-24 9h436Z"/>
+<path fill="#26465c" d="m729 360 110-15 19-19 39-9 30-46 9-2 21-28 47 64 59 18 32 19 65-59 40-21v98Z"/>
+<path fill="#91a9b5" d="m831 351 27-25 39-9 30-46 9-2 21-28-7 34 6-4-13 31-3-15-12 19-3-19-30 36Z"/>
+<path fill="#142f46" d="m957 241 10 40 14 9-5 3 11 27-18-16 12 25-32-13-8 44h190l-36-18-32-19-59-18Z"/>
+<!-- Warm lower slopes -->
+<path fill="#3c635f" d="m0 238 69-22 61 19 95-8 40-13 62-10 52-19 33 2 37-7 61-6 34-14 30-6 39-17 39-11-23 37-6 19-44 44-10 24-47 26 10 9-88 75H0Z"/>
+<path fill="url(#grass)" d="m0 228 68-15 64 18 37-6 74 1 31-16 65-7 15-9 41-14 46 4 33-9 61-4 12-13 34-1 48-23 26-8-12 15-38 17-17 17-47 5-35 22-39 8-25 27 12-23-41 18-70 3-74 21-57-5-72 20-109 13Z"/>
+<path fill="#0f3941" d="M0 277 151 262l43-3 36-3 75-19 85 11-45 18 64-11 17 14 111-33-45 53 89-27-86 98H0Z"/>
+<path fill="#56836e" d="m89 265 90-18 36-4 59-17 59-1 48-21 41-4-17 23-84 16-34 17-40-1-28 14-62-4Zm295-4 53-33 44-7-18 16-33 1Z"/>
+<g fill="#1e4550">
+  <use xlink:href="#wood" transform="translate(-8 211) skewY(12) scale(.39 .59)"/>
+  <use xlink:href="#fir" transform="translate(181 238) scale(.64 .98)"/>
+  <use xlink:href="#fir" transform="translate(201 233) scale(.56 .73)"/>
+  <use xlink:href="#grove" transform="translate(292 217) skewY(-15) scale(.71 .69)"/>
+  <use xlink:href="#fir" transform="translate(366 200) scale(.73 .96)"/>
+  <use xlink:href="#fir" transform="translate(491 182) scale(.46 .63)"/>
+  <use xlink:href="#fir" transform="translate(508 180) scale(.49 .49)"/>
+</g>
+<!-- Base camp -->
+<g transform="translate(243 227)">
+  <path fill="#596b55" d="m-58 1 19-4 91 2 27 8-94 1Z"/>
+  <path fill="#ec5c38" d="M-49 2-17-40l29 42Z"/>
+  <path fill="#ffc250" d="M-17-40h40L51 1 12 2Z"/>
+  <path fill="#ff9546" d="m-17-40 46 28L51 1 12 2Z"/>
+  <path fill="#413248" d="M-35 2-17-30-6 2Z"/>
+  <path d="M-55 2-17-40 16 3m-37-49 4 6 4-6m35 5 35 42" stroke="#fcdf96" stroke-width="1.7"/>
+</g>
+
+<!-- Red-roofed alpine refuge -->
+<g transform="translate(578 161)">
+  <path fill="#865041" d="M-33-30h65V0h-65Z"/>
+  <path fill="#ffc16c" d="M-33-30-14-51 3-30V0h-36Z"/>
+  <path fill="#273547" d="M-22-17h11V0h-11Zm4-17h7v8h-7Zm23 8h24v4H5Zm-5 8h27v4H0Z"/>
+  <path fill="#e65536" d="m-17-55 38 1L41-29H4Z"/>
+  <path stroke="#522e38" stroke-width="4" d="m-41-26 24-29L4-29h37"/>
+  <path stroke="#ff9252" stroke-width="3" d="M-17-55h38l20 26"/>
+  <path fill="#fff1bc" d="M9-20h7v10H9Zm12 0h6v10h-6Z"/>
+  <path fill="#4a3840" d="M13-51h6v-11h-6Z"/>
+  <path d="M-37 0h72" stroke="#484440" stroke-width="3"/>
+</g>
+<!-- Broken rock below the climber -->
+<path fill="#d48964" d="m484 277 105-88-22 8 20-23 51-16 29-20 41-17-32 31-37 16-11 20-48 38-20-5-51 49Z"/>
+<path fill="#5c5360" d="m518 273 27-44 100-53 40-28 41-26 14-14-4 36-21 45 4-24-34 41-32 28-14 3-35 42-16-9Z"/>
+<path fill="#a16f62" d="m506 276 94-72 50-32-53 53 15-3 15-10-25 34-38 15-17 26Zm118-67 38-42 32-19-33 42Z"/>
+<path fill="#2c4856" d="M371 360l88-70 51-10 42-30-5 17 58-14-24 34 49-18-11 26 72-36-45 67 21 3-57 31Z"/>
+<path fill="#173844" d="M0 318q136 17 243-32l53-21 20-2 68 19 94-15-34 29 69-22 31 15 33 4 38-21-19 41 61-28 31-32 39 15 24 48 59 44H0Z"/>
+<path fill="#436165" d="m477 360 52-59 42-5 33-14-54 57 16-38-25 14-18 25-18 2Zm157-32 32-49 22-26-19 58 26-11-40 42Z"/>
+<path fill="#78926b" d="m0 348 49-24 139-3 71-32 78-14 58 13-38 2-59 18-21 33 64-22 12 41H0Z"/>
+<g fill="#193944">
+  <use xlink:href="#grove" transform="translate(14 285) scale(.8 1.24)"/>
+  <use xlink:href="#grove" transform="translate(194 303) skewY(-12) scale(.85 .51)"/>
+  <use xlink:href="#grove" transform="translate(273 293) skewY(-9) scale(.93 .98)"/>
+  <use xlink:href="#grove" transform="translate(389 325) skewY(-18) scale(.71 .63)"/>
+  <use xlink:href="#fir" transform="translate(473 283) scale(.53 .46)"/>
+</g>
+<path fill="#0d2f3c" d="M0 249 31 324l91 12 88-29 33 18 42-21 59-4 79 21 26 9 23-5 28 35H0ZM910 360l109-20 55-4 57-30 69-20v74Z"/>
+<g fill="#0d2d3b">
+  <use xlink:href="#fir" transform="translate(24 324) scale(2.94 2.92)"/>
+  <use xlink:href="#fir" transform="translate(63 310) scale(1.6 1.62)"/>
+  <use xlink:href="#grove" transform="translate(199 367) scale(1.13 1.26)"/>
+  <use xlink:href="#grove" transform="translate(311 375) scale(1.14 .76)"/>
+  <use xlink:href="#grove" transform="translate(1095 365) skewY(-15) scale(1.24 .95)"/>
+  <use xlink:href="#fir" transform="translate(1191 333) scale(2 1.58)"/>
+</g>
+<g fill="#568868">
+  <use xlink:href="#flowers" transform="translate(42 350) scale(1.26)"/>
+  <use xlink:href="#flowers" transform="translate(173 346) scale(.86)"/>
+  <use xlink:href="#flowers" transform="translate(344 343) scale(1.21)"/>
+  <use xlink:href="#flowers" transform="translate(425 353) rotate(-17)"/>
+  <use xlink:href="#flowers" transform="translate(1090 354) scale(1.23) rotate(-12)"/>
+</g>
+<g class="night">
+  <path d="M0 0h1200v360H0Z" fill="#233161" opacity=".62" style="mix-blend-mode:multiply"/>
+  <path d="M0 0h1200v360H0Z" fill="#191a52" opacity=".17"/>
+  <g fill="#fff3c4">
+    <path d="M481 33A42 42 0 1 0 503 92 34 34 0 0 1 481 33"/>
+    <use xlink:href="#star" x="155" y="46"/><use xlink:href="#star" x="405" y="39"/>
+    <use xlink:href="#star" x="507" y="52"/><use xlink:href="#star" x="527" y="98"/>
+    <use xlink:href="#star" x="737" y="28"/><use xlink:href="#star" x="970" y="39"/>
+    <use xlink:href="#star" x="1171" y="41"/>
+    <path d="m390 4-65 27-1-2Z"/>
+  </g>
+  <circle cx="584" cy="145" r="36" fill="url(#lantern)"/>
+  <path fill="#ffdd8f" d="M587 141h7v10h-7Zm12 0h6v10h-6Zm-39-14h7v8h-7Z"/>
+  <g transform="translate(-4 -32)">
+    <circle cx="253" cy="245" r="48" fill="url(#lantern)"/>
+    <path fill="#ffbd56" d="M232 221h38l27 38h-38Z"/>
+    <path fill="#ffa035" d="M232 221l46 26 19 12h-38Z"/>
+    <path fill="#ffdb7b" d="M213 260l17-28 10 28Z"/>
+  </g>
+</g>
+<!-- Summit pennant -->
+<g transform="translate(1087 73)">
+  <path stroke="#233047" stroke-width="4" d="M0 0v-60"/>
+  <path fill="#e24433" d="M1-56c18-14 34 12 60-2-4 9-9 13-17 17l11 8c-22 9-31-13-54 0Z"/>
+  <path fill="#ff7740" d="M1-56c18-14 34 12 60-2-16 22-33-4-60 12Z"/>
+  <circle cy="-60" r="3" fill="#844738"/>
+</g>
+<path d="M0 0h1200v360H0Z" filter="url(#grain)" opacity=".145" style="mix-blend-mode:overlay"/>
+</svg>

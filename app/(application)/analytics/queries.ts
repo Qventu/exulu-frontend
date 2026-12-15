@@ -1,25 +1,4 @@
-/**
- * Route-local query surface for /analytics.
- *
- * /analytics is 100% LiteLLM-driven — it does NOT touch trackingStatistics.
- * The frontend talks to the backend's purpose-built proxy at
- * `GET /admin/litellm/tag-activity` which attaches the master key
- * server-side (LITELLM_MASTER_KEY is never exposed to the browser).
- *
- * The shared `queries/queries.ts` remains the single declaration site for
- * GraphQL operations consumed across the app; this module declares ONLY:
- *   - the REST URL builder for the new tag-activity endpoint
- *   - the typed Query / Response interfaces shared by hooks.ts and the
- *     downstream chart cards
- *   - re-exports of the id→name hydration GraphQL queries the breakdown
- *     card still needs (users / projects / agents)
- *
- * The breakdown card still hydrates id→name via GraphQL — that's the
- * unique "reconcile LiteLLM tag ids against Postgres rows" boundary.
- *
- * Per the file's docblock contract, every operation /analytics touches is
- * still ONE grep away from this module.
- */
+/** LiteLLM usage explorer and tag labels. Adoption reads live in journey/use-adoption.ts. */
 
 import {
   buildTagActivityPath as buildPath,

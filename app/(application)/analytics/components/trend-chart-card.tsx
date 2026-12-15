@@ -70,8 +70,8 @@ export function TrendChartCard({ lens }: TrendChartCardProps) {
       dataMap.set(key, (dataMap.get(key) ?? 0) + measureFromDaily(row, lens.measure));
     }
     const days = eachDayOfInterval({
-      start: startOfDay(new Date(range.current.from)),
-      end: startOfDay(new Date(range.current.to)),
+      start: startOfDay(new Date(range.current.from.slice(0, 10) + "T00:00:00")),
+      end: startOfDay(new Date(range.current.to.slice(0, 10) + "T00:00:00")),
     });
     return days.map((date) => ({
       date: date.getTime(),
@@ -79,7 +79,7 @@ export function TrendChartCard({ lens }: TrendChartCardProps) {
       formattedDate: format(date, tickPattern, { locale: dateLocale }),
       dateObj: date,
     }));
-  }, [rows, lens.measure, range.current.from, range.current.to, dateLocale, tickPattern]);
+  }, [rows, lens.measure, range, dateLocale, tickPattern]);
 
   const totalValue = React.useMemo(
     () => chartData.reduce((sum, row) => sum + (row.value ?? 0), 0),

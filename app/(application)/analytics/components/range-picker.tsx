@@ -16,7 +16,7 @@
  * the legacy ~560px overflow).
  */
 
-import { format, addDays, differenceInDays } from "date-fns";
+import { format, addDays, differenceInCalendarDays } from "date-fns";
 import { Calendar as CalendarIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -73,15 +73,16 @@ export function RangePicker({ lens, onLensChange, fullWidthBelowSm = false }: Ra
   };
 
   const window = resolveWindow(lens);
-  const fromDate = new Date(window.current.from);
-  const toDate = new Date(window.current.to);
+  // The calendar works in local dates. Preserve the selected date on the UTC axis.
+  const fromDate = new Date(window.current.from.slice(0, 10) + "T00:00:00");
+  const toDate = new Date(window.current.to.slice(0, 10) + "T00:00:00");
   const selected: DateRange = { from: fromDate, to: toDate };
 
   const handleCalendarSelect = (newRange: DateRange | undefined) => {
     if (!newRange?.from) return;
     if (newRange.from && newRange.to) {
-      const days = differenceInDays(newRange.to, newRange.from);
-      if (days > MAX_RANGE_DAYS) {
+      const days = differenceInCalendarDays(newRange.to, newRange.from);
+      if (days >= MAX_RANGE_DAYS) {
         toast.error(t("range.tooLargeTitle"), {
           description: t("range.tooLargeDescription", { days: MAX_RANGE_DAYS }),
         });
@@ -89,8 +90,8 @@ export function RangePicker({ lens, onLensChange, fullWidthBelowSm = false }: Ra
       }
       onLensChange({
         preset: "custom",
-        customFrom: newRange.from.toISOString(),
-        customTo: newRange.to.toISOString(),
+        customFrom: format(newRange.from, "yyyy-MM-dd"),
+        customTo: format(newRange.to, "yyyy-MM-dd"),
       });
     }
   };
@@ -99,15 +100,21 @@ export function RangePicker({ lens, onLensChange, fullWidthBelowSm = false }: Ra
   // is chosen (mirrors the legacy behavior; analytics.md ladder #8).
   const disabledDays = selected.from
     ? [
-        { before: addDays(selected.from, -MAX_RANGE_DAYS) },
-        { after: addDays(selected.from, MAX_RANGE_DAYS) },
+        { before: addDays(selected.from, 1 - MAX_RANGE_DAYS) },
+        { after: addDays(selected.from, MAX_RANGE_DAYS - 1) },
       ]
     : [];
 
   const customLabel = `${format(fromDate, "LLL dd")} – ${format(toDate, "LLL dd, y")}`;
 
   return (
-    <div className={cn("flex items-center gap-2", fullWidthBelowSm && "w-full sm:w-auto")}>
+    <div
+      className={cn(
+        "flex items-center gap-2",
+        fullWidthBelowSm && "w-full sm:w-auto",
+        lens.preset === "custom" && "flex-wrap",
+      )}
+    >
       <Tabs
         value={lens.preset === "custom" ? "" : lens.preset}
         onValueChange={handlePresetChange}

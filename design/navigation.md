@@ -42,6 +42,7 @@ calm, grouped command center. Same shell, RBAC-composed.
 | — (top, ungrouped) | Home / Start | `/` | `House` | `elevated` | P1-only accounts get **no Home item**; for them `/` server-redirects to `/chat` (dashboard.md routing rule). Elevated users land here post-login. |
 | **Workspace** | Chat / Chat | `/chat` | `MessageCircle` | all | Aliases: `/chat/*` |
 | Workspace | Projects / Projekte | `/projects` | `FolderOpen` | all | Aliases: `/projects/*` |
+| Workspace | Artifacts / Artefakte | `/artifacts` | `LayoutGrid` | all | Super admins can open Companion server from the page header |
 | Workspace | Transcripts / Transkripte | `/transcriptions` | `FileAudio` | all **and** `config.transcription.enabled` | Fixes audit M3 (config flag finally honored) |
 | **Build** | Agents / Agenten | `/agents` | `Bot` | `SA \|\| role.agents:r+` | Aliases: `/agents/edit/*` |
 | Build | Knowledge / Wissen | `/data` | `Brain` | `SA \|\| role.knowledge:r+` → **interim:** `SA \|\| role.agents:r+` | RBAC-trimmed away from P1 (knowledge.md #83). Long-term route rename `/data`→`/knowledge` (audit rec. 9). Aliases: `/data/*` |
@@ -57,12 +58,18 @@ calm, grouped command center. Same shell, RBAC-composed.
 | **Administration** | Users & access / Benutzer & Zugriff | `/users` | `Users` | `SA \|\| role.users:w` | One entry for the whole identity area; `/roles` and `/teams` are tabs of it and **aliases** for active-state matching (access.md). Fixes audit M5 |
 | Administration | Models / Modelle | `/models` | `Cpu` | `SA \|\| role.models:w` → **interim:** `SA \|\| role.agents:w` | Interim gate is the current (semantically wrong) one; recorded as backend dependency (audit M4) |
 | Administration | Budgets / Budgets | `/budgets` | `Wallet` | `SA \|\| role.budget_management:r+` | Read-scoped roles are the legitimate secondary audience (budgets.md correction) |
-| Administration | Analytics / Analytik | `/analytics` | `BarChart3` | `SA` | Unchanged gate; a future `role.analytics:r+` opens an agent-scoped P2 path without IA change (analytics.md) |
+| Administration | Analytics / Analytik | `/analytics` | `BarChart3` | `SA` | Session optimization is in the page header |
 | Administration | Variables / Variablen | `/variables` | `Variable` | `SA \|\| role.variables:r+` | Label unified ("Vault" retired); read role gets read-only page (variables.md row 1). Aliases: `/variables/*` |
 | Administration | Theme / Theme | `/configuration` | `Palette` | `SA` | **Product decision 2026-06-11: relabeled "Theme"** (the page is theming/white-label only, so the earlier "Configuration" canon overstated it; route unchanged). If the page ever grows beyond theming, revisit the label |
 | **Personal** (footer) | Send feedback / Feedback senden | dialog (no route) | `MessageSquarePlus` | all **and** `config.feedback.enabled` | Relabeled from "Feedback" to break the homonym with the review console (feedback.md issue 2) |
 | Personal (footer) | Settings / Einstellungen | `/settings` | `Settings` | all | **Product decision 2026-06-11: not a footer item** — Settings lives only in the user menu (and the ⌘K palette). The entry stays in `nav-config.ts` with `hiddenInSidebar` so the palette and mobile top-bar label keep resolving it |
 | Personal (footer) | User menu | — | avatar | all | Theme (light/dark/**system** three-state), Language submenu (scales past 2 locales), Settings link (the only Settings affordance), Log out. **Token link removed** (lives in Develop) |
+
+**Page tools** use `parentId` in the navigation table. Artifacts owns Companion server
+(`/companion`) and Analytics owns Session optimization (`/session-optimization`).
+Both tools require a super admin. The sidebar and drawer highlight the parent.
+The palette, mobile page title and route guard resolve the tool itself. Each tool
+has a breadcrumb back to its parent.
 
 **Routes with no nav entry (by design):** `/login` (unauthenticated shell — auth.md owns it;
 design owner P1, flow identical for all), `/chat/[agent]/search` (reached from chat's history

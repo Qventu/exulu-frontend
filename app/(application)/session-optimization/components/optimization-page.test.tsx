@@ -95,6 +95,7 @@ describe("OptimizationPage", () => {
   it("shows the header figure, per-measure shares and the always-on rows", () => {
     show();
     expect(screen.getByText("Session optimization", { selector: "h1" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Analytics" }).getAttribute("href")).toBe("/analytics");
     expect(screen.getByText("-12 % input tokens").className).toContain("text-success");
     expect(screen.getByText("-4 %")).toBeTruthy();
     expect(screen.getByText("-6 %")).toBeTruthy();

@@ -7,7 +7,6 @@
 import { useMutation, useQuery } from "@apollo/client";
 
 import {
-  GET_SESSION_OPTIMIZATION_SAVINGS,
   GET_SESSION_OPTIMIZATION_SETTINGS,
   SET_SESSION_OPTIMIZATION_SETTINGS,
 } from "./queries";
@@ -59,19 +58,7 @@ export function useOptimizationSettings(): {
   };
 }
 
-export function useOptimizationSavings(input: { days?: number; agentId?: string }): {
-  data?: OptimizationSavings;
-  loading: boolean;
-} {
-  const { data, loading } = useQuery<{ sessionOptimizationSavings: OptimizationSavings }>(
-    GET_SESSION_OPTIMIZATION_SAVINGS,
-    {
-      variables: { days: input.days, agentId: input.agentId },
-      fetchPolicy: "cache-and-network",
-    },
-  );
-  return { data: data?.sessionOptimizationSavings, loading: loading && !data };
-}
+export { useOptimizationSavings } from "@/lib/session-savings/use-savings";
 
 /**
  * Share of one measure for display: tokens / (savedTokens + inputTokens), as a

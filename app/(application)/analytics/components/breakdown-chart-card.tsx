@@ -25,7 +25,6 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { eachDayOfInterval, format } from "date-fns";
 import { Download, LayoutList, Loader2, PieChart as PieIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -39,13 +38,9 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DonutView, type DonutEntry } from "./donut-view";
 import { RankedList, type RankedListEntry } from "./ranked-list";
 import {
-  DIMENSION_TAG_PREFIX,
   useActivityByTag,
-  useTagActivity,
-  resolveWindow,
   type Dimension,
   type Lens,
-  type TagActivityQuery,
 } from "../hooks";
 import {
   GET_AGENTS_BY_IDS,
@@ -103,21 +98,7 @@ function csvEscape(value: string | number): string {
 export function BreakdownChartCard({ lens, onLensChange }: BreakdownChartCardProps) {
   const t = useTranslations("analytics");
 
-  const { rows, loading, error, refetch } = useActivityByTag(lens);
-
-  // CSV export needs the raw byTagByDay matrix — useActivityByTag projects
-  // to scalar rows. We re-fire the SAME query (path is memoised by lens) so
-  // the network cache reuses the response; the cost is one extra hook here.
-  const rawRange = React.useMemo(() => resolveWindow(lens), [lens]);
-  const rawQuery = React.useMemo<TagActivityQuery>(
-    () => ({
-      start_date: rawRange.current.from,
-      end_date: rawRange.current.to,
-      tag_prefix: DIMENSION_TAG_PREFIX[lens.dimension],
-    }),
-    [rawRange.current.from, rawRange.current.to, lens.dimension],
-  );
-  const rawActivity = useTagActivity(rawQuery);
+  const { rows, data, loading, error, refetch } = useActivityByTag(lens);
 
   // Top-10 ids for hydration. The byTag[] is already sorted desc by value
   // in useActivityByTag, so .slice(0, 10) gives the top contributors.
@@ -251,20 +232,15 @@ export function BreakdownChartCard({ lens, onLensChange }: BreakdownChartCardPro
     : null;
 
   const handleExport = React.useCallback(() => {
-    const data = rawActivity.data;
     if (!data) return;
-    const { window: w, byTagByDay, byTag } = data;
-    const prefix = DIMENSION_TAG_PREFIX[lens.dimension];
-    // Sorted-by-value Top-N order for the active dimension.
-    const dimensionTags = byTag
-      .filter((r) => r.tag.startsWith(prefix))
-      .slice(0, 10);
-    // Build a zero-fill date axis from the requested window.
-    const startDate = new Date(`${w.start_date.slice(0, 10)}T00:00:00Z`);
-    const endDate = new Date(`${w.end_date.slice(0, 10)}T00:00:00Z`);
-    const dates = eachDayOfInterval({ start: startDate, end: endDate }).map(
-      (d) => format(d, "yyyy-MM-dd"),
-    );
+    const { window: w, byTagByDay } = data;
+    const dimensionTags = rows.slice(0, 10);
+    // Daily keys are UTC, regardless of the downloading browser's timezone.
+    const dates: string[] = [];
+    const end = Date.parse(w.end_date.slice(0, 10));
+    for (let day = Date.parse(w.start_date.slice(0, 10)); day <= end; day += 86400000) {
+      dates.push(new Date(day).toISOString().slice(0, 10));
+    }
     // Index cells by `${tag}|${date}` for O(1) lookup.
     const cellIndex = new Map(
       (byTagByDay ?? []).map((r) => [`${r.tag}|${r.date}`, r] as const),
@@ -307,13 +283,12 @@ export function BreakdownChartCard({ lens, onLensChange }: BreakdownChartCardPro
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  }, [rawActivity.data, lens.dimension, lens.measure, hydrationMap]);
+  }, [data, rows, lens.dimension, lens.measure, hydrationMap]);
 
   const exportDisabled =
     loading ||
     hydrationLoading ||
-    rawActivity.loading ||
-    !rawActivity.data ||
+    !data ||
     rows.length === 0;
 
   const toolbar = (
@@ -327,7 +302,7 @@ export function BreakdownChartCard({ lens, onLensChange }: BreakdownChartCardPro
         disabled={exportDisabled}
         aria-label={t("header.exportCsvAria")}
       >
-        {rawActivity.loading ? (
+        {loading ? (
           <Loader2 aria-hidden="true" className="mr-2 size-4 animate-spin" />
         ) : (
           <Download aria-hidden="true" className="mr-2 size-4" />
