@@ -521,13 +521,24 @@ function FieldControl({
       </div>
     );
   }
+  if (field.type === "date" || field.type === "uuid") {
+    const text = typeof value === "string" ? value : "";
+    return (
+      <Input
+        type={field.type === "date" ? "date" : "text"}
+        disabled={disabled}
+        value={field.type === "date" ? text.slice(0, 10) : text}
+        onChange={(e) => onChange(e.target.value || null)}
+      />
+    );
+  }
   if (field.type === "number") {
     return (
       <Input
         type="number"
         disabled={disabled}
         value={(value as number) ?? ""}
-        onChange={(e) => onChange(e.target.value)}
+        onChange={(e) => onChange(e.target.value === "" ? null : e.target.valueAsNumber)}
       />
     );
   }

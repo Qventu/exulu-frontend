@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Loader2, Shield, Users, Workflow, Variable, Bot, CodeSquare, Brain, Wallet } from "lucide-react"
+import { Loader2, Shield, Users, Workflow, Variable, Bot, Database, CodeSquare, Brain, Wallet } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -28,6 +28,12 @@ const PERMISSION_AREAS = [
         label: "Agents",
         icon: Bot,
         description: "AI agents and their configurations"
+    },
+    {
+        key: "knowledge" as const,
+        label: "Knowledge bases",
+        icon: Database,
+        description: "Knowledge bases, their items and processing jobs"
     },
     {
         key: "workflows" as const,
@@ -72,6 +78,7 @@ export function RoleForm({ initialData, onSubmit, loading, onCancel }: RoleFormP
     const [permissions, setPermissions] = useState({
         agents: initialData?.agents || "",
         api: initialData?.api || "",
+        knowledge: initialData?.knowledge || "",
         workflows: initialData?.workflows || "",
         variables: initialData?.variables || "",
         users: initialData?.users || "",
@@ -85,6 +92,7 @@ export function RoleForm({ initialData, onSubmit, loading, onCancel }: RoleFormP
             setPermissions({
                 agents: initialData.agents || "",
                 api: initialData.api || "",
+                knowledge: initialData.knowledge || "",
                 workflows: initialData.workflows || "",
                 variables: initialData.variables || "",
                 users: initialData.users || "",
@@ -112,6 +120,7 @@ export function RoleForm({ initialData, onSubmit, loading, onCancel }: RoleFormP
             name: name.trim(),
             agents: permissions.agents || null,
             api: permissions.api || null,
+            knowledge: permissions.knowledge || null,
             workflows: permissions.workflows || null,
             variables: permissions.variables || null,
             users: permissions.users || null,

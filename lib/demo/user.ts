@@ -42,6 +42,7 @@ export function getDemoUser(): UserWithRole {
       id: "demo-role",
       name: "Demo",
       agents: "read",
+      knowledge: "read",
       workflows: "read",
       evals: "read",
       variables: "read",

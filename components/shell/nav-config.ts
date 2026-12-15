@@ -99,13 +99,12 @@ export interface NavEntry {
    * Used by `settings`, which lives in the user menu instead of the footer.
    */
   hiddenInSidebar?: boolean;
+  /** Linked from this page's header. Highlight the parent in the sidebar and drawer. */
+  parentId?: "artifacts" | "analytics";
 }
 
 /**
  * The navigation tree (navigation.md §1.2), row for row.
- *
- * Interim gates (backend role-model extension pending — navigation.md §7
- * "Risks & dependencies"): see the TODO on the `knowledge` and `models` rows.
  */
 export const NAV_ENTRIES: readonly NavEntry[] = [
   // — top (ungrouped) —
@@ -175,10 +174,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     route: "/data",
     i18nKey: "navigation.knowledge",
     icon: Brain,
-    // TODO(backend role-model): flip to { area: "knowledge", level: "read" }
-    // once the backend ships the `knowledge` role key (navigation.md §1.2 —
-    // spec gate `SA || role.knowledge:r+`, interim `SA || role.agents:r+`).
-    requires: { area: "agents", level: "read" },
+    requires: { area: "knowledge", level: "read" },
     // Long-term route rename /data → /knowledge rides Phase 1C (audit rec. 9).
     aliases: ["/data/*"],
   },
@@ -351,6 +347,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     i18nKey: "navigation.companion",
     icon: Globe,
     requires: "super_admin",
+    parentId: "artifacts",
   },
   {
     id: "session-optimization",
@@ -359,6 +356,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     i18nKey: "navigation.sessionOptimization",
     icon: Gauge,
     requires: "super_admin",
+    parentId: "analytics",
   },
 
   // — Personal (footer) —
@@ -485,10 +483,9 @@ export interface SidebarTree {
  * rendering rules of navigation.md §1.3 (group trims, header suppression).
  */
 export function groupsFor(user: RightsUser, config: NavConfig): SidebarTree {
-  // `hiddenInSidebar` entries (Settings) stay palette-visible but never
-  // render in the sidebar/drawer tree.
+  // Settings and page-specific tools stay available in the command palette.
   const visible = visibleEntries(user, config).filter(
-    (entry) => !entry.hiddenInSidebar,
+    (entry) => !entry.hiddenInSidebar && !entry.parentId,
   );
   const groups = BODY_GROUPS.map((group) => ({
     group,
@@ -506,6 +503,12 @@ export function groupsFor(user: RightsUser, config: NavConfig): SidebarTree {
 
 function firstSegment(path: string): string {
   return path.split("/").filter(Boolean)[0] ?? "";
+}
+
+/** The mobile title and command history still use the actual destination. */
+export function activeSidebarIdFor(pathname: string): string | undefined {
+  const entry = activeEntryFor(pathname);
+  return entry?.parentId ?? entry?.id;
 }
 
 /**

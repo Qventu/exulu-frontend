@@ -2,7 +2,7 @@
 
 /**
  * ItemsTable — full-width items table for the workspace Items tab.
- * Columns: checkbox, Name, Tags, Updated, Embeddings, Processed.
+ * Search readiness comes from passages and active jobs, independently of optional processing.
  *
  * Inventory items handled here: 16 (paginated query), 17 (row content +
  * selection navigates to ?item=), 18 (select-all / per-row selection),
@@ -13,6 +13,11 @@
  * Below md the table renders as a card list (responsive.md T1).
  */
 
+import { ChevronRight } from "lucide-react";
+import { FirstItem } from "./first-item";
+import { FixItem, HealthContext } from "./search-workspace";
+import { Status } from "../../components/books";
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { motion, useReducedMotion } from "framer-motion";
 
 import { isDemoMode } from "@/lib/demo/flag";
@@ -23,7 +28,7 @@ import {
   ChevronRightIcon,
   DoubleArrowLeftIcon,
 } from "@radix-ui/react-icons";
-import { Database, FilterIcon, Search, X } from "lucide-react";
+import { FilterIcon, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -82,7 +87,7 @@ export interface ItemsTableProps {
    *  Falls back to onClearFilters when unset (defensive; callers should
    *  always pass it when `mine` can be true). */
   onClearMine?: () => void;
-  onOpenCreate: () => void;
+  onOpenCreate: (draft?: Record<string, string>) => void;
   onOpenImport: () => void;
   viewSwitch: React.ReactNode;
 }
@@ -105,6 +110,7 @@ export function ItemsTable({
   onOpenImport,
   viewSwitch,
 }: ItemsTableProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
   const reduceMotion = useReducedMotion();
   // The mobile list's staggered entrance (the table rows carry their own).
@@ -121,7 +127,9 @@ export function ItemsTable({
   const [searchInput, setSearchInput] = React.useState(search);
   React.useEffect(() => setSearchInput(search), [search]);
 
-  const debouncedSearch = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debouncedSearch = React.useRef<ReturnType<typeof setTimeout> | null>(
+    null,
+  );
   const onSearchChange = (value: string) => {
     setSearchInput(value);
     if (debouncedSearch.current) clearTimeout(debouncedSearch.current);
@@ -135,8 +143,13 @@ export function ItemsTable({
     }, 300);
   };
 
+  const health = React.useContext(HealthContext);
+  const u = useTranslations("knowledge.studio");
   const { items, pageInfo, loading, error, refetch } = useContextItems({
     context: context.id,
+    fileFields: context.fields
+      .filter((f) => f.type === "file")
+      .map((f) => f.name),
     page,
     search,
     archived,
@@ -144,6 +157,24 @@ export function ItemsTable({
     mine,
   });
 
+  // A fast job may complete between polls. Refresh the page whenever the
+  // number of missing passages changes, including during a batch import.
+  const previous = React.useRef<{
+    missing?: number | null;
+    pending?: number | null;
+  }>({});
+  React.useEffect(() => {
+    const { missing, pending } = previous.current;
+    if (
+      (missing != null && missing !== health.stuck_count) ||
+      (pending && !health.indexing_count)
+    )
+      refetch();
+    previous.current = {
+      missing: health.stuck_count,
+      pending: health.indexing_count,
+    };
+  }, [health.indexing_count, health.stuck_count, refetch]);
   // Favourite star per row — shared store, so the detail-header star and the
   // /data favourites grid stay in sync with toggles made here.
   const { isFavorite, toggleFavorite } = useContextItemFavourites();
@@ -163,7 +194,9 @@ export function ItemsTable({
 
   const toggleAll = (checked: boolean) => {
     if (checked)
-      setSelection(new Set(items.map((i) => i.id).filter((id): id is string => !!id)));
+      setSelection(
+        new Set(items.map((i) => i.id).filter((id): id is string => !!id)),
+      );
     else setSelection(new Set());
   };
 
@@ -227,14 +260,25 @@ export function ItemsTable({
   const showSkeleton = loading && items.length === 0;
   const showEmpty = !loading && items.length === 0;
 
+  if (
+    showEmpty &&
+    !hasFilters &&
+    page === 1 &&
+    !archived &&
+    canWrite &&
+    !isDemoMode() &&
+    health.management
+  )
+    return <FirstItem context={context} create={onOpenCreate} />;
+
   return (
     <div
       className="flex min-h-0 flex-1 flex-col gap-4"
       data-demo-id="knowledge-items"
     >
       {/* Toolbar: search, Filters, view switch */}
-      <div className="flex flex-col gap-2 md:flex-row md:items-center">
-        <div className="relative w-full md:max-w-sm">
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="relative min-w-0 flex-1 md:max-w-[280px]">
           <Search
             aria-hidden="true"
             className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
@@ -245,17 +289,20 @@ export function ItemsTable({
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder={t("workspace.items.searchPlaceholder")}
             aria-label={t("workspace.items.searchPlaceholder")}
-            className="pl-9 text-base md:text-sm"
+            className="rounded-lg pl-9 text-base md:text-sm"
           />
         </div>
         <Button
           type="button"
           variant="outline"
+          className="rounded-lg max-md:px-3"
           onClick={onOpenFilters}
           aria-label={t("workspace.items.filters")}
         >
-          <FilterIcon aria-hidden="true" className="mr-2 size-4" />
-          {t("workspace.items.filters")}
+          <FilterIcon aria-hidden="true" className="size-4 md:mr-2" />
+          <span className="hidden md:inline">
+            {t("workspace.items.filters")}
+          </span>
           {activeFiltersCount > 0 && (
             <span className="ml-2 inline-flex size-5 items-center justify-center rounded-full bg-primary text-xs font-medium text-primary-foreground">
               {activeFiltersCount}
@@ -289,11 +336,11 @@ export function ItemsTable({
             </button>
           </Badge>
         )}
-        <div className="md:ml-auto">{viewSwitch}</div>
+        <div className="w-full md:ml-auto md:w-auto">{viewSwitch}</div>
       </div>
 
       {/* Selection action bar (sticky) */}
-      {selection.size > 0 && (
+      {canWrite && selection.size > 0 && (
         <ItemsActionBar
           archived={archived}
           count={selection.size}
@@ -305,16 +352,18 @@ export function ItemsTable({
           onClear={() => setSelection(new Set())}
         />
       )}
-      <BulkAccessDialog
-        open={accessDialogOpen}
-        onOpenChange={setAccessDialogOpen}
-        mutation={BULK_UPDATE_ITEM_RBAC(context.id)}
-        ids={Array.from(selection)}
-        onApplied={() => {
-          setSelection(new Set());
-          refetch();
-        }}
-      />
+      {canWrite && (
+        <BulkAccessDialog
+          open={accessDialogOpen}
+          onOpenChange={setAccessDialogOpen}
+          mutation={BULK_UPDATE_ITEM_RBAC(context.id)}
+          ids={Array.from(selection)}
+          onApplied={() => {
+            setSelection(new Set());
+            refetch();
+          }}
+        />
+      )}
 
       {/* Skeleton / Empty / Table */}
       {showSkeleton ? (
@@ -327,38 +376,35 @@ export function ItemsTable({
         <ItemsEmpty
           hasFilters={hasFilters}
           onClearFilters={onClearFilters}
-          onCreate={archived ? undefined : onOpenCreate}
-          onImport={archived ? undefined : onOpenImport}
+          onCreate={archived || !canWrite ? undefined : onOpenCreate}
+          onImport={archived || !canWrite ? undefined : onOpenImport}
         />
       ) : (
         <>
           {/* Desktop table */}
-          <div className="hidden overflow-hidden rounded-md border md:block">
+          <div className="hidden overflow-hidden md:block [&_th]:h-10 [&_th]:bg-muted/70 [&_th]:text-xs [&_td]:py-3 [&_td]:text-[13px]">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="w-10">
-                    <Checkbox
-                      checked={
-                        items.length > 0 && selection.size === items.length
-                          ? true
-                          : selection.size > 0
-                            ? "indeterminate"
-                            : false
-                      }
-                      onCheckedChange={(v) => toggleAll(v === true)}
-                      aria-label={t("workspace.items.selectAll")}
-                    />
-                  </TableHead>
+                  {canWrite && (
+                    <TableHead className="w-10">
+                      <Checkbox
+                        checked={
+                          items.length > 0 && selection.size === items.length
+                            ? true
+                            : selection.size > 0
+                              ? "indeterminate"
+                              : false
+                        }
+                        onCheckedChange={(v) => toggleAll(v === true)}
+                        aria-label={t("workspace.items.selectAll")}
+                      />
+                    </TableHead>
+                  )}
                   <TableHead>{t("workspace.items.columns.name")}</TableHead>
                   <TableHead>{t("workspace.items.columns.tags")}</TableHead>
+                  <TableHead>{u("status")}</TableHead>
                   <TableHead>{t("workspace.items.columns.updated")}</TableHead>
-                  <TableHead>
-                    {t("workspace.items.columns.embeddings")}
-                  </TableHead>
-                  <TableHead>
-                    {t("workspace.items.columns.processed")}
-                  </TableHead>
                   <TableHead className="w-10" />
                 </TableRow>
               </TableHeader>
@@ -368,12 +414,13 @@ export function ItemsTable({
                   const globalId = itemGlobalId(context.id, id);
                   return (
                     <ItemRow
+                      context={context}
                       key={id}
                       index={index}
                       item={item}
                       selected={selection.has(id)}
                       active={selectedItemId === id}
-                      onToggle={(v) => toggleOne(id, v)}
+                      onToggle={canWrite ? (v) => toggleOne(id, v) : undefined}
                       onOpen={() => onSelect(id)}
                       favorited={isFavorite(globalId)}
                       onToggleFavorite={() => handleToggleFavorite(globalId)}
@@ -394,14 +441,19 @@ export function ItemsTable({
                   key={id}
                   initial={demoEntrance ? { opacity: 0, y: 6 } : false}
                   animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.24, delay: Math.min(index, 8) * 0.06, ease: "easeOut" }}
+                  transition={{
+                    duration: 0.24,
+                    delay: Math.min(index, 8) * 0.06,
+                    ease: "easeOut",
+                  }}
                 >
                   <ItemCard
+                    context={context}
                     item={item}
                     index={index}
                     selected={selection.has(id)}
                     active={selectedItemId === id}
-                    onToggle={(v) => toggleOne(id, v)}
+                    onToggle={canWrite ? (v) => toggleOne(id, v) : undefined}
                     onOpen={() => onSelect(id)}
                     favorited={isFavorite(globalId)}
                     onToggleFavorite={() => handleToggleFavorite(globalId)}
@@ -468,18 +520,47 @@ export function ItemsTable({
 // ---------------------------------------------------------------------------
 
 interface RowProps {
+  context: Context;
   /** Position in the list, for the demo's staggered entrance. */
   index: number;
   item: Item;
   selected: boolean;
   active: boolean;
-  onToggle: (checked: boolean) => void;
+  onToggle?: (checked: boolean) => void;
   onOpen: () => void;
   favorited: boolean;
   onToggleFavorite: () => void;
 }
 
+function Format({ context, item }: Pick<RowProps, "context" | "item">) {
+  const field = context.fields.find((f) => f.type === "file" && item[f.name]);
+  const ext = field
+    ? String(item[field.name]).split(".").pop()?.toUpperCase().slice(0, 4)
+    : "";
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "inline-flex h-[30px] w-[26px] shrink-0 items-end justify-center rounded border pb-0.5 text-[9px] font-semibold",
+        ext === "PDF"
+          ? "border-red-500/30 bg-red-500/10 text-red-600"
+          : ext
+            ? "border-blue-500/30 bg-blue-500/10 text-blue-600"
+            : "bg-muted text-muted-foreground",
+      )}
+    >
+      {ext || "TXT"}
+    </span>
+  );
+}
+function useStateForItem(context: Context, item: Item) {
+  const health = React.useContext(HealthContext);
+  if (!context.embedder?.model) return "records";
+  if (item.chunks_count && item.chunks_count > 0) return "searchable";
+  return health.indexing_ids?.includes(item.id ?? "") ? "pending" : "review";
+}
 function ItemRow({
+  context,
   item,
   index,
   selected,
@@ -501,75 +582,99 @@ function ItemRow({
     : typeof rawTags === "string" && rawTags.length > 0
       ? rawTags.split(",")
       : [];
-  const chunkCount =
-    typeof item.chunks_count === "number" ? item.chunks_count : 0;
+  const state = useStateForItem(context, item);
+  const [expanded, expand] = React.useState(false);
 
   return (
-    <MotionTableRow
-      data-state={selected ? "selected" : undefined}
-      className={cn(
-        "cursor-pointer transition-colors",
-        active && "bg-accent/50",
-      )}
-      initial={demoEntrance ? { opacity: 0, y: 6 } : false}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, delay: Math.min(index, 8) * 0.06, ease: "easeOut" }}
-    >
-      <TableCell onClick={(e) => e.stopPropagation()}>
-        <Checkbox
-          checked={selected}
-          onCheckedChange={(v) => onToggle(v === true)}
-          aria-label={t("workspace.items.selectRow")}
-        />
-      </TableCell>
-      <TableCell onClick={onOpen} className="font-medium">
-        {item.name ?? item.external_id ?? t("workspace.items.untitled")}
-      </TableCell>
-      <TableCell onClick={onOpen}>
-        <div className="flex flex-wrap gap-1">
-          {tags.slice(0, 3).map((tag, i) => (
-            <Badge key={i} variant="secondary" className="text-xs">
-              {tag}
-            </Badge>
-          ))}
-          {tags.length > 3 && (
-            <span className="text-xs text-muted-foreground">
-              +{tags.length - 3}
-            </span>
-          )}
-        </div>
-      </TableCell>
-      <TableCell onClick={onOpen}>
-        {item.updatedAt ? <RelativeTime date={item.updatedAt} /> : null}
-      </TableCell>
-      <TableCell onClick={onOpen} className="text-sm text-muted-foreground">
-        {chunkCount > 0
-          ? t("workspace.items.chunks", { count: chunkCount })
-          : t("workspace.items.notEmbedded")}
-      </TableCell>
-      <TableCell onClick={onOpen} className="text-sm text-muted-foreground">
-        {item.last_processed_at ? (
-          <RelativeTime date={item.last_processed_at} />
-        ) : (
-          t("workspace.items.never")
+    <>
+      <MotionTableRow
+        data-state={selected ? "selected" : undefined}
+        className={cn(
+          "cursor-pointer transition-colors",
+          active && "bg-accent/50",
+          state === "review" && "bg-amber-500/[.05]",
         )}
-      </TableCell>
-      <TableCell onClick={(e) => e.stopPropagation()} className="text-right">
-        <FavoriteToggle
-          pressed={favorited}
-          onToggle={onToggleFavorite}
-          label={
-            favorited
-              ? t("pins.unfavourite")
-              : t("pins.favourite")
-          }
-        />
-      </TableCell>
-    </MotionTableRow>
+        initial={demoEntrance ? { opacity: 0, y: 6 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{
+          duration: 0.24,
+          delay: Math.min(index, 8) * 0.06,
+          ease: "easeOut",
+        }}
+      >
+        {onToggle && (
+          <TableCell onClick={(e) => e.stopPropagation()}>
+            <Checkbox
+              checked={selected}
+              onCheckedChange={(v) => onToggle(v === true)}
+              aria-label={t("workspace.items.selectRow")}
+            />
+          </TableCell>
+        )}
+        <TableCell onClick={onOpen} className="font-medium">
+          <button
+            type="button"
+            className="flex items-center gap-3 text-left text-sm hover:text-primary"
+          >
+            <Format context={context} item={item} />
+            <span className="max-w-[30vw] truncate">
+              {item.name ?? item.external_id ?? t("workspace.items.untitled")}
+            </span>
+          </button>
+        </TableCell>
+        <TableCell onClick={onOpen}>
+          <div className="flex flex-wrap gap-1">
+            {tags.slice(0, 3).map((tag, i) => (
+              <Badge key={i} variant="secondary" className="text-xs">
+                {tag}
+              </Badge>
+            ))}
+            {tags.length > 3 && (
+              <span className="text-xs text-muted-foreground">
+                +{tags.length - 3}
+              </span>
+            )}
+          </div>
+        </TableCell>
+        <TableCell>
+          {state === "review" ? (
+            <button
+              type="button"
+              aria-expanded={expanded}
+              className="flex items-center gap-1"
+              onClick={() => expand(!expanded)}
+            >
+              <Status state={state} />
+              <ChevronRight className="size-3" />
+            </button>
+          ) : (
+            <Status state={state} />
+          )}
+        </TableCell>
+        <TableCell onClick={onOpen} className="text-muted-foreground">
+          {item.updatedAt ? <RelativeTime date={item.updatedAt} /> : null}
+        </TableCell>
+        <TableCell onClick={(e) => e.stopPropagation()} className="text-right">
+          <FavoriteToggle
+            pressed={favorited}
+            onToggle={onToggleFavorite}
+            label={favorited ? t("pins.unfavourite") : t("pins.favourite")}
+          />
+        </TableCell>
+      </MotionTableRow>
+      {expanded && state === "review" && (
+        <TableRow>
+          <TableCell colSpan={onToggle ? 6 : 5}>
+            <FixItem context={context} id={item.id!} />
+          </TableCell>
+        </TableRow>
+      )}
+    </>
   );
 }
 
 function ItemCard({
+  context,
   item,
   selected,
   active,
@@ -579,44 +684,60 @@ function ItemCard({
   onToggleFavorite,
 }: RowProps) {
   const t = useTranslations("knowledge");
-  const chunkCount =
-    typeof item.chunks_count === "number" ? item.chunks_count : 0;
+  const state = useStateForItem(context, item);
+  const [expanded, expand] = React.useState(false);
 
   return (
-    <div
-      className={cn(
-        "flex items-start gap-3 rounded-md border p-3 transition-colors",
-        active ? "border-primary bg-accent/30" : "hover:bg-accent/40",
-      )}
-    >
-      <Checkbox
-        checked={selected}
-        onCheckedChange={(v) => onToggle(v === true)}
-        aria-label={t("workspace.items.selectRow")}
-        className="mt-1"
-      />
-      <button
-        type="button"
-        onClick={onOpen}
-        className="flex min-w-0 flex-1 flex-col gap-1 text-left"
+    <>
+      <div
+        className={cn(
+          "flex items-center gap-3 border-b py-3 transition-colors",
+          active ? "border-primary bg-accent/30" : "hover:bg-accent/40",
+        )}
       >
-        <span className="truncate text-sm font-medium">
-          {item.name ?? item.external_id ?? t("workspace.items.untitled")}
-        </span>
-        <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          {item.updatedAt && <RelativeTime date={item.updatedAt} />}
-          <Database aria-hidden="true" className="size-3" />
-          {chunkCount > 0
-            ? t("workspace.items.chunks", { count: chunkCount })
-            : t("workspace.items.notEmbedded")}
-        </span>
-      </button>
-      <FavoriteToggle
-        pressed={favorited}
-        onToggle={onToggleFavorite}
-        label={favorited ? t("pins.unfavourite") : t("pins.favourite")}
-        className="-mt-1"
-      />
-    </div>
+        {onToggle && (
+          <Checkbox
+            checked={selected}
+            onCheckedChange={(v) => onToggle(v === true)}
+            aria-label={t("workspace.items.selectRow")}
+            className="mt-1"
+          />
+        )}
+        <Format context={context} item={item} />
+        <button
+          type="button"
+          onClick={onOpen}
+          className="flex min-w-0 flex-1 flex-col gap-1 text-left"
+        >
+          <span className="truncate text-sm font-medium">
+            {item.name ?? item.external_id ?? t("workspace.items.untitled")}
+          </span>
+          <span className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            {item.updatedAt && <RelativeTime date={item.updatedAt} />}
+            <Status state={state} />
+          </span>
+        </button>
+        {state === "review" && (
+          <button
+            aria-expanded={expanded}
+            type="button"
+            className="p-2"
+            onClick={() => expand(!expanded)}
+            aria-label={t("workspace.items.columns.embeddings")}
+          >
+            <ChevronRight className="size-4" />
+          </button>
+        )}
+        <FavoriteToggle
+          pressed={favorited}
+          onToggle={onToggleFavorite}
+          label={favorited ? t("pins.unfavourite") : t("pins.favourite")}
+          className="-mt-1"
+        />
+      </div>
+      {expanded && state === "review" && (
+        <FixItem context={context} id={item.id!} />
+      )}
+    </>
   );
 }

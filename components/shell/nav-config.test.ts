@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   activeEntryFor,
+  activeSidebarIdFor,
   flagEnabled,
   GROUP_I18N_KEYS,
   groupsFor,
@@ -22,6 +23,7 @@ const emptyRole: UserRole = {
   id: "role-1",
   name: "test-role",
   agents: null,
+  knowledge: null,
   workflows: null,
   variables: null,
   users: null,
@@ -114,12 +116,11 @@ describe("the table itself (§1.2)", () => {
 });
 
 describe("single-right matrix (Phase 1 exit criterion)", () => {
-  it("agents:read → Build's read surfaces (agents, knowledge interim, prompts) plus Models (relaxed to agents:read), no skills", () => {
+  it("agents:read → Build's read surfaces (agents, memory, prompts) plus Models (relaxed to agents:read), no skills", () => {
     expect(ids(userWith({ agents: "read" }))).toEqual([
       "home",
       ...ALL_USER_BODY,
       "agents",
-      "knowledge",
       "memory",
       "prompts",
       "models",
@@ -132,12 +133,17 @@ describe("single-right matrix (Phase 1 exit criterion)", () => {
       "home",
       ...ALL_USER_BODY,
       "agents",
-      "knowledge",
       "memory",
       "prompts",
       "skills",
       "models",
       ...FOOTER,
+    ]);
+  });
+
+  it.each(["read", "write"] as const)("knowledge:%s independently opens Knowledge", (knowledge) => {
+    expect(ids(userWith({ knowledge }))).toEqual([
+      "home", ...ALL_USER_BODY, "knowledge", ...FOOTER,
     ]);
   });
 
@@ -256,7 +262,22 @@ describe("persona matrix (§1.3)", () => {
     expect(sidebarIds).not.toContain("settings");
   });
 
-  it("super admin: everything (all 24 rows with full config)", () => {
+  it.each([
+    ["companion", "artifacts"],
+    ["session-optimization", "analytics"],
+  ])("%s stays searchable for admins and highlights %s in the sidebar", (tool, parent) => {
+    expect(ids(superAdmin)).toContain(tool);
+    expect(ids(p1User)).not.toContain(tool);
+    const sidebarIds = groupsFor(superAdmin, fullConfig).groups.flatMap((group) =>
+      group.entries.map((entry) => entry.id),
+    );
+    expect(sidebarIds).not.toContain(tool);
+    expect(sidebarIds).toContain(parent);
+    expect(activeEntryFor(`/${tool}`)?.id).toBe(tool);
+    expect(activeSidebarIdFor(`/${tool}`)).toBe(parent);
+  });
+
+  it("super admin: all destinations in the palette, top-level pages in the sidebar", () => {
     expect(ids(superAdmin, fullConfig)).toEqual(
       NAV_ENTRIES.map((entry) => entry.id),
     );
@@ -270,12 +291,10 @@ describe("persona matrix (§1.3)", () => {
       "administration",
     ]);
     expect(tree.suppressGroupHeaders).toBe(false);
-    // Administration after the keys/feedback moves: users, models, budgets,
-    // analytics, variables, configuration, companion, session-optimization.
     expect(
       tree.groups.find((group) => group.group === "administration")?.entries
-        .length,
-    ).toBe(8);
+        .map((entry) => entry.id),
+    ).toEqual(["users", "models", "budgets", "analytics", "variables", "configuration"]);
     expect(
       tree.groups
         .find((group) => group.group === "build")
@@ -327,9 +346,9 @@ describe("persona matrix (§1.3)", () => {
     expect(tree.suppressGroupHeaders).toBe(false);
   });
 
-  it("P2 hat (agents:w + workflows:w): Home + Workspace + Build, no Develop/Administration beyond interim Models", () => {
+  it("P2 hat (agents:w + knowledge:w + workflows:w): Home + Workspace + Build, no Develop/Administration beyond interim Models", () => {
     const tree = groupsFor(
-      userWith({ agents: "write", workflows: "write" }),
+      userWith({ agents: "write", knowledge: "write", workflows: "write" }),
       fullConfig,
     );
     expect(tree.top.map((entry) => entry.id)).toEqual(["home"]);

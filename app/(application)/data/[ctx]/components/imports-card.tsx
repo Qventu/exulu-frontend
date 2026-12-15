@@ -52,6 +52,7 @@ const POLL_INTERVAL_MS = 5000;
 const IMPORT_JOBS_LIMIT = 20;
 
 export interface ImportsCardProps {
+  canWrite: boolean;
   context: Context;
   /** Opens the wizard in retry mode for this job (workspace-shell owns the dialog). */
   onRetryImport?: (job: ImportJobView) => void;
@@ -59,6 +60,7 @@ export interface ImportsCardProps {
 }
 
 export function ImportsCard({
+  canWrite,
   context,
   onRetryImport,
   pollIntervalMs = POLL_INTERVAL_MS,
@@ -209,14 +211,14 @@ export function ImportsCard({
               <li key={view.id}>
                 <ImportJobRow
                   view={view}
-                  canCancel={mayCancel(view)}
+                  canCancel={canWrite && mayCancel(view)}
                   busy={{
                     cancelling: cancellingId === view.id,
                     downloading: downloadingKey === view.errorReportKey,
                   }}
                   onCancel={handleCancel}
                   onDownload={handleDownload}
-                  onRetry={onRetryImport}
+                  onRetry={canWrite ? onRetryImport : undefined}
                   layout="card"
                 />
               </li>

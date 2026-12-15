@@ -28,11 +28,13 @@ import type {
 import { cn } from "@/lib/utils";
 
 import type { ContextLibraryRow } from "../hooks";
+import { DestinationButton } from "./folder-browser";
 import { LibraryRow } from "./library-row";
 
 export interface FolderSectionProps {
   /** One section as computed by `groupContexts` (folder, or Ungrouped). */
   section: FolderSectionData<ContextLibraryRow>;
+  onOpen: (id: string | null) => void;
   collapsed: boolean;
   /** Toggle this section; `null` is the Ungrouped section. */
   onToggle: (folderId: string | null) => void;
@@ -50,6 +52,7 @@ export interface FolderSectionProps {
 
 export function FolderSection({
   section,
+  onOpen,
   collapsed,
   onToggle,
   startIndex,
@@ -66,7 +69,7 @@ export function FolderSection({
 
   return (
     <section aria-labelledby={headingId}>
-      <div className="flex items-center gap-2 bg-muted/40 px-3 py-2 md:px-4">
+      <div className="relative flex items-center gap-2 bg-muted/40 px-3 py-2 md:px-4">
         {section.icon && (
           <ContextIcon name={section.icon} className="size-4 shrink-0" />
         )}
@@ -74,7 +77,14 @@ export function FolderSection({
           id={headingId}
           className="truncate text-sm font-medium text-foreground"
         >
-          {section.name}
+          <DestinationButton
+            folderId={section.id}
+            fillTarget
+            onClick={() => onOpen(section.id)}
+            className="block truncate max-w-full rounded px-1 py-1 hover:text-primary"
+          >
+            {section.name}
+          </DestinationButton>
         </h3>
         <Badge
           variant="secondary"

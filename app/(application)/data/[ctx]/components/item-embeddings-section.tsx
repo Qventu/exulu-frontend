@@ -16,6 +16,7 @@
  * generate/delete embeddings dialogs hosted in ItemPanel).
  */
 
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -73,6 +74,7 @@ export function ItemEmbeddingsSection({
   onDelete,
   defaultOpen = false,
 }: ItemEmbeddingsSectionProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
   // Read straight off the item. This used to launder through `as unknown as`
   // because Item declared the chunk's owning-item field as `source` while the
@@ -119,12 +121,12 @@ export function ItemEmbeddingsSection({
       title={t("workspace.sections.embeddings")}
       defaultOpen={defaultOpen}
       meta={meta}
-      actions={
+      actions={canWrite && (
         <OverflowMenu
           items={overflow}
           label={t("workspace.panel.menu.label")}
         />
-      }
+      )}
     >
       {chunks.length === 0 ? (
         <p className="rounded-md border p-6 text-center text-sm text-muted-foreground">

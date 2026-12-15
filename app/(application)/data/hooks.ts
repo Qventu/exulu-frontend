@@ -7,6 +7,7 @@
  * KNOWLEDGE_* flags defined in ./queries.ts.
  */
 
+import { isDemoMode } from "@/lib/demo/flag";
 import * as React from "react";
 import { useCallback, useMemo, useRef } from "react";
 import { useApolloClient, useMutation, useQuery } from "@apollo/client";
@@ -33,9 +34,11 @@ import {
   CREATE_CONTEXT_FOLDER,
   CREATE_CONTEXT_ICONS,
   DELETE_CONTEXT_FOLDER,
+  MOVE_KNOWLEDGE_BASE,
   GET_AVAILABLE_EMBEDDING_MODELS,
   GET_AVAILABLE_QUEUES,
   GET_CONTEXTS,
+  GET_LIBRARY,
   GET_CONTEXT_FOLDERS,
   GET_CONTEXT_ICONS,
   GET_EMBEDDER_INFO,
@@ -43,7 +46,6 @@ import {
   GET_ITEMS_BY_IDS,
   GET_ITEM_BY_ID,
   GET_USER_CONTEXT_ITEM_FAVOURITES,
-  KNOWLEDGE_CONTEXT_AGGREGATES_SUPPORTED,
   KNOWLEDGE_CONTEXT_FOLDERS_SUPPORTED,
   PAGINATION_POSTFIX,
   SET_EMBEDDER,
@@ -57,25 +59,44 @@ import {
 // Context library — /data
 // ---------------------------------------------------------------------------
 
+export interface KnowledgeAgent {
+  id: string;
+  name: string;
+  model: string | null;
+  active: boolean;
+  contexts: string[];
+}
+export interface Health {
+  item_count?: number | null;
+  stuck_count?: number | null;
+  indexing_count?: number | null;
+  last_updated_at?: string | null;
+  indexing_ids?: string[];
+  review_items?: { id: string; name: string }[];
+  management?: {
+    cover?: number | null;
+    canEdit: boolean;
+    chunker: string;
+    revision: number;
+  } | null;
+}
 export interface ContextLibraryRow {
+  cover?: number | null;
+  managed?: boolean;
+  agents?: KnowledgeAgent[];
+  state?: "unknown" | "ready" | "empty" | "records" | "pending" | "review";
+  affected?: number;
+
   id: string;
   slug?: string | null;
   name: string;
   description?: string | null;
-  /** From aggregate when supported; otherwise undefined. */
   itemCount?: number;
   lastIngestedAt?: string;
-  failedJobCount?: number;
 }
-
 interface GetContextsData {
-  contexts: {
-    items: (Context & {
-      item_count?: number;
-      last_ingested_at?: string;
-      failed_job_count?: number;
-    })[];
-  };
+  contexts: { items: (Context & Health)[] };
+  knowledgeAgents?: KnowledgeAgent[];
 }
 
 export function useContextLibrary({ search }: { search: string }): {
@@ -83,36 +104,58 @@ export function useContextLibrary({ search }: { search: string }): {
   loading: boolean;
   error?: Error;
 } {
-  const { data, loading, error } = useQuery<GetContextsData>(GET_CONTEXTS, {
-    fetchPolicy: "cache-first",
-    nextFetchPolicy: "network-only",
-  });
+  const { data, loading, error } = useQuery<GetContextsData>(
+    isDemoMode() ? GET_CONTEXTS : GET_LIBRARY,
+    {
+      fetchPolicy: "cache-and-network",
+      nextFetchPolicy: "network-only",
+    },
+  );
 
   const rows = useMemo<ContextLibraryRow[]>(() => {
     const items = data?.contexts?.items ?? [];
     const filtered = search
       ? items.filter((c) => {
-          const haystack = `${c.name} ${c.description ?? ""} ${c.slug ?? ""}`
-            .toLowerCase();
+          const haystack =
+            `${c.name} ${c.description ?? ""} ${c.slug ?? ""}`.toLowerCase();
           return haystack.includes(search.toLowerCase());
         })
       : items;
 
-    return filtered.map((c): ContextLibraryRow => ({
-      id: c.id,
-      slug: c.slug ?? null,
-      name: c.name,
-      description: c.description ?? null,
-      itemCount: KNOWLEDGE_CONTEXT_AGGREGATES_SUPPORTED
-        ? c.item_count
-        : undefined,
-      lastIngestedAt: KNOWLEDGE_CONTEXT_AGGREGATES_SUPPORTED
-        ? c.last_ingested_at
-        : undefined,
-      failedJobCount: KNOWLEDGE_CONTEXT_AGGREGATES_SUPPORTED
-        ? c.failed_job_count
-        : undefined,
-    }));
+    return filtered
+      .map((c): ContextLibraryRow => {
+        const pending = c.indexing_count ?? 0;
+        const review = Math.max(0, (c.stuck_count ?? 0) - pending);
+        return {
+          id: c.id,
+          slug: c.slug,
+          name: c.name,
+          description: c.description,
+          managed: c.management === undefined ? undefined : !!c.management,
+          cover: c.management?.cover,
+          itemCount: c.item_count ?? undefined,
+          lastIngestedAt: c.last_updated_at ?? undefined,
+          agents: data?.knowledgeAgents?.filter((a) =>
+            a.contexts.includes(c.id),
+          ),
+          state:
+            c.item_count == null
+              ? "unknown"
+              : !c.embedder?.model
+                ? "records"
+                : !c.item_count
+                  ? "empty"
+                  : review
+                    ? "review"
+                    : pending
+                      ? "pending"
+                      : "ready",
+          affected: review || pending,
+        };
+      })
+      .sort((a, b) =>
+        (b.lastIngestedAt || "").localeCompare(a.lastIngestedAt || ""),
+      );
   }, [data, search]);
 
   return { rows, loading, error };
@@ -202,6 +245,7 @@ interface GetContextFoldersData {
       description?: unknown;
       icon?: unknown;
       sort_order?: unknown;
+      parent_id?: unknown;
       context_ids?: unknown;
     }>;
   };
@@ -230,6 +274,7 @@ export interface UseContextFoldersResult {
     description?: string;
     icon?: string | null;
     sort_order?: number;
+    parent_id?: string | null;
   }) => Promise<void>;
   updateFolder: (
     id: string,
@@ -238,26 +283,19 @@ export interface UseContextFoldersResult {
       description: string;
       icon: string | null;
       sort_order: number;
+      parent_id: string | null;
       context_ids: string[];
     }>,
   ) => Promise<void>;
   deleteFolder: (id: string) => Promise<void>;
   /** Move a context to `targetFolderId` (or to Ungrouped, when `null`). */
-  moveContext: (contextId: string, targetFolderId: string | null) => Promise<void>;
+  moveContext: (
+    contextId: string,
+    targetFolderId: string | null,
+  ) => Promise<void>;
 }
 
-/**
- * Apply a context's folder updates (as computed by `nextFoldersAfterMove`)
- * one at a time, awaiting each before starting the next. Stops — and
- * rethrows — at the first failure, leaving every update before it applied
- * and every update from it onward un-applied.
- *
- * `moveContext` below is this function's only caller: it refetches once
- * `applyMoves` resolves, and does not refetch when it throws, so a failure
- * after the first update can briefly leave the UI showing stale folder
- * membership until the next move corrects it — an accepted tradeoff (see
- * the design spec), not a bug to fix here.
- */
+/** The offline demo simulates moves with its in-memory CRUD operations. */
 export async function applyMoves(
   updates: Array<{ id: string; context_ids: string[] }>,
   update: (id: string, input: { context_ids: string[] }) => Promise<void>,
@@ -271,7 +309,7 @@ export function useContextFolders(): UseContextFoldersResult {
   const { data, loading, error, refetch } = useQuery<GetContextFoldersData>(
     GET_CONTEXT_FOLDERS,
     {
-      fetchPolicy: "cache-first",
+      fetchPolicy: "cache-and-network",
       // Nothing to ask for until the table exists — and asking would log a
       // GraphQL error on every visit to /data.
       skip: !KNOWLEDGE_CONTEXT_FOLDERS_SUPPORTED,
@@ -281,6 +319,7 @@ export function useContextFolders(): UseContextFoldersResult {
   const [createFolderMutation] = useMutation(CREATE_CONTEXT_FOLDER);
   const [updateFolderMutation] = useMutation(UPDATE_CONTEXT_FOLDER);
   const [deleteFolderMutation] = useMutation(DELETE_CONTEXT_FOLDER);
+  const [fileBase] = useMutation(MOVE_KNOWLEDGE_BASE);
 
   const folders = useMemo<Folder[]>(() => {
     const items = data?.context_foldersPagination?.items ?? [];
@@ -293,6 +332,7 @@ export function useContextFolders(): UseContextFoldersResult {
       description?: string;
       icon?: string | null;
       sort_order?: number;
+      parent_id?: string | null;
     }): Promise<void> => {
       // `context_ids` is required on the row (and is what `moveContext`
       // rewrites later), so a new folder is created with an explicit empty
@@ -313,6 +353,7 @@ export function useContextFolders(): UseContextFoldersResult {
         description: string;
         icon: string | null;
         sort_order: number;
+        parent_id: string | null;
         context_ids: string[];
       }>,
     ): Promise<void> => {
@@ -332,13 +373,21 @@ export function useContextFolders(): UseContextFoldersResult {
 
   const moveContext = useCallback(
     async (contextId: string, targetFolderId: string | null): Promise<void> => {
-      const updates = nextFoldersAfterMove(folders, contextId, targetFolderId);
-      await applyMoves(updates, async (id, input) => {
-        await updateFolderMutation({ variables: { id, input } });
-      });
+      if (isDemoMode()) {
+        const updates = nextFoldersAfterMove(
+          folders,
+          contextId,
+          targetFolderId,
+        );
+        await applyMoves(updates, async (id, input) => {
+          await updateFolderMutation({ variables: { id, input } });
+        });
+      } else {
+        await fileBase({ variables: { contextId, folderId: targetFolderId } });
+      }
       await refetch();
     },
-    [folders, updateFolderMutation, refetch],
+    [folders, updateFolderMutation, fileBase, refetch],
   );
 
   return {
@@ -361,6 +410,7 @@ export function useContextFolders(): UseContextFoldersResult {
 // ---------------------------------------------------------------------------
 
 export interface UseContextItemsArgs {
+  fileFields?: string[];
   context: string;
   page: number;
   search?: string;
@@ -387,6 +437,7 @@ export interface UseContextItemsResult {
 }
 
 export function useContextItems({
+  fileFields = [],
   context,
   page,
   search,
@@ -417,7 +468,7 @@ export function useContextItems({
       pageInfo: UseContextItemsResult["pageInfo"];
       items: Item[];
     };
-  }>(GET_ITEMS(context, []), {
+  }>(GET_ITEMS(context, fileFields), {
     fetchPolicy: "cache-and-network",
     nextFetchPolicy: "network-only",
     variables: {
@@ -435,14 +486,13 @@ export function useContextItems({
 
   return {
     items: live?.items ?? [],
-    pageInfo:
-      live?.pageInfo ?? {
-        pageCount: 0,
-        itemCount: 0,
-        currentPage: page ?? 1,
-        hasPreviousPage: false,
-        hasNextPage: false,
-      },
+    pageInfo: live?.pageInfo ?? {
+      pageCount: 0,
+      itemCount: 0,
+      currentPage: page ?? 1,
+      hasPreviousPage: false,
+      hasNextPage: false,
+    },
     loading,
     error: error as Error | undefined,
     refetch: () => {
@@ -489,7 +539,11 @@ export function useItemDetail({
   });
 
   const raw = (
-    itemId ? (data as Record<string, unknown> | undefined)?.[context.id + "_itemsById"] : undefined
+    itemId
+      ? (data as Record<string, unknown> | undefined)?.[
+          context.id + "_itemsById"
+        ]
+      : undefined
   ) as (Record<string, unknown> & { tags?: unknown }) | undefined;
   const item = raw
     ? ({
@@ -596,10 +650,16 @@ async function anchorPinStores(
           });
           const fav = data?.userById?.favourite_items;
           const recent = data?.userById?.recently_viewed_items;
-          if (favouriteItemsStore.read() === null && favouriteItemsStore.inFlight() === 0) {
+          if (
+            favouriteItemsStore.read() === null &&
+            favouriteItemsStore.inFlight() === 0
+          ) {
             favouriteItemsStore.write(Array.isArray(fav) ? fav : []);
           }
-          if (recentItemsStore.read() === null && recentItemsStore.inFlight() === 0) {
+          if (
+            recentItemsStore.read() === null &&
+            recentItemsStore.inFlight() === 0
+          ) {
             recentItemsStore.write(Array.isArray(recent) ? recent : []);
           }
         } finally {
@@ -886,7 +946,9 @@ export interface UseEmbedderSettingsResult {
   ) => Promise<{ rebuild: string; itemsQueued: number }>;
 }
 
-export function useEmbedderSettings(contextId: string): UseEmbedderSettingsResult {
+export function useEmbedderSettings(
+  contextId: string,
+): UseEmbedderSettingsResult {
   const infoField = `${contextId}_itemsEmbedderInfo`;
   const setEmbedderField = `${contextId}_itemsSetEmbedder`;
 
@@ -894,10 +956,12 @@ export function useEmbedderSettings(contextId: string): UseEmbedderSettingsResul
     GET_EMBEDDER_INFO(contextId),
     { fetchPolicy: "cache-and-network" },
   );
-  const modelsQuery = useQuery<{ availableEmbeddingModels: EmbeddingModelOption[] }>(
-    GET_AVAILABLE_EMBEDDING_MODELS,
+  const modelsQuery = useQuery<{
+    availableEmbeddingModels: EmbeddingModelOption[];
+  }>(GET_AVAILABLE_EMBEDDING_MODELS);
+  const queuesQuery = useQuery<{ queues: AvailableQueueOption[] }>(
+    GET_AVAILABLE_QUEUES,
   );
-  const queuesQuery = useQuery<{ queues: AvailableQueueOption[] }>(GET_AVAILABLE_QUEUES);
   const [mutate] = useMutation<{
     [key: string]: { info: EmbedderInfo; rebuild: string; itemsQueued: number };
   }>(SET_EMBEDDER(contextId));

@@ -50,6 +50,7 @@ import {
 export type { EmbedderChangeDialogInfo, EmbedderModelOption, EmbedderQueueOption };
 
 export interface StageEmbedderProps {
+  canWrite?: boolean;
   context: Context;
   /** Open + scroll this stage's Jobs when deep-linked (?stage=). */
   autoOpenJobs?: boolean;
@@ -71,6 +72,7 @@ export interface StageEmbedderProps {
 }
 
 export function StageEmbedder({
+  canWrite = true,
   context,
   autoOpenJobs,
   info,
@@ -141,7 +143,7 @@ export function StageEmbedder({
         }
         queue={embedderQueue ?? undefined}
         primaryAction={
-          info.effectiveModel ? (
+          !canWrite ? null : info.effectiveModel ? (
             <Button type="button" variant="outline" size="sm" onClick={onRun}>
               <Play aria-hidden="true" className="mr-2 size-4" />
               {t("workspace.pipeline.run")}
@@ -157,7 +159,7 @@ export function StageEmbedder({
             </Button>
           )
         }
-        overflow={overflow}
+        overflow={canWrite ? overflow : []}
         meta={
           info.effectiveModel ? (
             <dl className="grid grid-cols-2 gap-3 text-xs md:grid-cols-3">
@@ -203,7 +205,7 @@ export function StageEmbedder({
               queueName={embedderQueue}
               displayName={info.effectiveModel ?? undefined}
               embedded
-              canWrite={true}
+              canWrite={canWrite}
               enableDeleteOriginalAfterRetry={true}
               retryJob={(job) => {
                 if (job.data && typeof job.data === "object") {

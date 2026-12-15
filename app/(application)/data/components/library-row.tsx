@@ -1,35 +1,9 @@
 "use client";
 
-/**
- * LibraryRow — one row in the /data context library list (work item
- * 2.11, owner "library"; knowledge.md §3 "Default view (L1)" + ladder
- * rows 11, 12).
- *
- * Renders the spec'd row shape from the page-doc:
- *   [icon] {name} {one-line description (truncate)}
- *     ⋯ right meta ("{n} items · ingested 2h ago")
- *
- * Each row leads with a Fluent Emoji "emoji-style" glyph (default when
- * unset) that makes knowledge bases easier to recognize at a glance. For
- * admins the glyph is a picker trigger; for everyone else it's a static
- * tile. The whole row is a keyboard-focusable Link to /data/{id} via the
- * stretched-link pattern (an absolutely-positioned <Link> behind a
- * pointer-events-none content layer) so the picker button can live in the
- * same row without nesting interactive content inside the anchor.
- *
- * Meta and health-dot rendering are SCHEMA-GATED on
- *   - KNOWLEDGE_CONTEXT_AGGREGATES_SUPPORTED (item count + last
- *     ingested) — when false, meta column is omitted entirely (NEVER
- *     fall back to per-row N+1 queries, page-doc 4)
- *   - KNOWLEDGE_CONTEXT_HEALTH_SUPPORTED (failed-job count drives an
- *     error dot on the glyph tile) — when false, no dot shows
- *
- * The row obeys the responsive touch-target rule (≥44px below md via
- * vertical padding).
- */
+/** A stretched link keeps the row navigable without nesting its pin and folder actions. */
 
 import { motion, useReducedMotion } from "framer-motion";
-import { FolderInput } from "lucide-react";
+import { FolderInput, GripVertical, Pin, Ellipsis } from "lucide-react";
 
 import { isDemoMode } from "@/lib/demo/flag";
 import { useTranslations } from "next-intl";
@@ -40,25 +14,29 @@ import { ContextIcon } from "@/components/primitives/context-icon/context-icon";
 import { ContextIconPicker } from "@/components/primitives/context-icon/context-icon-picker";
 import { REVEAL_ON_HOVER_CLASSES } from "@/components/primitives/overflow-menu";
 import { RelativeTime } from "@/components/primitives/relative-time";
-import { StatusDot } from "@/components/primitives/status-dot";
-import { Badge } from "@/components/ui/badge";
+import { AgentIcon, Book, coverFor, PinContext, Status } from "./books";
+
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useLibraryDrag } from "./folder-browser";
 import type { Folder } from "@/lib/knowledge/folders";
 import { cn } from "@/lib/utils";
 
-import {
-  KNOWLEDGE_CONTEXT_AGGREGATES_SUPPORTED,
-  KNOWLEDGE_CONTEXT_HEALTH_SUPPORTED,
-} from "../queries";
 import type { ContextLibraryRow } from "../hooks";
 
 export interface LibraryRowProps {
@@ -97,34 +75,23 @@ export function LibraryRow({
   const reduceMotion = useReducedMotion();
   const demoEntrance = isDemoMode() && !reduceMotion;
 
-  const showMeta = KNOWLEDGE_CONTEXT_AGGREGATES_SUPPORTED;
-  const showHealth = KNOWLEDGE_CONTEXT_HEALTH_SUPPORTED;
-
-  const failed = row.failedJobCount ?? 0;
-  const hasError = showHealth && failed > 0;
-
+  const studio = useTranslations("knowledge.studio");
+  const drag = useLibraryDrag({ type: "base", id: row.id }, row.name);
+  const prefs = React.useContext(PinContext);
+  const pinned = !!prefs?.pins?.includes(row.id);
   const itemCountLabel =
     typeof row.itemCount === "number"
       ? t("library.row.itemCount", { count: row.itemCount })
       : null;
 
   // Glyph + (optional) health dot, shared by the picker and static variants.
-  const tileInner = (
-    <>
-      <ContextIcon name={icon} className="size-full" />
-      {hasError && (
-        <StatusDot
-          status="error"
-          className="absolute -right-0.5 -top-0.5"
-          aria-label={t("library.row.statusFailed", { count: failed })}
-        />
-      )}
-    </>
+  const tileInner = icon ? (
+    <ContextIcon name={icon} className="size-7" />
+  ) : (
+    <Book cover={coverFor(row.id, row.cover)} />
   );
-
   const tileClassName =
-    "relative flex size-9 shrink-0 items-center justify-center rounded-md bg-muted/60 p-1.5";
-
+    "relative flex shrink-0 items-center justify-center rounded-md";
   const tile =
     canEdit && onSetIcon ? (
       <ContextIconPicker
@@ -140,6 +107,7 @@ export function LibraryRow({
       >
         <button
           type="button"
+          {...drag}
           aria-label={t("library.row.setIcon", { name: row.name })}
           className={`pointer-events-auto transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${tileClassName}`}
         >
@@ -178,7 +146,10 @@ export function LibraryRow({
             <FolderInput className="size-4" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuContent
+          align="end"
+          className="max-h-[55dvh] w-72 max-w-[90vw] overflow-auto"
+        >
           <DropdownMenuLabel>{t("library.folders.moveTo")}</DropdownMenuLabel>
           <DropdownMenuRadioGroup
             value={currentFolderId ?? UNGROUPED_VALUE}
@@ -193,7 +164,7 @@ export function LibraryRow({
             ))}
             {folders.length > 0 && <DropdownMenuSeparator />}
             <DropdownMenuRadioItem value={UNGROUPED_VALUE}>
-              {t("library.folders.ungrouped")}
+              {t("library.folders.root")}
             </DropdownMenuRadioItem>
           </DropdownMenuRadioGroup>
         </DropdownMenuContent>
@@ -210,62 +181,131 @@ export function LibraryRow({
       // motion (initial={false} renders the resting state).
       initial={demoEntrance ? { opacity: 0, y: 6 } : false}
       animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.24, delay: Math.min(index, 8) * 0.06, ease: "easeOut" }}
+      transition={{
+        duration: 0.24,
+        delay: Math.min(index, 8) * 0.06,
+        ease: "easeOut",
+      }}
     >
       {/* Stretched link: covers the whole row for navigation, sits behind the
           content so the picker button (pointer-events-auto) stays clickable. */}
       <Link
+        {...drag}
         href={`/data/${row.id}`}
         aria-label={row.name}
-        className="absolute inset-0 z-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-      />
-      <div className="pointer-events-none relative z-10 flex min-h-11 items-center gap-3 px-3 py-3 md:gap-4 md:px-4 md:py-4">
-        {tile}
-        <div className="min-w-0 flex-1 space-y-1">
-          <p className="truncate text-sm font-medium text-foreground group-hover:text-primary md:text-base">
-            {row.name}
-          </p>
-          {row.description && (
-            <p className="hidden truncate text-sm text-muted-foreground md:block">
-              {row.description}
-            </p>
+        title={row.description ?? row.name}
+        className={cn(
+          "absolute inset-0 z-0 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          drag.draggable && "cursor-grab active:cursor-grabbing",
+        )}
+      >
+        {drag.draggable && (
+          <span
+            title={t("library.folders.moveRow", { name: row.name })}
+            aria-hidden="true"
+            className="absolute inset-y-0 left-0 flex w-6 items-center justify-center text-muted-foreground/70 group-hover:text-foreground"
+          >
+            <GripVertical className="size-4" />
+          </span>
+        )}
+      </Link>
+      <div className="pointer-events-none relative z-10 grid min-h-[62px] grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-1 py-2 lg:grid-cols-[32%_10%_17%_20%_1fr_auto] lg:gap-0 lg:px-3">
+        <div
+          className={cn(
+            "flex min-w-0 items-center gap-3 pr-2",
+            drag.draggable && "pl-6 lg:pl-3",
           )}
-          {/* Below md: collapse meta under the title */}
-          {showMeta && (
-            <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground md:hidden">
-              {itemCountLabel}
-              {itemCountLabel && row.lastIngestedAt && (
-                <span aria-hidden="true">·</span>
-              )}
-              {row.lastIngestedAt && (
-                <span className="inline-flex items-center gap-1">
-                  <span>{t("library.row.ingested")}</span>
-                  <RelativeTime date={row.lastIngestedAt} />
-                </span>
-              )}
-            </p>
-          )}
-        </div>
-        {showMeta && (
-          <div className="hidden shrink-0 items-center gap-3 text-xs text-muted-foreground md:flex">
-            {itemCountLabel && <span>{itemCountLabel}</span>}
-            {row.lastIngestedAt && (
-              <>
-                <span aria-hidden="true">·</span>
-                <span className="inline-flex items-center gap-1">
-                  <span>{t("library.row.ingested")}</span>
-                  <RelativeTime date={row.lastIngestedAt} />
-                </span>
-              </>
-            )}
-            {hasError && (
-              <Badge variant="destructive" className="ml-1">
-                {t("library.row.failedJobs", { count: failed })}
-              </Badge>
+        >
+          {tile}
+          <div className="min-w-0">
+            <span className="block truncate text-sm font-medium group-hover:text-primary">
+              {row.name}
+            </span>
+            {row.state === "unknown" || !row.state ? (
+              <p className="truncate text-xs text-muted-foreground">
+                {row.description}
+              </p>
+            ) : (
+              <div className="text-xs text-muted-foreground lg:hidden">
+                {itemCountLabel}
+                {row.lastIngestedAt && (
+                  <>
+                    {" "}
+                    · <RelativeTime date={row.lastIngestedAt} />
+                  </>
+                )}
+              </div>
             )}
           </div>
-        )}
-        {moveMenu}
+        </div>
+        <span className="hidden text-sm tabular-nums text-muted-foreground lg:block">
+          {row.itemCount?.toLocaleString() ?? "—"}
+        </span>
+        <Status state={row.state ?? "unknown"} count={row.affected} />
+        <div className="hidden min-w-0 pr-2 text-[13px] text-muted-foreground lg:flex">
+          {row.agents?.length ? (
+            <TooltipProvider delayDuration={180}>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Link
+                    href={`/data/${row.id}?tab=agents`}
+                    prefetch={false}
+                    aria-label={`${studio("agents")} · ${row.agents.map((a) => a.name).join(", ")}`}
+                    className="pointer-events-auto inline-flex min-w-0 items-center gap-1.5 rounded-md hover:text-primary focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <AgentIcon />
+                    <span className="truncate">{row.agents[0].name}</span>
+                    {row.agents.length > 1 && (
+                      <span className="shrink-0 rounded-md bg-muted px-1.5 py-0.5 text-xs font-medium tabular-nums text-foreground">
+                        +{row.agents.length - 1}
+                      </span>
+                    )}
+                  </Link>
+                </TooltipTrigger>
+                <TooltipContent align="start" className="max-w-xs">
+                  {row.agents.map((agent) => (
+                    <span key={agent.id} className="block break-words">
+                      {agent.name}
+                    </span>
+                  ))}
+                </TooltipContent>
+              </Tooltip>
+            </TooltipProvider>
+          ) : (
+            "—"
+          )}
+        </div>
+        <span className="hidden text-[13px] text-muted-foreground lg:block">
+          {row.lastIngestedAt ? (
+            <RelativeTime date={row.lastIngestedAt} />
+          ) : (
+            "—"
+          )}
+        </span>
+        <div className="pointer-events-auto flex items-center">
+          {moveMenu}
+          {prefs && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  aria-label={studio("more", { name: row.name })}
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 text-muted-foreground"
+                >
+                  <Ellipsis className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuItem onSelect={() => prefs.toggle(row.id)}>
+                  <Pin className="mr-2 size-4" />
+                  {studio(pinned ? "unpin" : "pin", { name: row.name })}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
     </motion.li>
   );

@@ -131,7 +131,8 @@ export function useItemEditor({
         description: z
           .string()
           .min(2, { message: t("workspace.fields.descriptionTooShort") })
-          .max(10000, { message: t("workspace.fields.descriptionTooLong") }),
+          .max(10000, { message: t("workspace.fields.descriptionTooLong") })
+          .or(z.literal("")),
         ...(context.fields ?? []).reduce(
           (acc, f) => ({ ...acc, [f.name]: z.any().nullable().optional() }),
           {} as Record<string, z.ZodTypeAny>,

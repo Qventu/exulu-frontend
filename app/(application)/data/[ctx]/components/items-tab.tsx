@@ -32,7 +32,7 @@ export interface ItemsTabProps {
   page: number;
   search: string;
   selectedItemId: string | null;
-  onOpenCreate: () => void;
+  onOpenCreate: (draft?: Record<string, string>) => void;
   onOpenImport: () => void;
 }
 
@@ -114,7 +114,10 @@ export function ItemsTab({
         onOpenCreate={onOpenCreate}
         onOpenImport={onOpenImport}
         viewSwitch={
-          <Tabs value={view} onValueChange={(v) => setView(v as "active" | "archived")}>
+          <Tabs
+            value={view}
+            onValueChange={(v) => setView(v as "active" | "archived")}
+          >
             <TabsList>
               <TabsTrigger value="active">
                 {t("workspace.items.viewActive")}

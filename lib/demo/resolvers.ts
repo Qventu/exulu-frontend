@@ -406,6 +406,7 @@ function agentFor(world: DemoWorld, variables: Record<string, unknown>) {
  * the selection set is what Apollo writes to the cache.
  */
 type DemoFolder = {
+  parent_id: string | null;
   id: string;
   name: string;
   description: string | null;
@@ -449,6 +450,7 @@ function demoFolderFrom(
 
   return {
     id,
+    parent_id: pick("parent_id", base?.parent_id ?? null),
     name: pick("name", base?.name ?? ""),
     description: pick("description", base?.description ?? null),
     icon: pick("icon", base?.icon ?? null),
@@ -792,6 +794,7 @@ export const DEMO_RESOLVERS: Record<string, DemoResolver> = {
     const id = String(variables.id ?? "");
     const index = demoFolders.findIndex((folder) => folder.id === id);
     if (index >= 0) demoFolders.splice(index, 1);
+    for (const child of demoFolders) if (child.parent_id === id) child.parent_id = null;
     return { context_foldersRemoveOneById: { id } };
   },
 

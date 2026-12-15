@@ -9,6 +9,9 @@ import { describe, expect, it } from "vitest";
 import {
   COLLAPSED_STORAGE_KEY,
   groupContexts,
+  folderTrail,
+  canFile,
+  folderLocation,
   nextFoldersAfterMove,
   normalizeFolder,
   readCollapsed,
@@ -58,6 +61,29 @@ describe("sortFolders", () => {
         { id: "a", name: "Apple", sort_order: 0, context_ids: [] },
       ]).map((f) => f.name),
     ).toEqual(["Apple", "Zebra"]);
+  });
+});
+
+describe("nested folders", () => {
+  const child = normalizeFolder({ ...f2, parent_id: f1.id });
+  const folders = [f1, child];
+  it("builds root-first breadcrumb links even with names shared between branches", () => {
+    expect(folderTrail(folders, child.id)).toEqual(folders);
+    expect(folderLocation(child.id)).toBe("/data?folder=f2");
+    expect(folderLocation(null)).toBe("/data");
+    expect(folderTrail(folders, "missing")).toEqual([]);
+  });
+  it("blocks cycles and redundant moves but permits returning a child to the top level", () => {
+    expect(canFile(folders, { type: "folder", id: f1.id }, child.id)).toBe(
+      false,
+    );
+    expect(canFile(folders, { type: "folder", id: child.id }, f1.id)).toBe(
+      false,
+    );
+    expect(canFile(folders, { type: "folder", id: child.id }, null)).toBe(true);
+    expect(canFile(folders, { type: "base", id: "a" }, child.id)).toBe(false);
+    expect(canFile(folders, { type: "base", id: "a" }, null)).toBe(true);
+    expect(canFile(folders, { type: "base", id: "c" }, "missing")).toBe(false);
   });
 });
 

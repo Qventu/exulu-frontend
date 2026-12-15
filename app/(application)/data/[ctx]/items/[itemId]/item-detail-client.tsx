@@ -21,8 +21,16 @@
  * useItemEditor hook (extracted from the old panel).
  */
 
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
-import { Archive, Info, PackageOpen, Save, Trash2, XCircle } from "lucide-react";
+import {
+  Archive,
+  Info,
+  PackageOpen,
+  Save,
+  Trash2,
+  XCircle,
+} from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -95,6 +103,7 @@ function DetailRow({
 }
 
 export function ItemDetailClient({ context, itemId }: ItemDetailClientProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
   const router = useRouter();
   const config = React.useContext(ConfigContext);
@@ -144,6 +153,23 @@ export function ItemDetailClient({ context, itemId }: ItemDetailClientProps) {
     },
     [editor],
   );
+  const edit = useSearchParams().get("edit");
+  const started = React.useRef<string | undefined>(undefined);
+  React.useEffect(() => {
+    if (
+      !edit ||
+      !item ||
+      !canWrite ||
+      started.current === itemId ||
+      !(
+        edit === "name" ||
+        context.fields.some((f) => f.name === edit && f.editable !== false)
+      )
+    )
+      return;
+    started.current = itemId;
+    handleEditField(edit);
+  }, [edit, item, canWrite, itemId, context.fields, handleEditField]);
   // Clear the focus target whenever edit mode closes, so the plain Edit button
   // doesn't re-focus a previously clicked field.
   React.useEffect(() => {
@@ -225,39 +251,46 @@ export function ItemDetailClient({ context, itemId }: ItemDetailClientProps) {
       <FavoriteToggle
         pressed={favorited}
         onToggle={handleToggleFavorite}
-        label={
-          favorited
-            ? t("pins.unfavourite")
-            : t("pins.favourite")
-        }
+        label={favorited ? t("pins.unfavourite") : t("pins.favourite")}
       />
-      {editor.editing ? (
-        <>
-          <Button type="button" variant="ghost" size="sm" onClick={editor.cancelEdit}>
-            <XCircle aria-hidden="true" className="mr-2 size-4" />
-            {t("workspace.panel.cancel")}
-          </Button>
+      {canWrite &&
+        (editor.editing ? (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={editor.cancelEdit}
+            >
+              <XCircle aria-hidden="true" className="mr-2 size-4" />
+              {t("workspace.panel.cancel")}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={editor.saving}
+              onClick={editor.handleSave}
+            >
+              <Save aria-hidden="true" className="mr-2 size-4" />
+              {t("workspace.panel.save")}
+            </Button>
+          </>
+        ) : (
           <Button
             type="button"
+            variant="outline"
             size="sm"
-            disabled={editor.saving}
-            onClick={editor.handleSave}
+            onClick={() => editor.setEditing(true)}
           >
-            <Save aria-hidden="true" className="mr-2 size-4" />
-            {t("workspace.panel.save")}
+            {t("workspace.panel.edit")}
           </Button>
-        </>
-      ) : (
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => editor.setEditing(true)}
-        >
-          {t("workspace.panel.edit")}
-        </Button>
+        ))}
+      {canWrite && (
+        <OverflowMenu
+          items={overflowItems}
+          label={t("workspace.panel.menu.label")}
+        />
       )}
-      <OverflowMenu items={overflowItems} label={t("workspace.panel.menu.label")} />
     </div>
   );
 
@@ -335,12 +368,14 @@ export function ItemDetailClient({ context, itemId }: ItemDetailClientProps) {
             context={context}
             item={item}
             draft={editor.draft}
-            editing={editor.editing}
+            editing={canWrite && editor.editing}
             onDraftChange={editor.setDraft}
-            onProcess={context.processor ? editor.triggerProcess : undefined}
+            onProcess={
+              canWrite && context.processor ? editor.triggerProcess : undefined
+            }
             processPending={editor.processPending}
             form={editor.form}
-            onEditField={handleEditField}
+            onEditField={canWrite ? handleEditField : undefined}
             focusField={focusField}
           />
           {/* Anchored for the guided tour, which walks a visitor from a cited
@@ -362,7 +397,7 @@ export function ItemDetailClient({ context, itemId }: ItemDetailClientProps) {
           <ItemAccessSection
             context={context}
             item={item}
-            editing={editor.editing}
+            editing={canWrite && editor.editing}
             onChange={(rights_mode, users, roles, teams) =>
               editor.setRbac({ rights_mode, users, roles, teams })
             }
@@ -371,7 +406,7 @@ export function ItemDetailClient({ context, itemId }: ItemDetailClientProps) {
         </div>
       </div>
 
-      {editor.confirm && editor.confirmCfg && (
+      {canWrite && editor.confirm && editor.confirmCfg && (
         <ConfirmDialog
           open
           onOpenChange={(o) => !o && editor.setConfirm(null)}

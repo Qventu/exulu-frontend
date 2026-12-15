@@ -11,6 +11,7 @@
  * alert pattern as the pipeline health view. All copy is i18n.
  */
 
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { useMutation, useQuery } from "@apollo/client";
 import { ExclamationTriangleIcon } from "@radix-ui/react-icons";
 import { Pencil, Plus, Power, Sparkles, Trash2, Waypoints } from "lucide-react";
@@ -70,6 +71,7 @@ type EntityTypeRow = {
 };
 
 export function ContextEntityTypes({ context }: ContextEntityTypesProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
 
   const [dialogOpen, setDialogOpen] = React.useState(false);
@@ -293,24 +295,26 @@ export function ContextEntityTypes({ context }: ContextEntityTypesProps) {
         <p className="max-w-2xl text-sm text-muted-foreground">
           {t("workspace.entities.description")}
         </p>
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Always available — re-extract entities for every item (handy after
-              editing a type's name/description, which doesn't mark items stale). */}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            disabled={backfillResult.loading}
-            onClick={() => setBackfillMode("all")}
-          >
-            <Sparkles aria-hidden="true" className="mr-2 size-4" />
-            {t("workspace.entities.backfill.runAll")}
-          </Button>
-          <Button size="sm" onClick={openCreate}>
-            <Plus aria-hidden="true" className="mr-2 size-4" />
-            {t("workspace.entities.addType")}
-          </Button>
-        </div>
+        {canWrite && (
+          <div className="flex shrink-0 items-center gap-2">
+            {/* Always available — re-extract entities for every item (handy after
+                editing a type's name/description, which doesn't mark items stale). */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={backfillResult.loading}
+              onClick={() => setBackfillMode("all")}
+            >
+              <Sparkles aria-hidden="true" className="mr-2 size-4" />
+              {t("workspace.entities.backfill.runAll")}
+            </Button>
+            <Button size="sm" onClick={openCreate}>
+              <Plus aria-hidden="true" className="mr-2 size-4" />
+              {t("workspace.entities.addType")}
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Extraction model — required for extraction; surfaces the effective
@@ -344,14 +348,16 @@ export function ContextEntityTypes({ context }: ContextEntityTypesProps) {
           </p>
         ) : null}
 
-        <div className="max-w-md">
-          <AgentModelSelector
-            value={modelInfo?.effectiveModel ?? undefined}
-            onSelect={(id) => void setEntityModel({ variables: { model: id } })}
-          />
-        </div>
+        {canWrite && (
+          <div className="max-w-md">
+            <AgentModelSelector
+              value={modelInfo?.effectiveModel ?? undefined}
+              onSelect={(id) => void setEntityModel({ variables: { model: id } })}
+            />
+          </div>
+        )}
 
-        {modelInfo?.databaseModel ? (
+        {canWrite && modelInfo?.databaseModel ? (
           <Button
             type="button"
             variant="ghost"
@@ -366,7 +372,7 @@ export function ContextEntityTypes({ context }: ContextEntityTypesProps) {
       </div>
 
       {/* Backfill prompt — items predate the current type set. */}
-      {staleCount > 0 && (
+      {canWrite && staleCount > 0 && (
         <Alert>
           <Sparkles className="size-4 text-primary" />
           <AlertTitle>{t("workspace.entities.backfill.title")}</AlertTitle>
@@ -450,10 +456,12 @@ export function ContextEntityTypes({ context }: ContextEntityTypesProps) {
                     {t("workspace.entities.inactive")}
                   </Badge>
                 ) : null}
-                <OverflowMenu
-                  items={menuItems(row)}
-                  label={t("workspace.entities.menu.label")}
-                />
+                {canWrite && (
+                  <OverflowMenu
+                    items={menuItems(row)}
+                    label={t("workspace.entities.menu.label")}
+                  />
+                )}
               </li>
             ))}
           </ul>
@@ -461,7 +469,7 @@ export function ContextEntityTypes({ context }: ContextEntityTypesProps) {
       )}
 
       {/* Suggested types — discovered by the extractor; promote or dismiss. */}
-      {suggestedTypes.length > 0 ? (
+      {canWrite && suggestedTypes.length > 0 ? (
         <div className="space-y-2">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-medium">

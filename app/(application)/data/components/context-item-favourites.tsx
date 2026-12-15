@@ -1,21 +1,6 @@
 "use client";
 
-/**
- * ContextItemFavourites — the Favourites + Recently Viewed sections at the top
- * of /data.
- *
- * Both lists are per-user, cross-context and cross-device (persisted on the
- * user object — see hooks.ts). Each is a responsive grid of small cards
- * (item name + context badge + favourite star) linking straight to the item
- * detail page. A section renders only when it has resolved items, so a new
- * user's /data is unchanged; the parent also hides the whole block while a
- * context search is active.
- *
- * Names are resolved live (useResolvedPinnedItems issues one items query per
- * distinct context); ids that no longer resolve (deleted items) are simply not
- * rendered — recents age out naturally past the cap, favourites stay until the
- * user un-stars them.
- */
+/** Personal shortcuts, resolved live across knowledge bases. Empty lists stay hidden. */
 
 import { Clock, FileText, Star } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -23,7 +8,6 @@ import Link from "next/link";
 import * as React from "react";
 
 import { FavoriteToggle } from "@/components/primitives/favorite-toggle";
-import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 
 import {
@@ -49,34 +33,33 @@ function PinCard({
   onToggleFavorite,
 }: PinCardProps) {
   return (
-    <Link
-      href={`/data/${item.contextId}/items/${item.itemId}`}
-      className={cn(
-        "group flex items-start gap-3 rounded-md border p-3 transition-colors",
-        "hover:border-primary/40 hover:bg-accent/40",
-        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
-      )}
-    >
-      <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
-        <FileText aria-hidden="true" className="size-4" />
-      </span>
-      <span className="min-w-0 flex-1 space-y-1">
-        <span className="block truncate text-sm font-medium text-foreground">
-          {item.name}
+    <div className="flex min-w-0 items-center gap-1 rounded-lg border pr-2 transition-colors hover:border-primary/40 hover:bg-accent/40">
+      <Link
+        href={`/data/${item.contextId}/items/${item.itemId}`}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-lg px-3 py-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="grid size-8 shrink-0 place-items-center rounded-md bg-muted text-muted-foreground">
+          <FileText aria-hidden="true" className="size-4" />
         </span>
-        <Badge variant="secondary" className="max-w-full truncate text-xs">
-          {contextName}
-        </Badge>
-      </span>
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium text-foreground">
+            {item.name}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {contextName}
+          </span>
+        </span>
+      </Link>
       <FavoriteToggle
         pressed={isFavorite}
         onToggle={() => onToggleFavorite(item.globalId)}
         label={favoriteLabel}
-        className="-mr-1 -mt-1"
       />
-    </Link>
+    </div>
   );
 }
+
+const PREVIEW_SIZE = 2;
 
 interface PinSectionProps {
   title: string;
@@ -99,16 +82,33 @@ function PinSection({
   unfavoriteLabel,
   onToggleFavorite,
 }: PinSectionProps) {
+  const t = useTranslations("knowledge.pins");
+  const [expanded, setExpanded] = React.useState(false);
+  const listId = React.useId();
   if (items.length === 0) return null;
+  const visible = expanded ? items : items.slice(0, PREVIEW_SIZE);
 
   return (
-    <section className="flex flex-col gap-3">
-      <h2 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-        {icon}
-        {title}
-      </h2>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {items.map((item) => {
+    <section aria-label={title} className="min-w-0">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <h2 className="flex items-center gap-2 font-semibold">
+          {icon}
+          {title}
+        </h2>
+        {items.length > PREVIEW_SIZE && (
+          <button
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={listId}
+            onClick={() => setExpanded(!expanded)}
+            className="text-sm text-muted-foreground hover:text-primary"
+          >
+            {expanded ? t("showLess") : t("showAll", { count: items.length })}
+          </button>
+        )}
+      </div>
+      <div id={listId} className="grid min-w-0 grid-cols-1 gap-2">
+        {visible.map((item) => {
           const favorited = isFavorite(item.globalId);
           return (
             <PinCard
@@ -127,7 +127,7 @@ function PinSection({
 }
 
 export interface ContextItemFavouritesProps {
-  /** contextId → display name, for the per-card context badge. */
+  /** contextId → display name for the item subtitle. */
   contextNames: Record<string, string>;
 }
 
@@ -135,7 +135,8 @@ export function ContextItemFavourites({
   contextNames,
 }: ContextItemFavouritesProps) {
   const t = useTranslations("knowledge");
-  const { favouriteIds, isFavorite, toggleFavorite } = useContextItemFavourites();
+  const { favouriteIds, isFavorite, toggleFavorite } =
+    useContextItemFavourites();
   const { recentIds } = useRecentlyViewedItems();
 
   const { items: favouriteItems } = useResolvedPinnedItems(favouriteIds);
@@ -153,10 +154,17 @@ export function ContextItemFavourites({
   if (favouriteItems.length === 0 && recentItems.length === 0) return null;
 
   return (
-    <div className="flex flex-col gap-6">
+    <div
+      className={cn(
+        "grid min-w-0 flex-[1_1_50%] grid-cols-1 gap-x-[22px] gap-y-5",
+        favouriteItems.length > 0 && recentItems.length > 0 && "md:grid-cols-2",
+      )}
+    >
       <PinSection
         title={t("pins.favourites.title")}
-        icon={<Star aria-hidden="true" className="size-4" />}
+        icon={
+          <Star aria-hidden="true" className="size-4 text-muted-foreground" />
+        }
         items={favouriteItems}
         contextNames={contextNames}
         isFavorite={isFavorite}
@@ -166,7 +174,9 @@ export function ContextItemFavourites({
       />
       <PinSection
         title={t("pins.recent.title")}
-        icon={<Clock aria-hidden="true" className="size-4" />}
+        icon={
+          <Clock aria-hidden="true" className="size-4 text-muted-foreground" />
+        }
         items={recentItems}
         contextNames={contextNames}
         isFavorite={isFavorite}

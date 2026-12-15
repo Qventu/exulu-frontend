@@ -4,7 +4,7 @@
  * Roles tab (access.md §3 — "Roles tab"). Surfaces the redesigned roles list:
  *  - Toolbar (client-side name search across the loaded page).
  *  - DataTable: Role (Shield + name + "System" badge), Permissions (covers
- *    ALL 7 areas including Evals + Budgets — fixes U3), Updated.
+ *    ALL 8 areas including Evals + Budgets — fixes U3), Updated.
  *  - Row click + "New role" both open the RoleDetailPanel (Sheet); creating
  *    uses a sentinel selection.
  *  - Pagination via DataTable footer; primary action is rendered by
@@ -25,6 +25,7 @@ import { ListDetail } from "@/components/primitives/list-detail";
 import { RelativeTime } from "@/components/primitives/relative-time";
 import { Toolbar } from "@/components/primitives/toolbar";
 import { Badge } from "@/components/ui/badge";
+import { RIGHT_AREAS } from "@/lib/rights";
 import type { UserRole } from "@/types/models/user-role";
 
 import { useUserRolesQuery } from "../hooks";
@@ -40,24 +41,10 @@ export interface RolesTabProps {
 const PARAM_SEARCH = "rolesQ";
 const RESERVED = new Set(["admin", "default"]);
 
-type RoleArea =
-  | "agents"
-  | "workflows"
-  | "variables"
-  | "users"
-  | "api"
-  | "evals"
-  | "budget_management";
-
-const AREA_KEYS: ReadonlyArray<{ field: RoleArea; key: string }> = [
-  { field: "agents", key: "agents" },
-  { field: "workflows", key: "workflows" },
-  { field: "variables", key: "variables" },
-  { field: "users", key: "users" },
-  { field: "api", key: "api" },
-  { field: "evals", key: "evals" },
-  { field: "budget_management", key: "budgets" },
-];
+const AREA_KEYS = RIGHT_AREAS.map((field) => ({
+  field,
+  key: field === "budget_management" ? "budgets" : field,
+}));
 
 function formatPermissionLevel(value: string | null | undefined): "write" | "read" | null {
   if (!value) return null;

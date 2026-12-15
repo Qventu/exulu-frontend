@@ -15,6 +15,7 @@
  * so its done-state flips the moment a job completes.
  */
 
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { Check, Circle, Loader2, RefreshCw, Sparkles, Zap } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
@@ -58,6 +59,7 @@ export function ItemPipelineStatus({
   saveActivity,
   workersConfigured,
 }: ItemPipelineStatusProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
 
   const hasProcessor = Boolean(context.processor);
@@ -228,7 +230,7 @@ export function ItemPipelineStatus({
                   >
                     {step.label}
                   </span>
-                  {canRerun ? (
+                  {canWrite && canRerun ? (
                     <Button
                       type="button"
                       variant="ghost"
@@ -247,7 +249,7 @@ export function ItemPipelineStatus({
           })}
         </ol>
 
-        {nextAction && !anyRunning ? (
+        {canWrite && nextAction && !anyRunning ? (
           <Button
             type="button"
             size="sm"

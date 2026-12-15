@@ -187,6 +187,7 @@ export const GET_USER_ROLES = gql`
         createdAt
         updatedAt
         agents
+        knowledge
         workflows
         api
         variables
@@ -203,6 +204,7 @@ export const CREATE_USER_ROLE = gql`
   mutation CreateUserRole(
     $name: String!
     $agents: String
+    $knowledge: String
     $workflows: String
     $variables: String
     $users: String
@@ -214,6 +216,7 @@ export const CREATE_USER_ROLE = gql`
       input: {
         name: $name
         agents: $agents
+        knowledge: $knowledge
         workflows: $workflows
         variables: $variables
         users: $users
@@ -227,6 +230,7 @@ export const CREATE_USER_ROLE = gql`
         createdAt
         agents
         api
+        knowledge
         workflows
         variables
         users
@@ -243,6 +247,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
     $id: ID!
     $name: String
     $agents: String
+    $knowledge: String
     $workflows: String
     $api: String
     $variables: String
@@ -255,6 +260,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
       input: {
         name: $name
         agents: $agents
+        knowledge: $knowledge
         workflows: $workflows
         api: $api
         variables: $variables
@@ -269,6 +275,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
         updatedAt
         agents
         api
+        knowledge
         workflows
         variables
         users

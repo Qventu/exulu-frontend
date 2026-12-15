@@ -31,6 +31,7 @@ import { buildCreateFieldInput } from "./field-input";
 import { ItemFormFields } from "./item-form-fields";
 
 export interface NewItemDialogProps {
+  initial?: Record<string, string>;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   context: Context;
@@ -39,6 +40,7 @@ export interface NewItemDialogProps {
 
 export function NewItemDialog({
   open,
+  initial,
   onOpenChange,
   context,
   onCreated,
@@ -53,9 +55,9 @@ export function NewItemDialog({
   // Reset draft on (re)open.
   React.useEffect(() => {
     if (open) {
-      setDraft({ name: "", description: "", tags: [] });
+      setDraft({ name: "", description: "", tags: [], ...initial });
     }
-  }, [open]);
+  }, [open, initial]);
 
   const [createItem, { loading }] = useMutation<{
     [key: string]: { item: { id: string }; job: string };
@@ -85,9 +87,8 @@ export function NewItemDialog({
       external_id: draft.external_id || null,
       tags: Array.isArray(draft.tags) ? draft.tags.join(",") : "",
       source: "manual",
-      textlength: typeof draft.description === "string"
-        ? draft.description.length
-        : 0,
+      textlength:
+        typeof draft.description === "string" ? draft.description.length : 0,
       // Custom fields. defaultRightsMode is applied silently server-side
       // when not specified (#84 fallback behavior).
       ...buildCreateFieldInput(

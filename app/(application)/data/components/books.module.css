@@ -1,0 +1,127 @@
+.shelfSection {
+  min-width: 0;
+  width: 100%;
+}
+/* A lone cover leaves the other two columns available for item shortcuts. */
+@media (min-width: 1181px) {
+  .shelfSection.single {
+    width: calc((100% - 44px) / 3);
+  }
+  .single .shelf {
+    grid-auto-columns: 100%;
+  }
+}
+.shelf {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 44px) / 3);
+  gap: 22px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 5px 3px 17px;
+  margin: -5px -3px -8px;
+  scrollbar-width: thin;
+}
+.book,
+.jacket {
+  display: block;
+  position: relative;
+  isolation: isolate;
+  border-radius: 4px 7px 7px 4px;
+  box-shadow:
+    inset 0 0 0 1px #17112914,
+    0 1px 3px #24193120;
+  background-size: cover;
+  background-position: 78% 50%;
+  flex: none;
+}
+.book {
+  width: 32px;
+  height: 39px;
+}
+.book.large {
+  width: 53px;
+  height: 66px;
+}
+.jacket {
+  height: clamp(140px, 11vw, 195px);
+  background-position: 76% 45%;
+  border-radius: 6px 12px 12px 6px;
+  box-shadow:
+    inset 0 0 0 1px #21123308,
+    0 2px 3px #2112331a,
+    0 10px 15px -9px #2419424a;
+  scroll-snap-align: start;
+}
+.jacket::before,
+.book::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 5px;
+  border-radius: inherit;
+  background: linear-gradient(
+    90deg,
+    #1d102224,
+    #ffffff40 12%,
+    #fff0 29%,
+    #ffffff04 67%,
+    #23142520 74%,
+    #28182b0c 83%,
+    #fff3 88%,
+    #fff0
+  );
+}
+.large::before {
+  width: 10px;
+}
+.jacket::before {
+  width: 16px;
+}
+.jacket::after,
+.book::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  left: 2px;
+  right: 2px;
+  height: 2px;
+  border-radius: 0 0 9px 5px;
+  background: #ffffffdd;
+  pointer-events: none;
+}
+.jacket::after {
+  bottom: -4px;
+  height: 4px;
+  background: linear-gradient(
+    to top,
+    #333044 1px,
+    #fdfbf4 1px,
+    #dad8d3 2px,
+    #fffdf5 3px,
+    #edeaea 4px
+  );
+}
+.preview {
+  background:
+    radial-gradient(#9386bc33 0.8px, transparent 1px) 0 0 / 16px 16px,
+    hsl(var(--muted) / 0.52);
+}
+@media (max-width: 1180px) {
+  .shelf {
+    grid-auto-columns: calc((100% - 22px) / 2);
+  }
+}
+@media (max-width: 760px) {
+  .shelf {
+    gap: 14px;
+    grid-auto-columns: min(86%, 360px);
+  }
+  .book.large {
+    width: 39px;
+    height: 49px;
+  }
+  .jacket {
+    height: 135px;
+  }
+}

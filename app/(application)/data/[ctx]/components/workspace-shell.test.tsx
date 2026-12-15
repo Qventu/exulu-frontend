@@ -30,6 +30,10 @@ vi.mock("next/navigation", () => ({
   useSearchParams: () => new URLSearchParams(nav.search),
 }));
 
+const permissions = vi.hoisted(() => ({ write: false }));
+vi.mock("@/app/(application)/data/use-knowledge-write", () => ({
+  useKnowledgeWrite: () => permissions.write,
+}));
 vi.mock("./items-tab", () => ({
   ItemsTab: () => <div data-testid="items-tab" />,
 }));
@@ -214,5 +218,15 @@ describe("WorkspaceShell", () => {
     // A fresh arrow here re-renders the whole card on every one of this
     // shell's renders, and the card re-renders on every pointer move.
     expect(last.itemHref).toBe(first.itemHref);
+  });
+});
+
+describe("workspace permissions", () => {
+  it.each([false, true])("shows the item and import actions only to writers (%s)", (write) => {
+    permissions.write = write;
+    render(shell({}));
+    expect(!!screen.queryByRole("button", { name: enMessages.knowledge.workspace.newItem })).toBe(write);
+    expect(!!screen.queryByRole("button", { name: enMessages.knowledge.workspace.import.trigger })).toBe(write);
+    permissions.write = false;
   });
 });

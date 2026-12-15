@@ -14,12 +14,20 @@
  * dialog reused).
  */
 
-import { Plus, Upload } from "lucide-react";
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
+import { Plus, Upload, Pin, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
 
-import { PageHeader } from "@/components/primitives/page-header";
+import Link from "next/link";
+import { Book, coverFor, useBasePins, AgentIcon } from "../../components/books";
+import {
+  Connections,
+  HealthContext,
+  SearchHealth,
+  useWorkspace,
+} from "./search-workspace";
 import { PageShell } from "@/components/primitives/page-shell";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -27,13 +35,16 @@ import { ContextMapCard } from "@/components/widgets/context-map/context-map-car
 import type { ImportJobView } from "@/lib/import/job-view";
 import type { Context } from "@/types/models/context";
 
+import { useContextFolders } from "../../hooks";
+import { folderTrail, folderLocation } from "@/lib/knowledge/folders";
+import { KnowledgeBaseAction } from "../../components/knowledge-base-action";
 import { ContextEntityTypes } from "../../components/entity-types";
 import { ImportWizardDialog } from "./import/import-wizard-dialog";
 import { ItemsTab } from "./items-tab";
 import { NewItemDialog } from "./new-item-dialog";
 import { PipelineTab } from "./pipeline-tab";
 
-type WorkspaceTab = "items" | "pipeline" | "entities" | "map";
+type WorkspaceTab = "items" | "agents" | "pipeline" | "entities" | "map";
 
 export interface WorkspaceShellProps {
   context: Context;
@@ -49,21 +60,38 @@ export interface WorkspaceShellProps {
 }
 
 export function WorkspaceShell({ context, searchParams }: WorkspaceShellProps) {
+  const canWrite = useKnowledgeWrite();
+  const u = useTranslations("knowledge.studio");
+  const { health, agents, refetch, canConnect, canReadAgents } = useWorkspace(
+    context.id,
+  );
+  const { pins, toggle } = useBasePins();
+  const pinned = !!pins?.includes(context.id);
+  const [initial, setInitial] = React.useState<Record<string, string>>();
+  const create = (draft?: Record<string, string>) => {
+    setInitial(draft);
+    setNewItemOpen(true);
+  };
   const t = useTranslations("knowledge");
   const tNav = useTranslations("navigation");
+  const { folders } = useContextFolders();
+  const containing = folders.find((f) => f.context_ids.includes(context.id));
+  const trail = folderTrail(folders, containing?.id ?? null);
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
 
   // Tab — Items default. The others only render (and poll) when active.
   const tab: WorkspaceTab =
-    searchParams.tab === "pipeline"
-      ? "pipeline"
-      : searchParams.tab === "entities"
-        ? "entities"
-        : searchParams.tab === "map"
-          ? "map"
-          : "items";
+    searchParams.tab === "agents" && canReadAgents
+      ? "agents"
+      : searchParams.tab === "pipeline"
+        ? "pipeline"
+        : searchParams.tab === "entities"
+          ? "entities"
+          : searchParams.tab === "map"
+            ? "map"
+            : "items";
 
   const [newItemOpen, setNewItemOpen] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
@@ -117,6 +145,7 @@ export function WorkspaceShell({ context, searchParams }: WorkspaceShellProps) {
   // keep the refreshed table on a page that can't show them — and it survives
   // browser reloads, so it reads as "the import didn't work". Drop it.
   const onImported = () => {
+    void refetch();
     const url = new URLSearchParams(params?.toString() ?? "");
     if (!url.has("page")) return;
     url.delete("page");
@@ -139,83 +168,201 @@ export function WorkspaceShell({ context, searchParams }: WorkspaceShellProps) {
 
   return (
     <PageShell variant="full-bleed">
-      <div className="flex flex-col gap-6 p-4 md:p-8">
-        <PageHeader
-          title={context.name}
-          description={context.description ?? undefined}
-          breadcrumb={{ label: tNav("knowledge"), href: "/data" }}
-          truncateDescription
-          action={
-            <div className="flex items-center gap-2">
-              <Button variant="outline" onClick={() => setImportOpen(true)}>
-                <Upload aria-hidden="true" className="mr-2 size-4" />
-                {t("workspace.import.trigger")}
-              </Button>
-              <Button onClick={() => setNewItemOpen(true)}>
-                <Plus aria-hidden="true" className="mr-2 size-4" />
-                {t("workspace.newItem")}
-              </Button>
+      <HealthContext.Provider value={health}>
+        <div className="flex flex-col gap-5 p-4 pb-5 md:px-8 lg:px-10 lg:pt-7">
+          <nav
+            aria-label={t("library.folders.location")}
+            className="flex flex-wrap items-center gap-1 text-[13px] text-muted-foreground"
+          >
+            <Link href="/data" className="hover:text-primary">
+              {tNav("knowledge")}
+            </Link>
+            {trail.map((f) => (
+              <React.Fragment key={f.id}>
+                <ChevronRight className="size-3" />
+                <Link
+                  href={folderLocation(f.id)}
+                  className="max-w-full truncate hover:text-primary"
+                >
+                  {f.name}
+                </Link>
+              </React.Fragment>
+            ))}
+            <ChevronRight className="size-3" />
+          </nav>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 flex-1 items-center gap-3 lg:gap-5">
+              <Book
+                cover={coverFor(context.id, health.management?.cover)}
+                large
+              />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <h1
+                    className="truncate text-[22px] font-semibold tracking-tight lg:text-[27px]"
+                    title={context.name}
+                  >
+                    {context.name}
+                  </h1>
+                  <button
+                    type="button"
+                    className="shrink-0 rounded-lg p-2 text-muted-foreground hover:bg-muted aria-pressed:text-primary"
+                    aria-label={u(pinned ? "unpin" : "pin", {
+                      name: context.name,
+                    })}
+                    aria-pressed={pinned}
+                    onClick={() => toggle(context.id)}
+                  >
+                    <Pin
+                      className={
+                        pinned
+                          ? "size-4 rotate-45 fill-current"
+                          : "size-4 rotate-45"
+                      }
+                    />
+                  </button>
+                </div>
+                {context.description && (
+                  <p
+                    title={context.description}
+                    className="hidden truncate text-sm text-muted-foreground sm:block"
+                  >
+                    {context.description}
+                  </p>
+                )}
+              </div>
             </div>
-          }
-        />
+            {canWrite && (
+              <>
+                <KnowledgeBaseAction contextId={context.id} />
+                <div className="fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t bg-background p-4 pb-[max(1rem,env(safe-area-inset-bottom))] [&_button]:flex-1 [&_button]:rounded-lg md:static md:border-0 md:p-0 md:[&_button]:flex-none">
+                  <Button variant="outline" onClick={() => setImportOpen(true)}>
+                    <Upload aria-hidden="true" className="mr-2 size-4" />
+                    {t("workspace.import.trigger")}
+                  </Button>
+                  <Button onClick={() => create()}>
+                    <Plus aria-hidden="true" className="mr-2 size-4" />
+                    {t("workspace.newItem")}
+                  </Button>
+                </div>
+              </>
+            )}
+          </div>
+          <Tabs
+            value={tab}
+            onValueChange={(v) => setTab(v as WorkspaceTab)}
+            className="flex items-center justify-between gap-2 border-b"
+          >
+            <TabsList className="h-auto min-w-0 justify-start gap-4 overflow-x-auto rounded-none bg-transparent p-0 md:gap-7 [&>button]:h-11 [&>button]:rounded-none [&>button]:border-b-2 [&>button]:border-transparent [&>button]:p-0 [&>button]:text-[13px] [&>button[data-state=active]]:border-primary [&>button[data-state=active]]:text-primary [&>button[data-state=active]]:shadow-none">
+              <TabsTrigger value="items">
+                {t("workspace.tabs.items")}
+                {health.item_count != null && (
+                  <span className="ml-1.5 hidden rounded bg-primary/10 px-1.5 text-xs sm:inline">
+                    {health.item_count}
+                  </span>
+                )}
+              </TabsTrigger>
+              <TabsTrigger value="pipeline">
+                {t("workspace.tabs.pipeline")}
+              </TabsTrigger>
+              {canReadAgents && (
+                <TabsTrigger value="agents">
+                  {u("agents")}{" "}
+                  {agents.length > 0 && (
+                    <span className="ml-1.5 hidden rounded bg-muted px-1.5 text-xs sm:inline">
+                      {agents.length}
+                    </span>
+                  )}
+                </TabsTrigger>
+              )}
+              <TabsTrigger value="entities">
+                {t("workspace.tabs.entities")}
+              </TabsTrigger>
+              <TabsTrigger value="map">{t("workspace.tabs.map")}</TabsTrigger>
+            </TabsList>
+            {canReadAgents && (canConnect || agents.length > 0) && (
+              <button
+                className="hidden min-w-0 items-center gap-2 text-[13px] text-muted-foreground hover:text-primary lg:flex"
+                onClick={() => setTab("agents")}
+              >
+                {agents.length ? (
+                  <>
+                    <AgentIcon />
+                    <span className="truncate">{agents[0].name}</span>
+                    {agents.length > 1 && "+" + (agents.length - 1)}
+                  </>
+                ) : (
+                  <>
+                    <Plus className="size-4" />
+                    {u("connect")}
+                  </>
+                )}
+              </button>
+            )}
+          </Tabs>
+        </div>
 
-        <Tabs value={tab} onValueChange={(v) => setTab(v as WorkspaceTab)}>
-          <TabsList>
-            <TabsTrigger value="items">{t("workspace.tabs.items")}</TabsTrigger>
-            <TabsTrigger value="pipeline">
-              {t("workspace.tabs.pipeline")}
-            </TabsTrigger>
-            <TabsTrigger value="entities">
-              {t("workspace.tabs.entities")}
-            </TabsTrigger>
-            <TabsTrigger value="map">{t("workspace.tabs.map")}</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </div>
+        <div className="flex min-h-0 flex-1 flex-col px-4 pb-24 md:px-8 md:pb-8 lg:px-10">
+          {tab === "items" && searchParams.view !== "archived" && (
+            <SearchHealth context={context} />
+          )}
+          {tab === "agents" ? (
+            <Connections
+              context={context}
+              agents={agents}
+              canConnect={canConnect}
+            />
+          ) : tab === "items" ? (
+            <ItemsTab
+              context={context}
+              view={searchParams.view === "archived" ? "archived" : "active"}
+              page={
+                searchParams.page &&
+                !Number.isNaN(parseInt(searchParams.page, 10))
+                  ? parseInt(searchParams.page, 10)
+                  : 1
+              }
+              search={searchParams.search ?? ""}
+              selectedItemId={searchParams.item ?? null}
+              onOpenCreate={create}
+              onOpenImport={() => setImportOpen(true)}
+            />
+          ) : tab === "pipeline" ? (
+            <PipelineTab
+              context={context}
+              onRetryImport={canWrite ? onRetryImport : undefined}
+            />
+          ) : tab === "map" ? (
+            <ContextMapCard
+              contextId={context.id}
+              groupField={groupField}
+              itemHref={itemHref}
+              titleKey="knowledge"
+            />
+          ) : (
+            <ContextEntityTypes context={context.id} />
+          )}
+        </div>
 
-      <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 md:px-8 md:pb-8">
-        {tab === "items" ? (
-          <ItemsTab
+        {canWrite && (
+          <NewItemDialog
+            initial={initial}
+            open={newItemOpen}
+            onOpenChange={setNewItemOpen}
             context={context}
-            view={searchParams.view === "archived" ? "archived" : "active"}
-            page={
-              searchParams.page &&
-              !Number.isNaN(parseInt(searchParams.page, 10))
-                ? parseInt(searchParams.page, 10)
-                : 1
-            }
-            search={searchParams.search ?? ""}
-            selectedItemId={searchParams.item ?? null}
-            onOpenCreate={() => setNewItemOpen(true)}
-            onOpenImport={() => setImportOpen(true)}
+            onCreated={onCreated}
           />
-        ) : tab === "pipeline" ? (
-          <PipelineTab context={context} onRetryImport={onRetryImport} />
-        ) : tab === "map" ? (
-          <ContextMapCard
-            contextId={context.id}
-            groupField={groupField}
-            itemHref={itemHref}
-            titleKey="knowledge"
-          />
-        ) : (
-          <ContextEntityTypes context={context.id} />
         )}
-      </div>
-
-      <NewItemDialog
-        open={newItemOpen}
-        onOpenChange={setNewItemOpen}
-        context={context}
-        onCreated={onCreated}
-      />
-      <ImportWizardDialog
-        open={importOpen}
-        onOpenChange={handleImportOpenChange}
-        context={context}
-        onImported={onImported}
-        retryJob={retryJob}
-      />
+        {canWrite && (
+          <ImportWizardDialog
+            open={importOpen}
+            onOpenChange={handleImportOpenChange}
+            context={context}
+            onImported={onImported}
+            retryJob={retryJob}
+          />
+        )}
+      </HealthContext.Provider>
     </PageShell>
   );
 }

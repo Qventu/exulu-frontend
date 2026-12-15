@@ -19,6 +19,7 @@ const emptyRole: UserRole = {
   id: "role-1",
   name: "test-role",
   agents: null,
+  knowledge: null,
   workflows: null,
   variables: null,
   users: null,

@@ -43,7 +43,7 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 
-import { activeEntryFor, type NavEntry } from "./nav-config";
+import { activeSidebarIdFor, type NavEntry } from "./nav-config";
 
 export interface NavItemProps {
   /** The nav-config row to render — label, icon and route all derive from it. */
@@ -89,7 +89,7 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
     // Active matching: first-segment equality + alias list, owned by
     // nav-config (rendering rule §1.3 #4 — never substring matching).
     const isActive =
-      entry.route !== null && activeEntryFor(pathname ?? "/")?.id === entry.id;
+      entry.route !== null && activeSidebarIdFor(pathname ?? "/") === entry.id;
 
     // Rail = collapsed desktop sidebar. The mobile drawer always shows labels.
     const isRail = state === "collapsed" && !isMobile;
