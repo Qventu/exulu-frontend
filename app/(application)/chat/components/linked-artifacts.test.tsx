@@ -83,6 +83,46 @@ describe("Artifacts in a chat", () => {
     expect(api.linked).toHaveBeenCalledWith(agent.id);
   });
 
+  test("hover previews visible apps without running them, opening a panel or taking focus", async () => {
+    vi.mocked(fetch).mockImplementation(async () => new Response(
+      '<meta http-equiv="refresh" content="0;url=/redirect"><h1>Sales</h1><script>start()</script><iframe src="/embed"></iframe>',
+      { headers: { "content-type": "text/html" } },
+    ));
+    const onSelect = picker();
+    const button = await screen.findByRole("button", { name: en.artifacts.chatArtifacts });
+    expect(fetch).not.toHaveBeenCalled();
+    const enter = new MouseEvent("pointerover", { bubbles: true });
+    Object.defineProperty(enter, "pointerType", { value: "mouse" });
+    fireEvent(button, enter);
+    await waitFor(() => expect(document.querySelectorAll("iframe")).toHaveLength(2));
+    expect(document.activeElement).toBe(document.body);
+    for (const [url] of vi.mocked(fetch).mock.calls) expect(String(url)).toMatch(/content\?preview=1$/);
+    const thumbnail = document.querySelector("iframe")!;
+    expect(thumbnail.getAttribute("sandbox")).toBe("");
+    expect(thumbnail.srcdoc).toContain("<h1>Sales</h1>");
+    expect(thumbnail.srcdoc).not.toMatch(/<script|redirect|<iframe/);
+    expect(screen.queryByTestId("frame")).toBeNull();
+    expect(onSelect).not.toHaveBeenCalled();
+
+    fireEvent.pointerOut(button, { relatedTarget: document.body });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.querySelector("iframe")).toBeNull();
+  });
+
+  test("a script-only app has a cover and can still be selected", async () => {
+    api.linked.mockResolvedValue([app]);
+    vi.mocked(fetch).mockImplementation(async () => new Response(
+      '<div id="root"></div><script src="bundle.js"></script>',
+      { headers: { "content-type": "text/html; charset=utf-8" } },
+    ));
+    const onSelect = picker();
+    fireEvent.click(await screen.findByRole("button", { name: en.artifacts.chatArtifacts }));
+    expect(await screen.findByText("SP")).toBeTruthy();
+    expect(document.querySelector("iframe")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Sales pipeline/ }));
+    expect(onSelect).toHaveBeenCalledWith(app);
+  });
+
   test("a sheet never promises a side-by-side view", async () => {
     vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
     picker();

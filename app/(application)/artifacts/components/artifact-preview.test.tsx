@@ -8,7 +8,8 @@ import enMessages from "@/messages/en.json";
 
 import type { ArtifactListItem } from "../items";
 import { testItem } from "../test-item";
-import { ArtifactPreview, IDENTITY_TIMEOUT_MS } from "./artifact-preview";
+import { IDENTITY_TIMEOUT_MS } from "@/components/artifacts/app-preview";
+import { ArtifactPreview } from "./artifact-preview";
 
 /**
  * The thumbnail on a favourite card: an HTML app renders scaled down in a

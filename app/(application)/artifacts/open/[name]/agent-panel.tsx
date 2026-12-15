@@ -135,8 +135,10 @@ export interface AgentPanelProps {
    */
   open: boolean;
   onClose: () => void;
-  /** The viewer's header can fold and restore the same live conversation. */
+  /** The viewer's handle can fold and restore the same live conversation. */
   collapsed?: boolean;
+  /** A persistent viewer handle replaces the standalone collapsed strip. */
+  expandTriggerRef?: React.RefObject<HTMLButtonElement | null>;
   onCollapsedChange?: (collapsed: boolean) => void;
   /**
    * Called on mount and on every resize with the width in px THIS PANEL
@@ -225,6 +227,7 @@ function MountedAgentPanel({
   artifactTitle,
   onClose,
   collapsed: collapsedProp,
+  expandTriggerRef,
   onCollapsedChange,
   onWidthChange,
   onProgress,
@@ -500,9 +503,9 @@ function MountedAgentPanel({
     // The viewer's own toggle stays visible in both states. Leave focus
     // there so the same key can restore the conversation.
     if (document.activeElement !== document.body && !rootRef.current?.contains(document.activeElement)) return;
-    if (collapsedNow) edgeButtonRef.current?.focus();
+    if (collapsedNow) (expandTriggerRef ?? edgeButtonRef).current?.focus();
     else collapseButtonRef.current?.focus();
-  }, [collapsedNow]);
+  }, [collapsedNow, expandTriggerRef]);
 
   // --- the alternate ChatShellContext --------------------------------------
   const [historySheetOpen, setHistorySheetOpen] = React.useState(false);
@@ -603,7 +606,7 @@ function MountedAgentPanel({
         data-state={collapsedNow ? "collapsed" : "expanded"}
         className="flex h-full min-h-0 shrink-0"
       >
-        {collapsedNow ? (
+        {collapsedNow && !expandTriggerRef ? (
           <div className="flex h-full w-8 shrink-0 items-center justify-center border-l bg-background">
             <Button
               ref={edgeButtonRef}

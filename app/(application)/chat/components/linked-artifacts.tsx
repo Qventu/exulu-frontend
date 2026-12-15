@@ -1,16 +1,16 @@
 "use client";
 
-import { Check, ExternalLink, LayoutGrid, RotateCw } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, PanelRightOpen, RotateCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
 
 import { ArtifactFrame } from "@/app/artifacts/[artifact_name]/artifact-frame";
-import { SideBySideButton } from "@/components/artifacts/side-by-side-button";
+import { AppPreview } from "@/components/artifacts/app-preview";
+import { EdgeChoice, EdgeHandle } from "@/components/artifacts/edge-handle";
 import { LG_QUERY, SidePanel, useMediaQuery } from "@/components/primitives/side-panel";
 import { Button } from "@/components/ui/button";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sharedArtifactsApi, type LinkedArtifact } from "@/lib/api/shared-artifacts";
 import type { OpenPanelRequest } from "@/lib/artifacts/agent-panel-protocol";
@@ -25,18 +25,18 @@ import { useChatShell } from "./chat-shell";
 
 const titleOf = (item: LinkedArtifact) => item.title?.trim() || item.name;
 
-export function LinkedArtifactsButton({ agent, selected, onSelect }: {
+export function LinkedArtifactsButton({ agent, selected, onSelect, edge }: {
+  edge?: HTMLElement | null;
   agent: ChatSessionController["agent"];
   selected: LinkedArtifact | null;
   onSelect: (item: LinkedArtifact) => void;
 }) {
   const t = useTranslations("artifacts");
-  const [open, setOpen] = React.useState(false);
+  const desktop = useMediaQuery(LG_QUERY);
   const [items, setItems] = React.useState<LinkedArtifact[] | null>();
   const [failed, setFailed] = React.useState(false);
   const [retry, setRetry] = React.useState(0);
   const [filter, setFilter] = React.useState("");
-  const openingPanel = React.useRef(false);
   const trigger = React.useRef<HTMLButtonElement>(null);
   const hadSelection = React.useRef(false);
   React.useEffect(() => {
@@ -63,81 +63,103 @@ export function LinkedArtifactsButton({ agent, selected, onSelect }: {
     [titleOf(item), item.name, item.description].join(" ").toLowerCase().includes(filter.trim().toLowerCase())
   );
   return (
-    <Popover open={open} onOpenChange={(next) => {
-      setOpen(next);
-      if (next) {
+    <EdgeHandle
+      ref={trigger}
+      edge={edge}
+      panel="artifact"
+      label={t("chatArtifacts")}
+      hint={selected ? titleOf(selected) : t("besideChat")}
+      count={items?.length ?? 0}
+      onReveal={() => {
         setFilter("");
         setRetry((n) => n + 1);
-      }
-    }}>
-      <PopoverTrigger asChild>
-        {items?.length && !failed ? (
-          <SideBySideButton
-            ref={trigger}
-            panel="artifact"
-            label={t("chatArtifacts")}
-            hint={selected ? titleOf(selected) : t("besideChat")}
-            count={items.length}
-            active={!!selected}
-            picker
-          />
-        ) : (
-          <Button ref={trigger} type="button" size="sm" variant="outline" aria-label={t("chatArtifacts")}
-            title={t("chatArtifacts")} className="h-11 min-w-11 gap-1.5 border-transparent px-2 text-xs sm:h-8 sm:border-input">
-            <LayoutGrid className="size-4" aria-hidden="true" />
-            <span className="hidden sm:inline">{t("chatArtifacts")}</span>
-          </Button>
-        )}
-      </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} collisionPadding={8}
-        className="w-[min(23rem,calc(100vw-1rem))] overflow-hidden p-0"
-        onCloseAutoFocus={(event) => {
-          if (openingPanel.current) event.preventDefault();
-          openingPanel.current = false;
-        }}>
-        <div className="space-y-1 px-4 pb-3 pt-4">
-          <h2 className="break-words text-sm font-semibold [overflow-wrap:anywhere]">{t("linkedToAgent", { agent: agent.name })}</h2>
-          <p className="text-xs leading-5 text-muted-foreground">
-            {failed ? t("chatLinksFailed") : items?.length ? t("chatLinksHelp") : t("chatLinksEmpty")}
-          </p>
-        </div>
-        {failed ? (
-          <Button type="button" className="mb-2 ml-2" size="sm" variant="ghost" onClick={() => setRetry((n) => n + 1)}>{t("retry")}</Button>
-        ) : !!items?.length && (
-          <>
-            {items.length > 6 && (
-              <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
-                className="h-10 w-full border-y bg-background px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                aria-label={t("chatLinksSearch")} placeholder={t("chatLinksSearch")} />
-            )}
-            <div className="max-h-[45dvh] overflow-y-auto p-1.5 pt-1">
-              {visible?.map((item) => (
-                <button key={item.id} type="button"
-                  className="flex w-full items-center gap-3 rounded-md p-2.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  aria-pressed={selected?.id === item.id}
-                  onClick={() => {
-                    openingPanel.current = selected?.id !== item.id;
-                    setOpen(false);
-                    onSelect(item);
-                  }}>
-                  <LayoutGrid aria-hidden="true" className="size-4 shrink-0 text-primary" />
+      }}
+    >
+      <div className="shrink-0 px-4 pb-3 pt-4">
+        <h2 className="break-words pr-6 text-sm font-semibold [overflow-wrap:anywhere]">
+          {t("linkedToAgent", { agent: agent.name })}
+        </h2>
+        <p className="mt-1 text-xs leading-4 text-muted-foreground">
+          {failed ? t("chatLinksFailed") : !items?.length ? t("chatLinksEmpty") : desktop ? t("besideChat") : t("chatLinksHelp")}
+        </p>
+      </div>
+      {failed ? (
+        <Button type="button" className="mb-2 ml-2 self-start" size="sm" variant="ghost" onClick={() => setRetry((n) => n + 1)}>{t("retry")}</Button>
+      ) : !!items?.length && (
+        <>
+          {items.length > 6 && (
+            <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
+              className="mb-2 h-10 shrink-0 border-y bg-background px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+              aria-label={t("chatLinksSearch")} placeholder={t("chatLinksSearch")} />
+          )}
+          <div className="min-h-0 space-y-3 overflow-y-auto overscroll-contain px-3 pb-3 pt-0.5">
+            {visible?.map((item) => (
+              <EdgeChoice key={item.id} type="button"
+                className="group/card block w-full overflow-hidden rounded-xl border bg-background text-left shadow-sm outline-none hover:border-primary/60 focus-visible:ring-2 focus-visible:ring-ring aria-pressed:border-primary motion-safe:transition motion-safe:hover:-translate-y-0.5"
+                aria-pressed={selected?.id === item.id}
+                onClick={() => onSelect(item)}>
+                <Thumbnail item={item} />
+                <span className="flex items-center gap-2 border-t px-3 py-2.5">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{titleOf(item)}</span>
-                    {item.description && <span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.description}</span>}
+                    <span className="block truncate text-[13px] font-semibold">{titleOf(item)}</span>
+                    {item.description && <span className="mt-0.5 line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.description}</span>}
                   </span>
-                  {selected?.id === item.id && <Check aria-hidden="true" className="size-4 text-primary" />}
-                </button>
-              ))}
-              {!visible?.length && <p className="p-2 text-sm text-muted-foreground">{t("chatLinksNoResults")}</p>}
+                  {selected?.id === item.id
+                    ? <Check aria-hidden="true" className="size-4 !stroke-2 text-primary" />
+                    : <span className="grid size-7 shrink-0 place-items-center rounded-lg bg-primary/10 text-primary group-hover/card:bg-primary group-hover/card:text-primary-foreground group-focus-visible/card:bg-primary group-focus-visible/card:text-primary-foreground">
+                        {desktop ? <PanelRightOpen aria-hidden="true" className="size-4 !stroke-[1.75]" /> : <ChevronRight aria-hidden="true" className="size-4 !stroke-[1.75]" />}
+                      </span>}
+                </span>
+              </EdgeChoice>
+            ))}
+            {!visible?.length && <p className="p-2 text-sm text-muted-foreground">{t("chatLinksNoResults")}</p>}
+          </div>
+        </>
+      )}
+      <Link href="/artifacts" target="_blank" rel="noopener noreferrer"
+        className="flex shrink-0 items-center justify-between border-t px-4 py-3 text-xs font-medium text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+        {t("browseLibrary")}<ExternalLink className="size-3.5" aria-hidden="true" />
+      </Link>
+    </EdgeHandle>
+  );
+}
+
+function Thumbnail({ item }: { item: LinkedArtifact }) {
+  const box = React.useRef<HTMLDivElement>(null);
+  const [visible, setVisible] = React.useState(() => typeof IntersectionObserver === "undefined");
+  React.useEffect(() => {
+    if (!box.current || typeof IntersectionObserver === "undefined") return;
+    // Popper initially positions content offscreen. The first notification
+    // can include both that measurement and the final one.
+    const observer = new IntersectionObserver((entries) => {
+      setVisible(entries[entries.length - 1].isIntersecting);
+    });
+    observer.observe(box.current);
+    return () => observer.disconnect();
+  }, []);
+
+  return (
+    <div ref={box} aria-hidden="true" className="pointer-events-none aspect-[2/1] overflow-hidden bg-muted">
+      {visible && (
+        <AppPreview
+          passive
+          active
+          item={{
+            name: item.name, displayTitle: titleOf(item), authMode: "regular",
+            shareUrl: `/artifacts/${encodeURIComponent(item.name)}`,
+          }}
+          fallback={
+            <div className="relative grid h-full place-items-center overflow-hidden bg-gradient-to-br from-primary/5 to-primary/25">
+              <span className="absolute -left-10 top-4 size-36 rounded-full border-[18px] border-primary/10" />
+              <span className="absolute -right-4 bottom-12 size-32 rotate-45 rounded-3xl bg-primary/10" />
+              <span className="grid size-14 -rotate-6 place-items-center rounded-2xl bg-primary text-xl font-semibold text-primary-foreground shadow-md">
+                {titleOf(item).split(/\s+/).slice(0, 2).map((part) => Array.from(part)[0]).join("").toUpperCase()}
+              </span>
             </div>
-          </>
-        )}
-        <Link href="/artifacts" target="_blank" rel="noopener noreferrer"
-          className="flex items-center justify-between border-t px-4 py-3 text-xs font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
-          {t("browseLibrary")}<ExternalLink className="size-3.5" aria-hidden="true" />
-        </Link>
-      </PopoverContent>
-    </Popover>
+          }
+        />
+      )}
+    </div>
   );
 }
 

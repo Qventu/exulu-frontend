@@ -171,6 +171,7 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
     agentId: string;
     sessionId?: string;
   } | null>(null);
+  const [artifactEdge, setArtifactEdge] = React.useState<HTMLDivElement | null>(null);
   const allowApps = !compact && agent.active !== false &&
     (!initialSession || initialSession.agent === agent.id);
   const artifact = allowApps && selection?.agentId === agent.id && selection.sessionId === initialSession?.id
@@ -186,7 +187,7 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
         <ChatHeader controller={controller} artifactAction={allowApps && (
-          <LinkedArtifactsButton key={agent.id} agent={agent} selected={artifact} onSelect={(item) => {
+          <LinkedArtifactsButton key={agent.id} edge={artifactEdge} agent={agent} selected={artifact} onSelect={(item) => {
             if (controller.filesPanelOpen) void controller.setFilesPanelOpen(false, false);
             if (controller.memoryPanelOpen) controller.setMemoryPanelOpen(false);
             setSelection({ item, agentId: agent.id, sessionId: initialSession?.id });
@@ -240,6 +241,10 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
           <Composer controller={controller} />
         </div>
       </ChatDropTarget>
+
+      {allowApps && (
+        <div ref={setArtifactEdge} className="relative flex shrink-0 items-center before:absolute before:inset-x-0 before:top-[calc(3rem-1px)] before:border-b before:border-border" />
+      )}
 
       {artifact && (
         <LinkedArtifactPanel item={artifact} controller={controller} progress={progress}

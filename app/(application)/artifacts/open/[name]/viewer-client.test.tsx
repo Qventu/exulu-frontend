@@ -319,15 +319,6 @@ const show = (overrides: Partial<ArtifactViewerProps> = {}) => {
   return { ...view, props, rerenderWith };
 };
 
-/**
- * Radix's DropdownMenuTrigger opens on pointerdown or Enter/Space/ArrowDown,
- * never on a plain click — and jsdom implements no PointerEvent, so a
- * synthesised pointerdown carries no `button` and Radix's `button === 0` gate
- * rejects it. Enter is the path that actually works here, and it is a real
- * user's path too.
- */
-const openPicker = (trigger: HTMLElement) => fireEvent.keyDown(trigger, { key: "Enter" });
-
 const panelOf = (): unknown => {
   const raw = screen.getByTestId("artifact-frame").getAttribute("data-panel") ?? "(none)";
   return raw === "(none)" ? undefined : JSON.parse(raw);
@@ -363,12 +354,12 @@ describe("ArtifactViewer agent CTA", () => {
     show({ slots: [SLOT_ANALYSE] });
 
     const cta = screen.getByTestId(CTA);
-    expect(cta.textContent).toContain("Pitch Analyst");
+    expect(cta.getAttribute("aria-label")).toContain("Pitch Analyst");
     expect(cta.textContent).toContain(enMessages.artifacts.besideApp);
     expect(cta.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByRole("button", { name: /Pitch Analyst/ })).toBe(cta);
     // One button, not a picker: a single assignment needs no choosing.
-    expect(screen.queryByRole("menuitem")).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   test("several slots render one trigger that opens a picker", () => {
@@ -381,10 +372,10 @@ describe("ArtifactViewer agent CTA", () => {
     );
     expect(screen.queryByTestId("session-screen")).toBeNull();
 
-    openPicker(triggers[0]);
+    fireEvent.click(triggers[0]);
 
-    expect(screen.getByRole("menuitem", { name: "Pitch Analyst" })).toBeTruthy();
-    expect(screen.getByRole("menuitem", { name: "Deal Reviewer" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Pitch Analyst" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Deal Reviewer" })).toBeTruthy();
   });
 
   test("a slot whose agent the user cannot reach is not offered", () => {
@@ -445,7 +436,7 @@ describe("ArtifactViewer agent CTA", () => {
     cta.focus();
     fireEvent.click(cta);
     expect(document.activeElement).toBe(cta);
-    expect(screen.getByRole("button", { name: enMessages.artifacts.panelExpand })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: enMessages.artifacts.panelExpand })).toBeNull();
     expect(cta.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(cta);
     expect(document.activeElement).toBe(cta);
@@ -453,7 +444,7 @@ describe("ArtifactViewer agent CTA", () => {
 
     fireEvent.click(screen.getByRole("button", { name: enMessages.artifacts.panelCollapse }));
     expect(cta.getAttribute("aria-expanded")).toBe("false");
-    fireEvent.click(screen.getByRole("button", { name: enMessages.artifacts.panelExpand }));
+    fireEvent.click(cta);
     expect(cta.getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByTestId("session-screen")).toBe(session);
   });
@@ -461,8 +452,8 @@ describe("ArtifactViewer agent CTA", () => {
   test("choosing from the picker opens that agent", async () => {
     show({ slots: [SLOT_ANALYSE, SLOT_REVIEW] });
 
-    openPicker(screen.getByTestId(CTA));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Deal Reviewer" }));
+    fireEvent.click(screen.getByTestId(CTA));
+    fireEvent.click(screen.getByRole("button", { name: "Deal Reviewer" }));
 
     expect((await panelScreen()).getAttribute("data-agent-id")).toBe(REVIEWER.id);
   });
@@ -578,8 +569,8 @@ describe("ArtifactViewer panel URL state", () => {
     });
 
     await panelScreen();
-    openPicker(screen.getByTestId(CTA));
-    fireEvent.click(screen.getByRole("menuitem", { name: "Deal Reviewer" }));
+    fireEvent.click(screen.getByTestId(CTA));
+    fireEvent.click(screen.getByRole("button", { name: "Deal Reviewer" }));
 
     const screenEl = await waitFor(() => {
       const element = screen.getByTestId("session-screen");

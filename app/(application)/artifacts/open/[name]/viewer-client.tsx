@@ -21,7 +21,7 @@
 
 import { useApolloClient } from "@apollo/client";
 import type { UIMessage } from "ai";
-import { ArrowLeft, Check, Link2, Download, ExternalLink, FileWarning, LayoutGrid, Lock } from "lucide-react";
+import { ArrowLeft, Bot, Check, Link2, Download, ExternalLink, FileWarning, LayoutGrid, Lock, MessageSquareText, PanelRightClose } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -29,12 +29,11 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 
 import { ArtifactFrame } from "@/app/artifacts/[artifact_name]/artifact-frame";
-import { SideBySideButton } from "@/components/artifacts/side-by-side-button";
+import { EdgeChoice, EdgeHandle } from "@/components/artifacts/edge-handle";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { FavoriteToggle } from "@/components/primitives/favorite-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { OpenPanelRequest } from "@/lib/artifacts/agent-panel-protocol";
 import { artifactType, displayFilename } from "@/lib/artifacts/artifact-type";
@@ -57,6 +56,11 @@ import type { ResolvedSlot } from "./resolve-slots";
  */
 const AgentPanel = dynamic(() => import("./agent-panel").then((module) => module.AgentPanel), {
   ssr: false,
+});
+
+const AgentVisual = dynamic(() => import("@/components/lottie").then((module) => module.default), {
+  ssr: false,
+  loading: () => <Bot className="size-5 !stroke-[1.75]" />,
 });
 
 export type ViewerStatus = "ready" | "notFound" | "expired" | "noAccess" | "password" | "error";
@@ -139,6 +143,8 @@ export function ArtifactViewer({
 
   const [activeKey, setActiveKey] = React.useState<string | null>(initialSlotKey);
   const [collapsed, setCollapsed] = React.useState(false);
+  const [chatEdge, setChatEdge] = React.useState<HTMLDivElement | null>(null);
+  const chatTrigger = React.useRef<HTMLButtonElement>(null);
   const activeSlot = offered.find((slot) => slot.key === activeKey) ?? null;
   const activeSlotKey = activeSlot?.key ?? null;
 
@@ -222,7 +228,7 @@ export function ArtifactViewer({
     setOpenRequest({ request, nonce: openRequestNonceRef.current });
   }, [setCollapsed]);
 
-  // The viewer's OWN header button (AgentTrigger below) opens a slot with no
+  // The viewer's OWN edge button (AgentTrigger below) opens a slot with no
   // prefill at all — it is not an open REQUEST, just "open this agent" — so
   // it must clear any pending one. Without this, picking a different slot
   // (or the same one again) through this plain button after an artifact-
@@ -355,6 +361,8 @@ export function ArtifactViewer({
         <div className="flex shrink-0 items-center gap-1">
           <AgentTrigger
             slots={offered}
+            edge={chatEdge}
+            trigger={chatTrigger}
             onChoose={chooseSlot}
             activeKey={activeSlotKey}
             collapsed={collapsed}
@@ -436,6 +444,9 @@ export function ArtifactViewer({
           )}
         </div>
 
+        {offered.length > 0 && (
+          <div ref={setChatEdge} className="relative flex shrink-0 items-center bg-background" />
+        )}
         {activeSlot && (
           <AgentPanel
             // Keyed on the conversation, because a change of search parameter
@@ -452,6 +463,7 @@ export function ArtifactViewer({
             open
             onClose={closePanel}
             collapsed={collapsed}
+            expandTriggerRef={chatTrigger}
             onCollapsedChange={setCollapsed}
             onWidthChange={onPanelWidthChange}
             onProgress={onProgress}
@@ -469,53 +481,67 @@ export function ArtifactViewer({
  * picker for several, nothing at all for none — no dead chrome on the
  * majority of artifacts that have no agents assigned.
  */
-function AgentTrigger({ slots, onChoose, activeKey, collapsed, onToggle }: {
+function AgentTrigger({ slots, onChoose, activeKey, collapsed, onToggle, edge, trigger }: {
   slots: ResolvedSlot[];
   onChoose: (key: string) => void;
   activeKey: string | null;
   collapsed: boolean;
   onToggle: () => void;
+  edge: HTMLElement | null;
+  trigger: React.RefObject<HTMLButtonElement | null>;
 }) {
   const t = useTranslations("artifacts");
   if (slots.length === 0) return null;
 
   const expanded = !!activeKey && !collapsed;
-  if (slots.length === 1) {
-    const only = slots[0];
-    return (
-      <SideBySideButton
-        data-testid="agent-cta"
-        panel="chat"
-        label={t("openAgentNamed", { name: only.label })}
-        hint={expanded ? t("collapseChat") : t("besideApp")}
-        active={expanded}
-        aria-expanded={expanded}
-        onClick={() => activeKey ? onToggle() : onChoose(only.key)}
-      />
-    );
-  }
-
+  const single = slots.length === 1;
+  const hint = expanded ? t(single ? "collapseChat" : "switchAgent") : t("besideApp");
+  const activate = () => activeKey ? onToggle() : onChoose(slots[0].key);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <SideBySideButton
-          data-testid="agent-cta"
-          panel="chat"
-          label={t("openAgentPanel")}
-          hint={expanded ? t("switchAgent") : t("besideApp")}
-          active={expanded}
-          picker
-        />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+    <EdgeHandle
+      ref={trigger}
+      edge={edge}
+      panel="chat"
+      label={single ? t("openAgentNamed", { name: slots[0].label }) : t("openAgentPanel")}
+      hint={hint}
+      count={slots.length}
+      active={expanded}
+      onActivate={single ? activate : undefined}
+    >
+      <h2 className="shrink-0 px-4 pb-3 pr-10 pt-4 text-sm font-semibold">
+        <span className="hidden lg:inline">{hint}</span>
+        <span className="lg:hidden">{t("openAgentPanel")}</span>
+      </h2>
+      <div className="min-h-0 space-y-1 overflow-y-auto overscroll-contain px-2 pb-2">
         {slots.map((slot) => (
-          <DropdownMenuItem key={slot.key} onSelect={() => onChoose(slot.key)}>
-            <span className="flex-1 truncate">{slot.label}</span>
-            {slot.key === activeKey && <Check aria-hidden="true" className="size-4 text-primary" />}
-          </DropdownMenuItem>
+          <EdgeChoice
+            key={slot.key}
+            type="button"
+            aria-label={slot.label}
+            onClick={() => {
+              if (single) activate();
+              else onChoose(slot.key);
+            }}
+            className="flex w-full items-center gap-3 rounded-xl p-2 text-left outline-none hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+              {slot.agent.animation_idle
+                ? <AgentVisual agent={slot.agent} status="ready" className="size-8" />
+                : <Bot className="size-5 !stroke-[1.75]" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">{slot.label}</span>
+              {slot.agent.description && <span className="line-clamp-3 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{slot.agent.description}</span>}
+            </span>
+            {single && expanded
+              ? <PanelRightClose className="size-4 shrink-0 !stroke-[1.75] text-primary" aria-hidden="true" />
+              : slot.key === activeKey
+              ? <Check aria-hidden="true" className="size-4 shrink-0 !stroke-2 text-primary" />
+              : <MessageSquareText aria-hidden="true" className="size-4 shrink-0 !stroke-[1.75] text-primary" />}
+          </EdgeChoice>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </div>
+    </EdgeHandle>
   );
 }
 
