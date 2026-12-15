@@ -11,11 +11,8 @@
  * explicitly via `useReducedMotion`, plus `motion-reduce:` for the CSS hover
  * transition.
  *
- * The indicator is the sidebar's ONLY purple (philosophy anti-pattern #5):
- * a `w-[3px] h-4 rounded-full bg-primary` bar flush to the sidebar's left
- * edge, vertically centered on the active item, travelling between items on
- * navigation via the shared Framer Motion `layoutId="nav-spine"`. The icon
- * stays neutral — it inherits the text color, never the accent.
+ * The active icon shares the accent of the sliding left-edge indicator.
+ * NavIcon adds one short interaction animation to selected destinations.
  *
  * Mount contract: NavItem renders a `SidebarMenuItem` (<li>) — place it
  * inside a `SidebarMenu` (<ul>) whose container insets it exactly `px-2`
@@ -44,6 +41,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { activeEntryFor, type NavEntry } from "./nav-config";
+import { NavIcon } from "./nav-icon";
 
 export interface NavItemProps {
   /** The nav-config row to render — label, icon and route all derive from it. */
@@ -75,6 +73,7 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
     const pathname = usePathname();
     const { state, isMobile } = useSidebar();
     const reducedMotion = useReducedMotion() ?? false;
+    const [touching, setTouching] = React.useState(false);
 
     const label = t(entry.i18nKey);
     const badgeCount =
@@ -84,7 +83,6 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
           : String(badge)
         : null;
     const ariaLabel = badgeCount ? `${label} (${badgeCount})` : label;
-    const Icon = entry.icon;
 
     // Active matching: first-segment equality + alias list, owned by
     // nav-config (rendering rule §1.3 #4 — never substring matching).
@@ -115,16 +113,7 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
 
     const itemContent = (
       <>
-        <Icon
-          aria-hidden="true"
-          weight={isActive ? "fill" : "duotone"}
-          className={cn(
-            "destination-icon -mx-0.5 size-5 shrink-0",
-            isActive || entry.id === "agents"
-              ? "text-primary dark:text-violet-300"
-              : "text-sidebar-foreground/80",
-          )}
-        />
+        <NavIcon entry={entry} active={isActive} />
         <AnimatePresence initial={false}>
           {!isRail ? (
             <motion.span
@@ -162,6 +151,13 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
       "aria-label": ariaLabel,
       "data-sidebar": "menu-button",
       "data-active": isActive,
+      // Touch browsers can defer :active until release, when the drawer closes.
+      "data-touching": touching || undefined,
+      onPointerDown: (event: React.PointerEvent) => {
+        if (event.pointerType === "touch") setTouching(true);
+      },
+      onPointerCancel: () => setTouching(false),
+      onPointerUp: () => setTouching(false),
       className: itemClassName,
     } as const;
 
