@@ -21,7 +21,7 @@
 
 import { useApolloClient } from "@apollo/client";
 import type { UIMessage } from "ai";
-import { ArrowLeft, Bot, Link2, Download, ExternalLink, FileWarning, LayoutGrid, Lock } from "lucide-react";
+import { ArrowLeft, Check, Link2, Download, ExternalLink, FileWarning, LayoutGrid, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -29,6 +29,7 @@ import { useRouter } from "next/navigation";
 import * as React from "react";
 
 import { ArtifactFrame } from "@/app/artifacts/[artifact_name]/artifact-frame";
+import { SideBySideButton } from "@/components/artifacts/side-by-side-button";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { FavoriteToggle } from "@/components/primitives/favorite-toggle";
 import { Badge } from "@/components/ui/badge";
@@ -137,6 +138,7 @@ export function ArtifactViewer({
   const editLabel = offered.length ? t("manageAgents") : t("linkAgent");
 
   const [activeKey, setActiveKey] = React.useState<string | null>(initialSlotKey);
+  const [collapsed, setCollapsed] = React.useState(false);
   const activeSlot = offered.find((slot) => slot.key === activeKey) ?? null;
   const activeSlotKey = activeSlot?.key ?? null;
 
@@ -214,10 +216,11 @@ export function ArtifactViewer({
   const onOpenRequest = React.useCallback((request: OpenPanelRequest) => {
     // The frame has already checked the slot against the list it was given,
     // and a key naming no offered slot resolves to no panel here anyway.
+    setCollapsed(false);
     setActiveKey(request.slot);
     openRequestNonceRef.current += 1;
     setOpenRequest({ request, nonce: openRequestNonceRef.current });
-  }, []);
+  }, [setCollapsed]);
 
   // The viewer's OWN header button (AgentTrigger below) opens a slot with no
   // prefill at all — it is not an open REQUEST, just "open this agent" — so
@@ -226,16 +229,18 @@ export function ArtifactViewer({
   // triggered open would hand the FRESH panel a stale prompt/items/files
   // left over from a previous, unrelated open.
   const chooseSlot = React.useCallback((key: string) => {
+    setCollapsed(false);
     setActiveKey(key);
     setOpenRequest(null);
-  }, []);
+  }, [setCollapsed]);
 
   // Same reasoning as chooseSlot: closing must not leave a stale request
   // behind for whatever opens next, including the SAME slot reopened later.
   const closePanel = React.useCallback(() => {
+    setCollapsed(false);
     setActiveKey(null);
     setOpenRequest(null);
-  }, []);
+  }, [setCollapsed]);
 
   // AgentPanel's own cue that it has committed to dispatching `openRequest`
   // (see that prop's doc comment on AgentPanelProps). This is the door
@@ -348,7 +353,13 @@ export function ArtifactViewer({
           <Badge variant="secondary" className="hidden shrink-0 md:inline-flex">{t(type.labelKey)}</Badge>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <AgentTrigger slots={offered} onChoose={chooseSlot} />
+          <AgentTrigger
+            slots={offered}
+            onChoose={chooseSlot}
+            activeKey={activeSlotKey}
+            collapsed={collapsed}
+            onToggle={() => setCollapsed((value) => !value)}
+          />
           {canEditLinks && (
             <Button type="button" variant={offered.length ? "ghost" : "outline"} size="sm"
               className="shrink-0 gap-1.5 px-2" aria-label={editLabel} title={editLabel} onClick={() => setEditingLinks(true)}>
@@ -440,6 +451,8 @@ export function ArtifactViewer({
             artifactTitle={displayTitle || name}
             open
             onClose={closePanel}
+            collapsed={collapsed}
+            onCollapsedChange={setCollapsed}
             onWidthChange={onPanelWidthChange}
             onProgress={onProgress}
             openRequest={openRequest}
@@ -456,33 +469,49 @@ export function ArtifactViewer({
  * picker for several, nothing at all for none — no dead chrome on the
  * majority of artifacts that have no agents assigned.
  */
-function AgentTrigger({ slots, onChoose }: { slots: ResolvedSlot[]; onChoose: (key: string) => void }) {
+function AgentTrigger({ slots, onChoose, activeKey, collapsed, onToggle }: {
+  slots: ResolvedSlot[];
+  onChoose: (key: string) => void;
+  activeKey: string | null;
+  collapsed: boolean;
+  onToggle: () => void;
+}) {
   const t = useTranslations("artifacts");
   if (slots.length === 0) return null;
 
+  const expanded = !!activeKey && !collapsed;
   if (slots.length === 1) {
     const only = slots[0];
-    const label = t("openAgentNamed", { name: only.label });
     return (
-      <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={label} title={label} onClick={() => onChoose(only.key)}>
-        <Bot aria-hidden="true" className="size-4 md:mr-1" />
-        <span className="max-w-24 truncate sm:max-w-48">{label}</span>
-      </Button>
+      <SideBySideButton
+        data-testid="agent-cta"
+        panel="chat"
+        label={t("openAgentNamed", { name: only.label })}
+        hint={expanded ? t("collapseChat") : t("besideApp")}
+        active={expanded}
+        aria-expanded={expanded}
+        onClick={() => activeKey ? onToggle() : onChoose(only.key)}
+      />
     );
   }
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={t("openAgentPanel")} title={t("openAgentPanel")}>
-          <Bot aria-hidden="true" className="size-4 md:mr-1" />
-          <span className="max-w-24 truncate sm:max-w-48">{t("openAgentPanel")}</span>
-        </Button>
+        <SideBySideButton
+          data-testid="agent-cta"
+          panel="chat"
+          label={t("openAgentPanel")}
+          hint={expanded ? t("switchAgent") : t("besideApp")}
+          active={expanded}
+          picker
+        />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         {slots.map((slot) => (
           <DropdownMenuItem key={slot.key} onSelect={() => onChoose(slot.key)}>
-            {slot.label}
+            <span className="flex-1 truncate">{slot.label}</span>
+            {slot.key === activeKey && <Check aria-hidden="true" className="size-4 text-primary" />}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

@@ -75,6 +75,7 @@ describe("Artifacts in a chat", () => {
     const onSelect = picker();
     const button = await screen.findByRole("button", { name: en.artifacts.chatArtifacts });
     expect(button.textContent).toContain("2");
+    expect(screen.getByRole("button", { description: en.artifacts.besideChat })).toBe(button);
     fireEvent.click(button);
     expect(screen.getByText("reports")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Sales pipeline/ }));
@@ -82,10 +83,20 @@ describe("Artifacts in a chat", () => {
     expect(api.linked).toHaveBeenCalledWith(agent.id);
   });
 
+  test("a sheet never promises a side-by-side view", async () => {
+    vi.stubGlobal("matchMedia", () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
+    picker();
+    const button = await screen.findByRole("button", { name: en.artifacts.chatArtifacts });
+    expect(button.textContent).not.toContain(en.artifacts.besideChat);
+    expect(button.hasAttribute("aria-describedby")).toBe(false);
+  });
+
   test("an empty list explains how to set up a link", async () => {
     api.linked.mockResolvedValue([]);
     picker();
-    fireEvent.click(await screen.findByRole("button", { name: en.artifacts.chatArtifacts }));
+    const button = await screen.findByRole("button", { name: en.artifacts.chatArtifacts });
+    expect(button.textContent).not.toContain(en.artifacts.besideChat);
+    fireEvent.click(button);
     expect(screen.getByText(en.artifacts.chatLinksEmpty)).toBeTruthy();
     expect(screen.getByRole("link").getAttribute("href")).toBe("/artifacts");
   });

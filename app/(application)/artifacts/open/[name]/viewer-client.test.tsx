@@ -364,6 +364,8 @@ describe("ArtifactViewer agent CTA", () => {
 
     const cta = screen.getByTestId(CTA);
     expect(cta.textContent).toContain("Pitch Analyst");
+    expect(cta.textContent).toContain(enMessages.artifacts.besideApp);
+    expect(cta.getAttribute("aria-expanded")).toBe("false");
     expect(screen.getByRole("button", { name: /Pitch Analyst/ })).toBe(cta);
     // One button, not a picker: a single assignment needs no choosing.
     expect(screen.queryByRole("menuitem")).toBeNull();
@@ -430,6 +432,30 @@ describe("ArtifactViewer agent CTA", () => {
 
     expect((await panelScreen()).getAttribute("data-agent-id")).toBe(ANALYST.id);
     await waitFor(() => expect(screen.getByTestId("nav-open").textContent).toBe("false"));
+  });
+
+  test("the single-agent trigger and the panel controls fold and restore the same chat", async () => {
+    show({ slots: [SLOT_ANALYSE] });
+    const cta = screen.getByTestId(CTA);
+    fireEvent.click(cta);
+    const session = await panelScreen();
+    expect(cta.getAttribute("aria-expanded")).toBe("true");
+    expect(cta.textContent).toContain(enMessages.artifacts.collapseChat);
+
+    cta.focus();
+    fireEvent.click(cta);
+    expect(document.activeElement).toBe(cta);
+    expect(screen.getByRole("button", { name: enMessages.artifacts.panelExpand })).toBeTruthy();
+    expect(cta.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(cta);
+    expect(document.activeElement).toBe(cta);
+    expect(screen.getByTestId("session-screen")).toBe(session);
+
+    fireEvent.click(screen.getByRole("button", { name: enMessages.artifacts.panelCollapse }));
+    expect(cta.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(screen.getByRole("button", { name: enMessages.artifacts.panelExpand }));
+    expect(cta.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("session-screen")).toBe(session);
   });
 
   test("choosing from the picker opens that agent", async () => {

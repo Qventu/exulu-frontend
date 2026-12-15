@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, Columns2, ExternalLink, LayoutGrid, RotateCw } from "lucide-react";
+import { Check, ExternalLink, LayoutGrid, RotateCw } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
 import { toast } from "sonner";
 
 import { ArtifactFrame } from "@/app/artifacts/[artifact_name]/artifact-frame";
+import { SideBySideButton } from "@/components/artifacts/side-by-side-button";
 import { LG_QUERY, SidePanel, useMediaQuery } from "@/components/primitives/side-panel";
 import { Button } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -18,7 +19,6 @@ import { withFragmentNavFix } from "@/lib/artifacts/fragment-nav";
 import { needsFreshSession } from "@/lib/artifacts/session-reuse";
 import { useTransientNavCollapse } from "@/lib/artifacts/use-transient-nav-collapse";
 import { turnInFlight } from "@/lib/session-activity";
-import { cn } from "@/lib/utils";
 import type { ChatSessionController } from "../hooks";
 import type { TurnProgress } from "../use-turn-progress";
 import { useChatShell } from "./chat-shell";
@@ -71,13 +71,23 @@ export function LinkedArtifactsButton({ agent, selected, onSelect }: {
       }
     }}>
       <PopoverTrigger asChild>
-        <Button ref={trigger} type="button" size="sm" variant="outline" aria-label={t("chatArtifacts")}
-          title={t("chatArtifacts")}
-          className={cn("h-11 gap-1.5 border-transparent px-2 text-xs sm:h-8 sm:border-input", selected && "bg-primary/10 text-primary")}>
-          <Columns2 className="size-4" aria-hidden="true" />
-          <span className="hidden sm:inline">{t("chatArtifacts")}</span>
-          {!!items?.length && <span className="font-semibold tabular-nums text-primary">{items.length}</span>}
-        </Button>
+        {items?.length && !failed ? (
+          <SideBySideButton
+            ref={trigger}
+            panel="artifact"
+            label={t("chatArtifacts")}
+            hint={selected ? titleOf(selected) : t("besideChat")}
+            count={items.length}
+            active={!!selected}
+            picker
+          />
+        ) : (
+          <Button ref={trigger} type="button" size="sm" variant="outline" aria-label={t("chatArtifacts")}
+            title={t("chatArtifacts")} className="h-11 min-w-11 gap-1.5 border-transparent px-2 text-xs sm:h-8 sm:border-input">
+            <LayoutGrid className="size-4" aria-hidden="true" />
+            <span className="hidden sm:inline">{t("chatArtifacts")}</span>
+          </Button>
+        )}
       </PopoverTrigger>
       <PopoverContent align="end" sideOffset={8} collisionPadding={8}
         className="w-[min(23rem,calc(100vw-1rem))] overflow-hidden p-0"
