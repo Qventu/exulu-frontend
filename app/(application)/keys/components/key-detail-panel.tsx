@@ -21,7 +21,7 @@
  *   not one per row (fixes U15).
  */
 
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@/components/icons";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";

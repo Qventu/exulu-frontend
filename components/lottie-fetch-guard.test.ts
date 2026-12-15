@@ -1,51 +1,73 @@
-/**
- * A missing or unreachable animation must degrade to "no custom animation",
- * never take the page down.
- *
- * It did exactly that on 2026-11-04: the public animation route 404'd, the
- * fetcher called response.json() without checking response.ok, and the error
- * BODY — `{"detail":"Animation not found."}` — parsed as perfectly valid JSON.
- * That object was handed to lottie-web as animation data, which then threw
- * "Cannot read properties of undefined (reading 'length')" out of a render and
- * killed the whole guest chat with "Application error: a client-side
- * exception has occurred". A cosmetic fallback became an outage.
- *
- * useAnimationData already catches rejections and leaves data null, so the fix
- * is simply to REJECT on a non-ok response (and on a body that is not a lottie
- * document) instead of resolving with junk.
- */
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+// @vitest-environment jsdom
+// A missing public animation once brought down the guest chat. Exercise the
+// actual player boundary, including the private-key and public-URL paths.
+import { cleanup, render, waitFor } from "@testing-library/react";
+import { createElement } from "react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { getPresignedUrl } from "@/lib/api/signed-url";
+import AgentAnimation from "./lottie";
 
-const source = (): string => readFileSync(join(__dirname, "lottie.tsx"), "utf8");
+const player = vi.hoisted(() => vi.fn(() => null));
+vi.mock("lottie-react", () => ({ default: player }));
+vi.mock("@/lib/api/signed-url", () => ({
+  getPresignedUrl: vi.fn(async () => "https://assets.example.com/signed"),
+}));
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.clearAllMocks();
+});
+
+function mount(src: string) {
+  const onError = vi.fn();
+  render(createElement(AgentAnimation, { src, play: true, onError }));
+  return onError;
+}
 
 describe("lottie animation fetching", () => {
-  it("has exactly one fetch site, and it checks response.ok before parsing", () => {
-    const src = source();
-    // One guarded helper rather than a raw fetch per animation: a second,
-    // unguarded fetch site is how this regressed in the first place.
-    const fetches = src.split("await fetch(").length - 1;
-    expect(fetches).toBe(1);
-    expect(src).toContain("response.ok");
+  it("rejects a failed response before parsing it or invoking the player", async () => {
+    const json = vi.fn();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, json }));
+    const failed = mount("https://example.com/missing.json");
+    await waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(json).not.toHaveBeenCalled();
+    expect(player).not.toHaveBeenCalled();
   });
 
-  it("routes every animation through that helper", () => {
-    const src = source();
-    // default idle, default responding, custom idle, custom responding
-    const uses = src.split("fetchLottieDocument(").length - 1;
-    expect(uses).toBe(4); // the definition is `= async (`, so these are call sites
+  it("rejects an error document even with a successful HTTP status", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue(Response.json({ detail: "Not found" })),
+    );
+    const failed = mount("https://example.com/error.json");
+    await waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    expect(player).not.toHaveBeenCalled();
   });
 
-  it("validates the payload looks like a lottie document", () => {
-    // lottie-web reads .layers; anything without it crashes inside the player
-    // rather than failing our fetch, so reject it here where it is catchable.
-    expect(source()).toMatch(/layers/);
+  it("presigns a storage key and shares one validated download across views", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ layers: [] }));
+    vi.stubGlobal("fetch", fetch);
+    mount("private/idle.json");
+    mount("private/idle.json");
+    await waitFor(() => expect(player).toHaveBeenCalledTimes(2));
+    expect(getPresignedUrl).toHaveBeenCalledWith("private/idle.json");
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledWith("https://assets.example.com/signed");
   });
 
-  it("never passes a rejected fetch through as data", () => {
-    // The guard has to throw, not return null-ish junk: useAnimationData only
-    // leaves data null when the promise REJECTS.
-    expect(source()).toMatch(/throw new Error\(/);
+  it("retries rejected public URLs without using the authenticated endpoint", async () => {
+    const fetch = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("offline"))
+      .mockResolvedValueOnce(Response.json({ layers: [] }));
+    vi.stubGlobal("fetch", fetch);
+    const src = "https://example.com/retry.json";
+    const failed = mount(src);
+    await waitFor(() => expect(failed).toHaveBeenCalledOnce());
+    mount(src);
+    await waitFor(() => expect(player).toHaveBeenCalledOnce());
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(getPresignedUrl).not.toHaveBeenCalled();
   });
 });

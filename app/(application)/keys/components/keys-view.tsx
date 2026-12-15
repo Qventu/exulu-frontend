@@ -23,7 +23,7 @@
  */
 
 import type { ColumnDef } from "@tanstack/react-table";
-import { ChevronRight, Key, Plus, SearchX } from "lucide-react";
+import { ChevronRight, Key, Plus, SearchX } from "@/components/icons";
 import Link from "next/link";
 import { useLocale, useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";

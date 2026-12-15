@@ -15,7 +15,7 @@
  *   in-place state) — no URL round-trips required to render a failure.
  */
 
-import { AlertCircle } from "lucide-react";
+import { AlertCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

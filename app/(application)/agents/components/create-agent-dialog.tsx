@@ -24,7 +24,7 @@
  * on-screen keyboard never traps the submit action (V4).
  */
 
-import { Loader2, Plus } from "lucide-react";
+import { Loader2, Plus } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";

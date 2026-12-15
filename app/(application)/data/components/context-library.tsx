@@ -35,7 +35,7 @@
 
 import { isDemoMode } from "@/lib/demo/flag";
 import { KNOWLEDGE_LIBRARY } from "@/lib/demo/overlays";
-import { CircleAlert, FolderCog, Search } from "lucide-react";
+import { CircleAlert, FolderCog, Search } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

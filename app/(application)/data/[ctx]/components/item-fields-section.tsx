@@ -14,7 +14,7 @@
  * action shown only when context.processor exists).
  */
 
-import { Zap } from "lucide-react";
+import { Zap } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { type UseFormReturn } from "react-hook-form";
 

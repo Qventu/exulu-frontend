@@ -8,7 +8,7 @@
  * cannot be selected again.
  */
 
-import { Check, Search } from "lucide-react";
+import { Check, Search } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

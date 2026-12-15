@@ -22,7 +22,7 @@
  *   "Sign in again" action (rows 26/31).
  */
 
-import { Check, ChevronRight, Copy } from "lucide-react";
+import { Check, ChevronRight, Copy } from "@/components/icons";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";

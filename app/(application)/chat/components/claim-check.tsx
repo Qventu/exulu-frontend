@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDownIcon, Loader2, Shield, ShieldAlert, ShieldCheck, ShieldQuestion, ShieldX, TriangleAlert } from "lucide-react";
+import { ChevronDown as ChevronDownIcon, Loader2, Shield, ShieldAlert, ShieldCheck, ShieldQuestion, ShieldX, TriangleAlert } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import type { ComponentType, ReactNode } from "react";
 

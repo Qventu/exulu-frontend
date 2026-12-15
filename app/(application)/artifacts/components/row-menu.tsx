@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, Copy, Download, ExternalLink, FileUp, FolderInput, History, MoreHorizontal, Pencil, Share2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Copy, Download, ExternalLink, FileUp, FolderInput, History, MoreHorizontal, Pencil, Share2, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { Button } from "@/components/ui/button";

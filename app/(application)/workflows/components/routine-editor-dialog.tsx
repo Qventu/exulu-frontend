@@ -28,7 +28,7 @@
 
 import { useMutation } from "@apollo/client";
 import type { FileUIPart, UIMessage } from "ai";
-import { AlertCircle, ChevronDown, Loader2, Plus, Sparkles } from "lucide-react";
+import { AlertCircle, ChevronDown, Loader2, Plus, Sparkles } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

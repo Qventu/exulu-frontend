@@ -10,7 +10,7 @@
  * expanded, with their existing recovery action (JobRow already renders the
  * "already saved as …" link via `recoveredBy`).
  */
-import { ChevronDown, ChevronRight } from "lucide-react";
+import { ChevronDown, ChevronRight } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

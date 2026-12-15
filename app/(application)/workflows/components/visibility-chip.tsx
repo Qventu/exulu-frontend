@@ -10,7 +10,7 @@
  * frontend and the chip would lie about the count.
  */
 
-import { Globe, Lock, Shield, Users } from "lucide-react";
+import { Globe, Lock, Shield, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

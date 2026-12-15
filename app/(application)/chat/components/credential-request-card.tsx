@@ -11,7 +11,7 @@
  */
 
 import { motion, useReducedMotion } from "framer-motion";
-import { CheckCircle2, ExternalLink, KeyRound, ShieldAlert } from "lucide-react";
+import { CheckCircle2, ExternalLink, KeyRound, ShieldAlert } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { useForm } from "react-hook-form";

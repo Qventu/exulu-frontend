@@ -8,7 +8,7 @@
  * uses the EmptyState surface.
  */
 
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { EmptyState } from "@/components/primitives/empty-state";

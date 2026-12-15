@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink, Workflow } from "lucide-react";
+import { ExternalLink, Workflow } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

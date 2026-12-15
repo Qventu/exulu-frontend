@@ -1,6 +1,6 @@
 "use client";
 
-import { Eye, LayoutGrid, SlidersHorizontal, Undo2 } from "lucide-react";
+import { Eye, LayoutGrid, SlidersHorizontal, Undo2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

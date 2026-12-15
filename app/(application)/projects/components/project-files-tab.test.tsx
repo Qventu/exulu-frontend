@@ -53,7 +53,8 @@ describe("ProjectFilesTab", () => {
     expect(
       screen.getByText(enMessages.projects.projectFiles.note, { exact: false }),
     ).toBeTruthy();
-    expect(container.querySelectorAll('input[type="file"]')).toHaveLength(1);
+    expect(container.querySelectorAll('input[type="file"]:not([webkitdirectory])')).toHaveLength(1);
+    expect(container.querySelectorAll('input[type="file"][webkitdirectory]')).toHaveLength(1);
   });
 
   it("is read-only without write access: list, no upload zone", async () => {

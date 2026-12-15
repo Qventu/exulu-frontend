@@ -10,7 +10,7 @@
  * `.catch(() => {})`). Opens `<DefaultPolicyDialog>` at L3 for editing.
  */
 
-import { User } from "lucide-react";
+import { User } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, type AnchorHTMLAttributes } from "react";
-import { Link2 } from "lucide-react";
+import { Link2 } from "@/components/icons";
 
 import { cn } from "@/lib/utils";
 import { ShareArtifactDialog } from "@/components/artifacts/share-artifact-dialog";

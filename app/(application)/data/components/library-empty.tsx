@@ -15,7 +15,7 @@
 
 import { isDemoMode } from "@/lib/demo/flag";
 import { EMPTY_STATES } from "@/lib/demo/overlays";
-import { Database } from "lucide-react";
+import { Database } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

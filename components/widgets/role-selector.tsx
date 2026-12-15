@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { useQuery } from "@apollo/client"
-import { Check, ChevronDown, Loader2 } from "lucide-react"
+import { Check, ChevronDown, Loader2 } from "@/components/icons"
 import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import {

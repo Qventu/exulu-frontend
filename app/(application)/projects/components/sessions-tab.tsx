@@ -23,7 +23,7 @@
 
 import { useMutation } from "@apollo/client";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { MessageSquare, PackageMinus, Trash2 } from "lucide-react";
+import { MessageSquare, PackageMinus, Trash2 } from "@/components/icons";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";

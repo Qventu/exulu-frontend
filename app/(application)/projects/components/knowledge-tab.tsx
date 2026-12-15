@@ -17,7 +17,7 @@
  * the message; browse/select-all reject with a toast here).
  */
 
-import { Files, Plus } from "lucide-react";
+import { Files, Plus } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

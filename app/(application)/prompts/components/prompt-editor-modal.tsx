@@ -25,7 +25,7 @@
  */
 
 import { useMutation, useQuery } from "@apollo/client";
-import { Check, ChevronsUpDown, FileCode, Lightbulb, X } from "lucide-react";
+import { Check, ChevronsUpDown, FileCode, Lightbulb, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";

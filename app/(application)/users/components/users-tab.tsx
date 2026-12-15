@@ -15,7 +15,7 @@
  *    tab-scoped keys (q, role, team).
  */
 
-import { Columns3, Shield } from "lucide-react";
+import { Columns3, Shield } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";

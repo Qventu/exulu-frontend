@@ -30,18 +30,18 @@ import "@uppy/dashboard/dist/style.min.css";
 
 import { Dashboard } from "@uppy/react";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
   ChevronsLeft,
   Download,
   FileAudio,
   FileText,
   File as FileIcon,
   Files,
-  ImageIcon,
+  Image as ImageIcon,
   Loader2,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTheme } from "next-themes";
 import { useTranslations } from "next-intl";
 import * as React from "react";

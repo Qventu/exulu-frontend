@@ -13,7 +13,7 @@
  * (navigation.md §4).
  */
 
-import { FolderOpen, Plus, SearchX } from "lucide-react";
+import { FolderOpen, Plus, SearchX } from "@/components/icons";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";

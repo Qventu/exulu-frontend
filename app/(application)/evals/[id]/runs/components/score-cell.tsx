@@ -22,7 +22,7 @@
  * text-destructive / text-info / text-muted-foreground).
  */
 
-import { AlertTriangle, Clock, Loader2, Pause, XCircle } from "lucide-react";
+import { AlertTriangle, Clock, Loader2, Pause, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { cn } from "@/lib/utils";

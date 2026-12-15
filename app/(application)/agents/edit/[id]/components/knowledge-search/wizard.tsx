@@ -8,7 +8,7 @@
  */
 
 import { isDemoMode } from "@/lib/demo/flag";
-import { ArrowLeft, ArrowRight, Check } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

@@ -9,7 +9,7 @@
  * brand petrol/teal + the existing semantic `text-warning` token, matching
  * the rest of the app).
  */
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import * as React from "react";
 
 import {

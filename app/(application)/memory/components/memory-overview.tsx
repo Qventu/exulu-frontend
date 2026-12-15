@@ -2,7 +2,7 @@
 
 import { useQuery } from "@apollo/client";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Bookmark } from "lucide-react";
+import { Bookmark } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";

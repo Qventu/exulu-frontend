@@ -1,6 +1,6 @@
 "use client";
 
-import { ExternalLink } from "lucide-react";
+import { ExternalLink } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useContext } from "react";
 

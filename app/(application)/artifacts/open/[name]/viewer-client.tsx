@@ -21,7 +21,7 @@
 
 import { useApolloClient } from "@apollo/client";
 import type { UIMessage } from "ai";
-import { ArrowLeft, Bot, Check, Link2, Download, ExternalLink, FileWarning, LayoutGrid, Lock, MessageSquareText, PanelRightClose } from "lucide-react";
+import { ArrowLeft, AgentIcon, Check, Link2, Download, ExternalLink, FileWarning, LayoutGrid, Lock, MessageSquare, PanelRightClose } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
@@ -58,9 +58,9 @@ const AgentPanel = dynamic(() => import("./agent-panel").then((module) => module
   ssr: false,
 });
 
-const AgentVisual = dynamic(() => import("@/components/lottie").then((module) => module.default), {
+const AgentAvatar = dynamic(() => import("@/components/agent-avatar").then((module) => module.AgentAvatar), {
   ssr: false,
-  loading: () => <Bot className="size-5 !stroke-[1.75]" />,
+  loading: () => <AgentIcon className="size-5 !stroke-[1.75]" />,
 });
 
 export type ViewerStatus = "ready" | "notFound" | "expired" | "noAccess" | "password" | "error";
@@ -525,9 +525,9 @@ function AgentTrigger({ slots, onChoose, activeKey, collapsed, onToggle, edge, t
             className="flex w-full items-center gap-3 rounded-xl p-2 text-left outline-none hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
           >
             <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
-              {slot.agent.animation_idle
-                ? <AgentVisual agent={slot.agent} status="ready" className="size-8" />
-                : <Bot className="size-5 !stroke-[1.75]" />}
+              {slot.agent.animation_idle || slot.agent.animation_responding || slot.agent.image
+                ? <AgentAvatar agent={slot.agent} status="ready" className="size-8" />
+                : <AgentIcon className="size-5 !stroke-[1.75]" />}
             </span>
             <span className="min-w-0 flex-1">
               <span className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">{slot.label}</span>
@@ -537,7 +537,7 @@ function AgentTrigger({ slots, onChoose, activeKey, collapsed, onToggle, edge, t
               ? <PanelRightClose className="size-4 shrink-0 !stroke-[1.75] text-primary" aria-hidden="true" />
               : slot.key === activeKey
               ? <Check aria-hidden="true" className="size-4 shrink-0 !stroke-2 text-primary" />
-              : <MessageSquareText aria-hidden="true" className="size-4 shrink-0 !stroke-[1.75] text-primary" />}
+              : <MessageSquare aria-hidden="true" className="size-4 shrink-0 !stroke-[1.75] text-primary" />}
           </EdgeChoice>
         ))}
       </div>

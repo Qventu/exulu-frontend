@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@apollo/client";
-import { Bot, Link2, Search, X } from "lucide-react";
+import { AgentIcon, Link2, Search, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -73,7 +73,7 @@ function AgentSlotsFieldRows({ value, onChange, disabled }: Omit<AgentSlotsField
             const showKey = advanced || !agent || value.filter((other) => other.agentId === slot.agentId).length > 1;
             return (
               <li key={slot.key} className="flex items-center gap-2 pl-3 pr-1 text-sm">
-                <Bot aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                <AgentIcon aria-hidden="true" className="size-4 shrink-0 text-primary" />
                 <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
                 {showKey && <code className="max-w-[35%] truncate text-xs text-muted-foreground" title={slot.key}>{slot.key}</code>}
                 <Button type="button" variant="ghost" size="icon"
@@ -119,7 +119,7 @@ function AgentSlotsFieldRows({ value, onChange, disabled }: Omit<AgentSlotsField
                     setCustomKey("");
                     setSearch("");
                   }}>
-                  <Bot aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <AgentIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
                   <span className="min-w-0 flex-1 truncate">{agent.name}</span>
                   <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
                     <Link2 aria-hidden="true" className="size-3.5" />{t("agentSlotAdd")}

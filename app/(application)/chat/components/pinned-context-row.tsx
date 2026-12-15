@@ -25,7 +25,7 @@
 
 import * as React from "react";
 import { useTranslations } from "next-intl";
-import { Bookmark, Check, Loader2, Plus, X } from "lucide-react";
+import { Bookmark, Check, Loader2, Plus, X } from "@/components/icons";
 
 import { Button } from "@/components/ui/button";
 import { SessionItemBadge } from "@/components/project-details";

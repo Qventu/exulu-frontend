@@ -23,7 +23,7 @@
  * once, never re-wrapped here.
  */
 
-import { TriangleAlert, X } from "lucide-react";
+import { TriangleAlert, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import type { UIMessage } from "ai";

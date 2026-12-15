@@ -7,7 +7,7 @@
  * confirm via the shared ConfirmDialog — no more unconfirmed mutations.
  */
 import { useMutation } from "@apollo/client";
-import { ExternalLink, FileAudio, Mic, Trash2, Video } from "lucide-react";
+import { ExternalLink, FileAudio, Mic, Trash2, Video } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

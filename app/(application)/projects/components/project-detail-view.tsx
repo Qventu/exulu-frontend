@@ -24,7 +24,7 @@
  */
 
 import { useMutation } from "@apollo/client";
-import { Copy, Download, FolderOpen, Pencil, Plus, Trash2 } from "lucide-react";
+import { Copy, Download, FolderOpen, Pencil, Plus, Trash2 } from "@/components/icons";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";

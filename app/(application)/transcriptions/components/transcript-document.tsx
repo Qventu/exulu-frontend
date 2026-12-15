@@ -70,7 +70,7 @@ import {
   Users,
   HelpCircle,
   Library,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";

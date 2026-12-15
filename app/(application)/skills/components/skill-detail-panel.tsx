@@ -42,7 +42,7 @@ import {
   Pencil,
   ShieldCheck,
   Tag,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

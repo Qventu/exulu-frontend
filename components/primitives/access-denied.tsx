@@ -14,7 +14,7 @@
  * make an actionable request to their administrator.
  */
 
-import { Lock } from "lucide-react";
+import { Lock } from "@/components/icons";
 import * as React from "react";
 import { useTranslations } from "next-intl";
 

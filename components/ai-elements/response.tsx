@@ -27,7 +27,7 @@ import { loadChunkSourceDocument, type ChunkSourceDocument } from '@/lib/chat/ch
 import { getPresignedUrl } from '../primitives/file-picker';
 import { ConfirmDialog } from '../primitives/confirm-dialog';
 import Link from 'next/link';
-import { AlertTriangle, LinkIcon, CopyIcon } from 'lucide-react';
+import { AlertTriangle, Link as LinkIcon, Copy as CopyIcon } from '@/components/icons';
 import { ShareLinkAnchor } from '@/components/artifacts/share-link-anchor';
 import { toast } from "sonner";
 

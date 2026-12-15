@@ -8,7 +8,7 @@
  * tiny per-field pending/error wrapper around `save()` so each section isn't
  * repeating the same try/catch/toast.
  */
-import { RotateCcw } from "lucide-react";
+import { RotateCcw } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

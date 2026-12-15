@@ -14,7 +14,7 @@
  */
 
 import { useMutation, useQuery } from "@apollo/client";
-import { Loader2, Sparkles, Trash2 } from "lucide-react";
+import { Loader2, Sparkles, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

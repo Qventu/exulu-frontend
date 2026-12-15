@@ -18,7 +18,7 @@
 
 import { useMutation } from "@apollo/client";
 import type { ChatAddToolApproveResponseFunction, DynamicToolUIPart } from "ai";
-import { BookOpen, Check, ExternalLink, Loader2, RefreshCw } from "lucide-react";
+import { BookOpen, Check, ExternalLink, Loader2, RefreshCw } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

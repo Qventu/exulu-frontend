@@ -19,7 +19,7 @@
  * stealing focus; the spinner is aria-hidden because the text is the name.
  */
 
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

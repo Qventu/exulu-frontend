@@ -26,8 +26,8 @@ import {
   MessageSquare,
   FileText,
   ChevronRight,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import {
@@ -63,7 +63,7 @@ const CATEGORY_ALL = "__all__";
 type MobileStep = "categories" | "list" | "detail";
 
 // Map first tag to an icon
-function promptIcon(tags?: string[]): LucideIcon {
+function promptIcon(tags?: string[]): AppIcon {
   const tag = tags?.[0]?.toLowerCase() ?? "";
   if (tag.includes("support") || tag.includes("ticket")) return MessageSquare;
   if (tag.includes("engineer") || tag.includes("code") || tag.includes("tech"))

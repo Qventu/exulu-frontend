@@ -9,7 +9,7 @@
  * dozen tools no longer renders eighty cards.
  */
 
-import { BookOpen, Layers, Network, Plus, X } from "lucide-react";
+import { BookOpen, Layers, Network, Plus, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

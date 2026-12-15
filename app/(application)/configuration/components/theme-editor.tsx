@@ -20,7 +20,7 @@
  * per region), so the list renders in flow; no nested ScrollArea.
  */
 
-import { AlertTriangle, RotateCcw } from "lucide-react";
+import { AlertTriangle, RotateCcw } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

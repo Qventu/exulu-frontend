@@ -11,11 +11,8 @@
  * explicitly via `useReducedMotion`, plus `motion-reduce:` for the CSS hover
  * transition.
  *
- * The indicator is the sidebar's ONLY purple (philosophy anti-pattern #5):
- * a `w-[3px] h-4 rounded-full bg-primary` bar flush to the sidebar's left
- * edge, vertically centered on the active item, travelling between items on
- * navigation via the shared Framer Motion `layoutId="nav-spine"`. The icon
- * stays neutral — it inherits the text color, never the accent.
+ * The active icon shares the accent of the sliding left-edge indicator.
+ * Each destination icon plays once per deliberate hover, focus or touch.
  *
  * Mount contract: NavItem renders a `SidebarMenuItem` (<li>) — place it
  * inside a `SidebarMenu` (<ul>) whose container insets it exactly `px-2`
@@ -44,6 +41,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { activeEntryFor, type NavEntry } from "./nav-config";
+import { NavIcon } from "./nav-icon";
 
 export interface NavItemProps {
   /** The nav-config row to render — label, icon and route all derive from it. */
@@ -69,12 +67,68 @@ export interface NavItemProps {
   className?: string;
 }
 
+const motionPreference = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+function useIconMotion() {
+  const [playing, setPlaying] = React.useState(false);
+  const [touching, setTouching] = React.useState(false);
+  const hoverIntent = React.useRef<number | undefined>(undefined);
+  const cancelHover = React.useCallback(() => {
+    window.clearTimeout(hoverIntent.current);
+  }, []);
+  React.useEffect(() => cancelHover, [cancelHover]);
+
+  const play = () => {
+    if (!motionPreference()?.matches) setPlaying(true);
+  };
+  const finish = () => setPlaying(false);
+
+  // Switching to reduced motion cancels CSS animations without animationend.
+  // Clear the trigger so switching back cannot replay an old interaction.
+  React.useEffect(() => {
+    if (!playing) return;
+    const preference = motionPreference();
+    preference?.addEventListener("change", finish);
+    return () => preference?.removeEventListener("change", finish);
+  }, [playing]);
+
+  return {
+    finish,
+    triggers: {
+      // Skip rows crossed on the way to a destination. Once started, let the
+      // gesture finish even if the pointer or focus moves on.
+      "data-playing": playing || undefined,
+      onPointerEnter: (event: React.PointerEvent) => {
+        if (event.pointerType === "touch" || playing) return;
+        cancelHover();
+        hoverIntent.current = window.setTimeout(play, 65);
+      },
+      onPointerLeave: cancelHover,
+      onFocus: (event: React.FocusEvent) => {
+        if (event.currentTarget.matches(":focus-visible")) {
+          cancelHover();
+          play();
+        }
+      },
+      // Touch browsers can defer :active until release, when the drawer closes.
+      "data-touching": touching || undefined,
+      onPointerDown: (event: React.PointerEvent) => {
+        if (event.pointerType === "touch") setTouching(true);
+      },
+      onPointerCancel: () => setTouching(false),
+      onPointerUp: () => setTouching(false),
+    },
+  };
+}
+
 const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
   ({ entry, shortcut, onSelect, badge, className }, ref) => {
     const t = useTranslations();
     const pathname = usePathname();
     const { state, isMobile } = useSidebar();
     const reducedMotion = useReducedMotion() ?? false;
+    const iconMotion = useIconMotion();
 
     const label = t(entry.i18nKey);
     const badgeCount =
@@ -84,7 +138,6 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
           : String(badge)
         : null;
     const ariaLabel = badgeCount ? `${label} (${badgeCount})` : label;
-    const Icon = entry.icon;
 
     // Active matching: first-segment equality + alias list, owned by
     // nav-config (rendering rule §1.3 #4 — never substring matching).
@@ -108,14 +161,14 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
       "motion-reduce:transition-none",
       // Focus: standard ring-offset pattern — keyboard parity with hover.
       "ring-offset-sidebar focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:ring-offset-2",
-      // Active (§2): quiet fill + weight; the indicator carries the purple.
+      // Active (§2): quiet fill + weight; the icon and indicator share the accent.
       isActive && "bg-sidebar-accent font-medium text-foreground",
       className,
     );
 
     const itemContent = (
       <>
-        <Icon aria-hidden="true" className="size-4 shrink-0" />
+        <NavIcon entry={entry} active={isActive} onFinish={iconMotion.finish} />
         <AnimatePresence initial={false}>
           {!isRail ? (
             <motion.span
@@ -153,6 +206,7 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
       "aria-label": ariaLabel,
       "data-sidebar": "menu-button",
       "data-active": isActive,
+      ...iconMotion.triggers,
       className: itemClassName,
     } as const;
 

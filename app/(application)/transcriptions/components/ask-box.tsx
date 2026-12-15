@@ -23,7 +23,7 @@
  * shape drift just falls back to "attach only" rather than crashing.
  */
 import { useQuery } from "@apollo/client";
-import { Bot, ChevronsUpDown, Send } from "lucide-react";
+import { AgentIcon, ChevronsUpDown, Send } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as React from "react";
@@ -180,7 +180,7 @@ export function AskBox({ itemId, suggestions }: AskBoxProps) {
             type="button"
             className="inline-flex h-8 max-md:h-11 min-w-0 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-muted-foreground hover:bg-muted"
           >
-            <Bot aria-hidden="true" className="size-3.5 shrink-0" />
+            <AgentIcon aria-hidden="true" className="size-3.5 shrink-0" />
             <span className="max-w-32 truncate">
               {selectedAgent?.name ?? t("askBox.chooseAgent")}
             </span>

@@ -17,7 +17,7 @@
  * (opens the detail panel, like a row); the star is a sibling, never nested.
  */
 
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -26,7 +26,7 @@ import { StatusDot } from "@/components/primitives/status-dot";
 import { cn } from "@/lib/utils";
 import type { Agent } from "@/types/models/agent";
 
-import { AgentAvatar } from "./agent-row";
+import { AgentAvatar } from "@/components/agent-avatar";
 
 interface AgentFavouriteCardProps {
   agent: Agent;
@@ -58,11 +58,7 @@ function AgentFavouriteCard({
         aria-current={selected || undefined}
         className="flex min-w-0 flex-1 items-start gap-3 text-left after:absolute after:inset-0 after:rounded-md focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring focus-visible:after:ring-offset-2"
       >
-        <AgentAvatar
-          agent={agent}
-          className="size-10"
-          monogramClassName="text-base"
-        />
+        <AgentAvatar agent={agent} className="size-10" />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium text-foreground">
             {agent.name}

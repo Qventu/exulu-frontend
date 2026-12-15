@@ -9,7 +9,7 @@
  * verify token exists only in `verifyToken` state while its dialog is open.
  */
 
-import { Check, Copy, Loader2, X } from "lucide-react";
+import { Check, Copy, Loader2, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

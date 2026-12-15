@@ -16,7 +16,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Check, ChevronsUpDown, X, Plus } from "lucide-react";
+import { Check, ChevronsUpDown, X, Plus } from "@/components/icons";
 import { cn } from "@/lib/utils";
 import { useUniquePromptTags } from "@/hooks/use-prompts";
 

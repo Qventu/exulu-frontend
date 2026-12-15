@@ -18,14 +18,14 @@ import {
   Activity,
   MessageSquare,
   Copy,
-  Bot,
+  AgentIcon,
   User,
   Calendar,
   Clock,
   ThumbsUp,
   FolderMinus,
-  EyeIcon,
-} from "lucide-react";
+  Eye as EyeIcon,
+} from "@/components/icons";
 import { checkPromptWriteAccess } from "@/lib/prompts/check-prompt-access";
 import { extractVariables } from "@/lib/prompts/extract-variables";
 import { useDeletePrompt, useTogglePromptFavorite, useUpdatePrompt } from "@/hooks/use-prompts";
@@ -171,6 +171,7 @@ export function PromptCard({ prompt, user, onUpdate, currentFolder, minimal = fa
                   disabled={isFavoriting}
                 >
                   <ThumbsUp
+                    weight={isFavorited ? "fill" : "regular"}
                     className={`h-5 w-5 transition-all ${isFavoriting ? "animate-pulse" : ""
                       } ${isFavorited ? "fill-yellow-400 text-yellow-400" : ""}`}
                   />
@@ -240,7 +241,7 @@ export function PromptCard({ prompt, user, onUpdate, currentFolder, minimal = fa
                         variant="default"
                         className="text-xs font-medium bg-primary/15 text-primary hover:bg-primary/25 border-primary/20 px-2.5 py-1"
                       >
-                        <Bot className="h-3 w-3 mr-1" />
+                        <AgentIcon className="h-3 w-3 mr-1" />
                         {name}
                       </Badge>
                     ))}

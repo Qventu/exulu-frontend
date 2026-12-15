@@ -6,7 +6,7 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { Response } from '@/components/ai-elements/response';
-import { CopyIcon, DownloadIcon, InfoIcon } from "lucide-react";
+import { Copy as CopyIcon, Download as DownloadIcon, Info as InfoIcon } from "@/components/icons";
 
 const LARGE_TEXT_THRESHOLD = 50000; // Characters threshold for automatic download
 

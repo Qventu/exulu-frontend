@@ -1,7 +1,7 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { Loader2, Shield, Users, Workflow, Variable, Bot, CodeSquare, Brain, Wallet } from "lucide-react"
+import { Loader2, Shield, Users, Workflow, Variable, AgentIcon, CodeSquare, Brain, Wallet } from "@/components/icons"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -26,7 +26,7 @@ const PERMISSION_AREAS = [
     {
         key: "agents" as const,
         label: "Agents",
-        icon: Bot,
+        icon: AgentIcon,
         description: "AI agents and their configurations"
     },
     {

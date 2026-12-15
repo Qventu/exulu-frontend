@@ -10,7 +10,7 @@
  * quietly when a segment's value is null (pre-backfill rows), an access
  * indicator, and one action button (Review / Open) linking to `row.href`.
  */
-import { Lock, Mic, Users, Video, FileAudio } from "lucide-react";
+import { Lock, Mic, Users, Video, FileAudio } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

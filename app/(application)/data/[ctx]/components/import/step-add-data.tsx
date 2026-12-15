@@ -6,7 +6,7 @@ import {
   FileSpreadsheet,
   Loader2,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

@@ -12,7 +12,7 @@
  * section's summary line — `embedderConfigured` in particular — is correct
  * even while this section is closed.
  */
-import { CheckCircle2, Loader2, XCircle } from "lucide-react";
+import { CheckCircle2, Loader2, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as React from "react";

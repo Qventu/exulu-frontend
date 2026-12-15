@@ -1,9 +1,9 @@
 "use client";
 
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import AgentVisual from "@/components/lottie";
+import { AgentAvatar } from "@/components/agent-avatar";
 import { Button } from "@/components/ui/button";
 import { ConfigContext } from "@/components/shell/config-context";
 import UppyDashboard, { FileDataCard } from "@/components/primitives/file-picker";
@@ -16,7 +16,12 @@ export function AppearanceSection({ agent, editor }: EditorSectionProps) {
   const configContext = React.useContext(ConfigContext);
   const [generatorOpen, setGeneratorOpen] = React.useState(false);
 
-  const initial = (agent.name ?? "A").charAt(0).toUpperCase();
+  const preview = {
+    ...agent,
+    image: editor.image,
+    animation_idle: editor.animationIdle,
+    animation_responding: editor.animationResponding,
+  };
 
   return (
     <section id="appearance" className="scroll-mt-20 space-y-4">
@@ -31,20 +36,7 @@ export function AppearanceSection({ agent, editor }: EditorSectionProps) {
 
       <div className="space-y-3 rounded-lg border p-4">
         <div className="flex items-center gap-4">
-          <div className="size-20 shrink-0 overflow-hidden rounded-lg bg-muted">
-            {editor.image ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={editor.image}
-                alt={agent.name ?? ""}
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <div className="flex h-full w-full items-center justify-center text-3xl font-bold text-muted-foreground">
-                {initial}
-              </div>
-            )}
-          </div>
+          <AgentAvatar agent={preview} className="size-20 rounded-lg" />
           <div className="space-y-1">
             <p className="text-sm font-medium">
               {t("editor.appearance.avatarTitle")}
@@ -97,12 +89,7 @@ export function AppearanceSection({ agent, editor }: EditorSectionProps) {
                     {t("editor.appearance.preview")}
                   </p>
                   <div className="mx-auto size-12">
-                    <AgentVisual
-                      agent={
-                        { ...agent, animation_idle: editor.animationIdle } as any
-                      }
-                      status="ready"
-                    />
+                    <AgentAvatar agent={{ ...preview, image: undefined }} status="ready" className="size-full" />
                   </div>
                 </div>
               )}
@@ -137,15 +124,7 @@ export function AppearanceSection({ agent, editor }: EditorSectionProps) {
                     {t("editor.appearance.preview")}
                   </p>
                   <div className="mx-auto size-12">
-                    <AgentVisual
-                      agent={
-                        {
-                          ...agent,
-                          animation_responding: editor.animationResponding,
-                        } as any
-                      }
-                      status="streaming"
-                    />
+                    <AgentAvatar agent={{ ...preview, image: undefined }} status="streaming" className="size-full" />
                   </div>
                 </div>
               )}

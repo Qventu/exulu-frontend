@@ -11,7 +11,7 @@
  * recording regardless of the URL.
  */
 import { useMutation } from "@apollo/client";
-import { FileAudio, MoreHorizontal, Plus } from "lucide-react";
+import { FileAudio, MoreHorizontal, Plus } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";

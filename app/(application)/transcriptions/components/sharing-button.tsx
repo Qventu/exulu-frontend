@@ -10,7 +10,7 @@
  * button that reads like the rest of the header, and shows the current mode
  * the way read mode's chip does.
  */
-import { Share2 } from "lucide-react";
+import { Share2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

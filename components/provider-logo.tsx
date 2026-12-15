@@ -1,6 +1,6 @@
 "use client";
 
-import { Globe, Sparkles } from "lucide-react";
+import { Globe, Sparkles } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
 type ProviderLogoProps = {

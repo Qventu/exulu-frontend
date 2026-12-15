@@ -1,6 +1,6 @@
 "use client";
 
-import { Layers, MessageSquareText, X } from "lucide-react";
+import { Layers, MessageSquare, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { createPortal } from "react-dom";
@@ -40,7 +40,7 @@ export const EdgeHandle = React.forwardRef<HTMLButtonElement, EdgeHandleProps>(
     // trigger stays in the header for sheets and the empty setup state.
     const onEdge = desktop && count > 0;
     const chat = panel === "chat";
-    const Icon = chat ? MessageSquareText : Layers;
+    const Icon = chat ? MessageSquare : Layers;
     const caption = chat ? t("navigation.chat") : t("artifacts.chatArtifacts");
 
     const cancelTimer = () => clearTimeout(timer.current);

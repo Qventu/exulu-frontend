@@ -15,7 +15,7 @@
  * natural place to render them (replaces the killed Overview section).
  */
 
-import { Pencil, Eye, Sparkles } from "lucide-react";
+import { Pencil, Eye, Sparkles } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import type { UIMessage } from "ai";

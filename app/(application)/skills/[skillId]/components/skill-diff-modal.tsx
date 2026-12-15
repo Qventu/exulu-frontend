@@ -29,7 +29,7 @@ import {
   FilePlus,
   GitCompare,
   Loader2,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import ReactDiffViewer, { DiffMethod } from "react-diff-viewer-continued";

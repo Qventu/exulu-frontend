@@ -39,7 +39,7 @@ import {
   Loader2,
   XCircle,
   Zap,
-} from "lucide-react";
+} from "@/components/icons";
 import { useLocale, useTranslations } from "next-intl";
 import { toast } from "sonner";
 

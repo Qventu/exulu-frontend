@@ -37,19 +37,19 @@
 
 import { Dashboard } from "@uppy/react";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
   Download,
   File,
   FilePlus,
   FileText,
   FileWarning,
-  ImageIcon,
+  Image as ImageIcon,
   Link2,
-  LoaderIcon,
-  PlusIcon,
+  Loader as LoaderIcon,
+  Plus as PlusIcon,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { ShareArtifactDialog } from "@/components/artifacts/share-artifact-dialog";
 import { useTranslations } from "next-intl";
 import { useTheme } from "next-themes";
@@ -90,10 +90,13 @@ import {
   type S3FileListOutput,
   type S3ObjectOutput,
 } from "@/lib/api/files";
+import { getPresignedUrl } from "@/lib/api/signed-url";
 import { cn } from "@/lib/utils";
 import { allFileTypes } from "@/types/models/agent";
 
 import { ConfirmDialog } from "./confirm-dialog";
+
+export { getPresignedUrl };
 
 import { DoubleArrowLeftIcon } from "@radix-ui/react-icons";
 import "@uppy/core/dist/style.min.css";
@@ -206,32 +209,6 @@ export function FileDataCard({ s3key, children }: FileDataCardProps) {
       </CardContent>
     </Card>
   );
-}
-
-/* ============================================================
- * getPresignedUrl — module-cached 60s presigned URL helper.
- * ============================================================ */
-
-const signedUrlCache: Record<
-  string,
-  { url: string; expiresAt: number }
-> = {};
-
-export async function getPresignedUrl(fileKey: string): Promise<string> {
-  if (signedUrlCache[fileKey]) {
-    if (signedUrlCache[fileKey].expiresAt < Date.now()) {
-      delete signedUrlCache[fileKey];
-    } else {
-      return signedUrlCache[fileKey].url;
-    }
-  }
-  const response = await filesApi.download(fileKey);
-  const json = await response.json();
-  signedUrlCache[fileKey] = {
-    url: json.url,
-    expiresAt: Date.now() + 60 * 1000,
-  };
-  return json.url;
 }
 
 /* ============================================================

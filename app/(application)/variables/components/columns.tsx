@@ -19,7 +19,7 @@
  */
 
 import { ColumnDef } from "@tanstack/react-table";
-import { Lock, Unlock } from "lucide-react";
+import { Lock, Unlock } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

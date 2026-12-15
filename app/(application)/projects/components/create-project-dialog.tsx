@@ -13,7 +13,7 @@
  */
 
 import { useMutation } from "@apollo/client";
-import { ChevronRight, Loader2, Lock } from "lucide-react";
+import { ChevronRight, Loader2, Lock } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";

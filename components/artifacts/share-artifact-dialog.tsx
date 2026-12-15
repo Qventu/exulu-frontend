@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useContext } from "react";
 import { toast } from "sonner";
-import { Copy, Check, Trash2, ExternalLink, Plus } from "lucide-react";
+import { Copy, Check, Trash2, ExternalLink, Plus } from "@/components/icons";
 
 import {
   Dialog,

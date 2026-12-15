@@ -47,7 +47,7 @@ import {
   MoreHorizontal,
   RefreshCw,
   Sparkles,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as React from "react";

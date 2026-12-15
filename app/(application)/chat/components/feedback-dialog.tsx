@@ -18,7 +18,7 @@
 
 import { useMutation } from "@apollo/client";
 import type { UIMessage } from "ai";
-import { AlertTriangle, FileText, Loader2 } from "lucide-react";
+import { AlertTriangle, FileText, Loader2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useContext, useMemo, useState } from "react";
 import { toast } from "sonner";

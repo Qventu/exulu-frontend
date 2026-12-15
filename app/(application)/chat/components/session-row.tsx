@@ -20,7 +20,7 @@
  * app/(application)/chat/[agent]/chat-sessions.tsx.
  */
 
-import { PenLine, Pin, PinOff, Trash2 } from "lucide-react";
+import { PenLine, Pin, PinOff, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";

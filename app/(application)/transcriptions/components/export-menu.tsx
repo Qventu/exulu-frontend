@@ -41,7 +41,7 @@
  * a clipboard permission denial — collapses to one generic toast per action
  * rather than speculating about which one happened.
  */
-import { ChevronDown } from "lucide-react";
+import { ChevronDown } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

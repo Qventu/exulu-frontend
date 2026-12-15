@@ -13,7 +13,7 @@
  * All copy is i18n; diff colors and version-picker labels unchanged.
  */
 
-import { ArrowRight, GitCompare } from "lucide-react";
+import { ArrowRight, GitCompare } from "@/components/icons";
 import { useTheme } from "next-themes";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";

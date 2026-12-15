@@ -18,7 +18,7 @@
 
 import { useEffect, useState } from "react";
 import { useMutation, useQuery } from "@apollo/client";
-import { ChevronDown, Loader2 } from "lucide-react";
+import { ChevronDown, Loader2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 

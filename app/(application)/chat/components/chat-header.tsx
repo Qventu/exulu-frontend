@@ -9,7 +9,7 @@
  * Layout: h-12 border-b px-4. Order (binding contract):
  *   AppNavTrigger (leftmost, self-hides ≥md — navigation.md §5.3: left = app
  *   nav, in-page History icon = chat history) · History trigger
- *   (useChatShell().toggleHistory()) · AgentVisual size-6 + agent name (item
+ *   (useChatShell().toggleHistory()) · AgentAvatar size-6 + agent name (item
  *   10) · "/" · session title with inline rename (item 14 header entry) ·
  *   usage chip (item 27; text-warning ≥80%) · model-override badge (item 26
  *   trust rule) · budget chip ≥80% (item 73 chip half) · spacer · files chip
@@ -34,13 +34,13 @@ import {
   Share2,
   Trash2,
   X,
-} from "lucide-react";
+} from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { UserContext } from "@/app/(application)/authenticated";
-import AgentVisual from "@/components/lottie";
+import { AgentAvatar } from "@/components/agent-avatar";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import {
   OverflowMenu,
@@ -295,7 +295,7 @@ export function ChatHeader({ controller, artifactAction }: ChatHeaderProps) {
             chip) can together exceed it in a narrow host, and without the
             clip they painted over the chips on the right. */}
         <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
-          <AgentVisual
+          <AgentAvatar
             agent={agent}
             status={controller.status}
             className="size-6 shrink-0"

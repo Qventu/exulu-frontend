@@ -18,7 +18,7 @@
 import React, { useState, useCallback, useContext, useMemo } from "react";
 import { useMutation } from "@apollo/client";
 import { useTranslations } from "next-intl";
-import { ChevronDown, Tag, Database } from "lucide-react";
+import { ChevronDown, Tag, Database } from "@/components/icons";
 import { toast } from "sonner";
 
 import { UserContext } from "@/app/(application)/authenticated";

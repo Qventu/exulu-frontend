@@ -23,7 +23,7 @@
  *   sanctioned non-token color, mirroring SessionItemBadge's amber.
  */
 
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
@@ -65,6 +65,7 @@ const FavoriteToggle = React.forwardRef<HTMLButtonElement, FavoriteToggleProps>(
               }}
             >
               <Star
+                weight={pressed ? "fill" : "regular"}
                 aria-hidden="true"
                 // Remount on state change so the pop replays per toggle.
                 key={pressed ? "on" : "off"}

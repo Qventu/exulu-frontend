@@ -15,7 +15,7 @@
  * close-out path, and one a remount can pick up where the last mount left off.
  */
 import { useMutation } from "@apollo/client";
-import { ChevronRight, Loader2, Mic, Square } from "lucide-react";
+import { ChevronRight, Loader2, Mic, Square } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { usePathname } from "next/navigation";
 import * as React from "react";

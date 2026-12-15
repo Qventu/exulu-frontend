@@ -9,7 +9,7 @@
  * (preserves the same type-to-confirm UX the list page uses).
  */
 
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

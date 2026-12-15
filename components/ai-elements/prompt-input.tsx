@@ -37,15 +37,15 @@ import {
 import { cn } from "@/lib/utils";
 import type { ChatStatus, FileUIPart } from "ai";
 import {
-  CornerDownLeftIcon,
-  ImageIcon,
-  Loader2Icon,
-  MicIcon,
-  PaperclipIcon,
-  PlusIcon,
-  SquareIcon,
-  XIcon,
-} from "lucide-react";
+  CornerDownLeft as CornerDownLeftIcon,
+  Image as ImageIcon,
+  Loader2 as Loader2Icon,
+  Mic as MicIcon,
+  Paperclip as PaperclipIcon,
+  Plus as PlusIcon,
+  Square as SquareIcon,
+  X as XIcon,
+} from "@/components/icons";
 import { nanoid } from "nanoid";
 import {
   type ChangeEvent,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@apollo/client";
-import { AlertCircle, Cpu, Info } from "lucide-react";
+import { AlertCircle, Cpu, Info } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

@@ -31,7 +31,7 @@ import {
   ChevronsLeft,
   ChevronsRight,
   ChevronsUpDown,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { Button } from "@/components/ui/button";

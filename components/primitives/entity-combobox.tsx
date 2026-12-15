@@ -24,7 +24,7 @@
  * mirrors the placeholder + selected label; cmdk handles arrow / enter / escape.
  */
 
-import { Check, ChevronsUpDown, Loader2, X } from "lucide-react";
+import { Check, ChevronsUpDown, Loader2, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

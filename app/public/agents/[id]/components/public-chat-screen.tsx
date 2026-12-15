@@ -36,7 +36,7 @@
  */
 
 import type { UIMessage } from "ai";
-import { LogOut, PanelLeft } from "lucide-react";
+import { LogOut, PanelLeft } from "@/components/icons";
 import { signOut } from "next-auth/react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -53,6 +53,7 @@ import { useKeyboardInset } from "@/hooks/use-keyboard-inset";
 import type { PublicAgentMeta } from "@/lib/api/public-agents";
 import type { AgentSession } from "@/types/models/agent-session";
 import type { Agent } from "@/types/models/agent";
+import { AgentAvatar, publicPortrait } from "@/components/agent-avatar";
 
 import { PublicApolloProvider } from "./public-apollo-provider";
 import { PublicChatShell } from "./public-chat-shell";
@@ -68,13 +69,13 @@ function toAgent(meta: PublicAgentMeta, animations?: AnimationUrls): Agent {
     id: meta.id,
     name: meta.name,
     description: meta.description,
-    image: meta.image ?? undefined,
+    image: publicPortrait(meta.image),
     welcomemessage: meta.welcomemessage,
     welcomemessage_translations: meta.welcomemessage_translations,
     slug: meta.slug,
     // Absolute URLs, not storage keys: AgentVisual resolves a key through an
     // authenticated presigned-URL endpoint, which a guest cannot call, so it
-    // would fall back to the bundled default sphere. These point at the public
+    // would fall back to a generic icon. These point at the public
     // /public-agents/:id/animation/:kind route instead and are built
     // server-side, where the backend base URL is available.
     animation_idle: animations?.idle,
@@ -164,14 +165,7 @@ function PublicChatBody({
       >
         <header className="flex h-12 shrink-0 items-center gap-3 border-b bg-background px-4">
           {authenticated ? <MobileHistoryTrigger /> : null}
-          {agent.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              src={agent.image}
-              alt=""
-              className="size-7 rounded-full object-cover"
-            />
-          ) : null}
+          <AgentAvatar agent={agent} className="size-7" />
           <p className="min-w-0 truncate text-sm font-medium">{agent.name}</p>
           <div className="ml-auto flex items-center gap-1">
             {/* Guests have no account to hold a language preference, so this

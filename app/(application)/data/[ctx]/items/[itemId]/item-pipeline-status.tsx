@@ -15,7 +15,7 @@
  * so its done-state flips the moment a job completes.
  */
 
-import { Check, Circle, Loader2, RefreshCw, Sparkles, Zap } from "lucide-react";
+import { Check, Circle, Loader2, RefreshCw, Sparkles, Zap } from "@/components/icons";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";

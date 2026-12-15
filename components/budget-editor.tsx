@@ -20,7 +20,7 @@
  */
 
 import { format } from "date-fns"
-import { CalendarIcon, Loader2, Trash2, Wallet } from "lucide-react"
+import { Calendar as CalendarIcon, Loader2, Trash2, Wallet } from "@/components/icons"
 import { useTranslations } from "next-intl"
 import { useState } from "react"
 import { toast } from "sonner"

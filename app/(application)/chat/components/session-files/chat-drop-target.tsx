@@ -25,7 +25,7 @@
  * overlay is pointer-events-none, so it never steals its own drop.
  */
 
-import { FolderOpen, Loader2, Upload } from "lucide-react";
+import { FolderOpen, Loader2, Upload } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

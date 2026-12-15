@@ -271,6 +271,7 @@ export const GET_PROJECT_AGENTS = gql`
         description
         modelName
         image
+        category
         animation_idle
         animation_responding
       }

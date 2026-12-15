@@ -18,7 +18,7 @@
  * has the link sees the new file on their next load.
  */
 
-import { FileUp, X } from "lucide-react";
+import { FileUp, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

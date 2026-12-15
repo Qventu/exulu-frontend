@@ -23,8 +23,8 @@ import {
   Lock,
   Shield,
   Users,
-  type LucideIcon,
-} from "lucide-react";
+  type AppIcon,
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -33,7 +33,7 @@ import { cn } from "@/lib/utils";
 import type { SkillRightsMode } from "../types";
 
 interface IconMap {
-  icon: LucideIcon;
+  icon: AppIcon;
   /** i18n key under `skills.access.*`. */
   labelKey: string;
 }

@@ -21,7 +21,7 @@
  * - The avatar (UserMenu) anchors the top-right, opening downward.
  */
 
-import { PanelLeft, Search } from "lucide-react";
+import { PanelLeft, Search } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

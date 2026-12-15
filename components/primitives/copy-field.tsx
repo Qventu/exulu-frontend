@@ -14,7 +14,7 @@
  * the copy affordance is always visible — never hover-revealed (T7).
  */
 
-import { Eye, EyeOff } from "lucide-react";
+import { Eye, EyeOff } from "@/components/icons";
 import * as React from "react";
 import { useTranslations } from "next-intl";
 

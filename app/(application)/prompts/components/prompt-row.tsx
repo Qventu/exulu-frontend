@@ -20,7 +20,7 @@
  * accent marks the active state, per philosophy §4").
  */
 
-import { Star } from "lucide-react";
+import { Star } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -75,6 +75,7 @@ export function PromptRow({
             </span>
             {isFavorited ? (
               <Star
+                weight="fill"
                 aria-label={t("favorited")}
                 className="size-3 shrink-0 fill-yellow-400 text-yellow-400 dark:fill-yellow-500 dark:text-yellow-500"
               />

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ChatAddToolApproveResponseFunction, DynamicToolUIPart } from "ai";
-import { Bookmark } from "lucide-react";
+import { Bookmark } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

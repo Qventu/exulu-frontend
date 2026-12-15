@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, ChevronRight, ExternalLink, PanelRightOpen, RotateCw } from "lucide-react";
+import { Check, ChevronRight, ExternalLink, PanelRightOpen, RotateCw } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

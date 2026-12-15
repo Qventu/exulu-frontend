@@ -2,7 +2,7 @@
 
 import { useApolloClient, useMutation } from "@apollo/client";
 import type { ColumnDef } from "@tanstack/react-table";
-import { Bookmark, Globe, Lock, Users } from "lucide-react";
+import { Bookmark, Globe, Lock, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as React from "react";

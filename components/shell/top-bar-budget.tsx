@@ -16,7 +16,7 @@
  * usage view.
  */
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/components/icons";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";

@@ -16,7 +16,7 @@
  * built here so the extraction happens once (codebase-structure §4 Wave 1).
  */
 
-import { CircleAlert } from "lucide-react";
+import { CircleAlert } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

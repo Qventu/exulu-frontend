@@ -29,7 +29,7 @@ import {
   PenLine,
   Plus,
   Search,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -324,7 +324,7 @@ export function HistoryRail({
             {groups.map(({ key, rows }) => (
               <section key={key} aria-label={t(`history.${key}`)}>
                 <h3 className="flex items-center gap-1.5 px-1 pb-1 pt-2 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                  {key === "pinned" && <Pin aria-hidden className="size-3" />}
+                  {key === "pinned" && <Pin weight="fill" aria-hidden className="size-3.5 text-primary dark:text-violet-300" />}
                   {t(`history.${key}`)}
                 </h3>
                 <ul className="flex flex-col gap-0.5">

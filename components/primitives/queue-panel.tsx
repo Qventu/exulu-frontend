@@ -25,15 +25,15 @@
 import { useMutation, useQuery } from "@apollo/client";
 import { format } from "date-fns";
 import {
-  ChevronLeftIcon,
-  ChevronRightIcon,
+  ChevronLeft as ChevronLeftIcon,
+  ChevronRight as ChevronRightIcon,
   Droplet,
   Loader2,
   Pause,
   Play,
   RefreshCcw,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

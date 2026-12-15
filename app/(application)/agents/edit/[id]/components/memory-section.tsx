@@ -12,7 +12,7 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { Bookmark, Check, ChevronsUpDown, TriangleAlert } from "lucide-react";
+import { Bookmark, Check, ChevronsUpDown, TriangleAlert } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";

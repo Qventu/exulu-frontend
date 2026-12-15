@@ -14,7 +14,7 @@
  * jump to the Items tab.
  */
 
-import { AlertTriangle, ArrowRight } from "lucide-react";
+import { AlertTriangle, ArrowRight } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

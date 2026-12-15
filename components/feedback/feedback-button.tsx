@@ -1,7 +1,7 @@
 "use client";
 
 import { useContext, useState } from "react";
-import { MessageSquarePlus } from "lucide-react";
+import { MessageSquarePlus } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { ConfigContext } from "@/components/shell/config-context";

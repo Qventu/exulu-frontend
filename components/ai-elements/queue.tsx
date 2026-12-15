@@ -8,7 +8,7 @@ import {
 } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import { ChevronDownIcon, PaperclipIcon } from "lucide-react";
+import { ChevronDown as ChevronDownIcon, Paperclip as PaperclipIcon } from "@/components/icons";
 import type { ComponentProps } from "react";
 
 export type QueueMessagePart = {

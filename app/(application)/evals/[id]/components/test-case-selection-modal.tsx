@@ -8,7 +8,7 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 

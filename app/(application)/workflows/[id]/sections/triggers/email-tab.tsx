@@ -20,7 +20,7 @@
 
 import { useMutation, useQuery } from "@apollo/client";
 import { formatDistanceToNow } from "date-fns";
-import { Plus, Trash2, X } from "lucide-react";
+import { Plus, Trash2, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

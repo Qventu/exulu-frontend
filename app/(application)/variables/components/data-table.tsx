@@ -38,7 +38,7 @@ import {
   useReactTable,
   type VisibilityState,
 } from "@tanstack/react-table";
-import { AlertTriangle, Lock, Plus, Trash2, Unlock } from "lucide-react";
+import { AlertTriangle, Lock, Plus, Trash2, Unlock } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import * as React from "react";

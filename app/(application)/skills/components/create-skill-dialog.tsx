@@ -20,7 +20,7 @@
  *   failed extract so the user can retry from the editor.
  */
 
-import { FileArchive, Loader2, Plus, Sparkles, Upload } from "lucide-react";
+import { FileArchive, Loader2, Plus, Sparkles, Upload } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

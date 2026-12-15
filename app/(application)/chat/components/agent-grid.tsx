@@ -21,12 +21,12 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { Search, Star } from "lucide-react";
+import { Search, Star } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import AgentVisual from "@/components/lottie";
+import { AgentAvatar } from "@/components/agent-avatar";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Toolbar } from "@/components/primitives/toolbar";
 import { Badge } from "@/components/ui/badge";
@@ -61,9 +61,7 @@ function AgentCard({
         className="min-h-11 min-w-0 flex-1 rounded-lg p-4 text-left transition-colors duration-150 hover:border-primary/50 hover:bg-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
       >
         <div className="flex items-start gap-3">
-          <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted">
-            <AgentVisual agent={agent} status="ready" className="size-12" />
-          </div>
+          <AgentAvatar agent={agent} className="size-12" />
           <div className="min-w-0 flex-1 space-y-1">
             <div className="flex items-center gap-2">
               <p className="truncate font-medium">{agent.name}</p>

@@ -8,7 +8,7 @@
  * Warning/amber tones only (no violet — design rule).
  */
 
-import { Archive, Loader2, TriangleAlert, X } from "lucide-react";
+import { Archive, Loader2, TriangleAlert, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

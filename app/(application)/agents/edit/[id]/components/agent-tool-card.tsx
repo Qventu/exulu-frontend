@@ -18,13 +18,13 @@
 
 import {
   AlertCircle,
-  Bot,
+  AgentIcon,
   Info,
   Network,
   Settings,
   Sparkles,
   Wrench,
-} from "lucide-react";
+} from "@/components/icons";
 import * as React from "react";
 import { useTranslations } from "next-intl";
 
@@ -116,7 +116,7 @@ export function AgentToolCard({
         <div className="flex items-start gap-3">
           <div className={cn("shrink-0 rounded-md p-2", iconBg)}>
             {isAgent ? (
-              <Bot className={cn("size-4", iconColor)} />
+              <AgentIcon className={cn("size-4", iconColor)} />
             ) : (
               <Wrench className={cn("size-4", iconColor)} />
             )}
@@ -136,7 +136,7 @@ export function AgentToolCard({
                   >
                     {isAgent ? (
                       <>
-                        <Bot className="mr-1 size-3" />
+                        <AgentIcon className="mr-1 size-3" />
                         {t("editor.tools.typeAgent")}
                       </>
                     ) : (
@@ -288,7 +288,7 @@ export function AgentToolCard({
                           )}
                         >
                           {isAgent ? (
-                            <Bot className="size-5 text-primary" />
+                            <AgentIcon className="size-5 text-primary" />
                           ) : (
                             <Wrench className="size-5 text-muted-foreground" />
                           )}

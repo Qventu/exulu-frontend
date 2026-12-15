@@ -11,7 +11,7 @@
  * `tags: { contains }` jsonb filter on the list view.
  */
 
-import { Check, ChevronsUpDown, Plus, X } from "lucide-react";
+import { Check, ChevronsUpDown, Plus, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

@@ -11,10 +11,10 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
 import {
-  ChevronDownIcon,
-  ExternalLinkIcon,
-  MessageCircleIcon,
-} from "lucide-react";
+  ChevronDown as ChevronDownIcon,
+  ExternalLink as ExternalLinkIcon,
+  MessageCircle as MessageCircleIcon,
+} from "@/components/icons";
 import { type ComponentProps, createContext, useContext } from "react";
 
 const providers = {

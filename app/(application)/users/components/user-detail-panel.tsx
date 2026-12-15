@@ -16,7 +16,7 @@
  * so no SaveBar — that's reserved for the role/team forms.
  */
 
-import { Trash2 } from "lucide-react";
+import { Trash2 } from "@/components/icons";
 import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

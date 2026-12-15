@@ -16,7 +16,7 @@
  * shipped — budgets.md Fallback rule explicitly forbids client-side sieving).
  */
 
-import { Wallet } from "lucide-react";
+import { Wallet } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

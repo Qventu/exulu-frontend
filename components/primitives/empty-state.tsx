@@ -1,7 +1,7 @@
 "use client";
 
 import { cva, type VariantProps } from "class-variance-authority";
-import { CircleAlert, type LucideIcon } from "lucide-react";
+import { CircleAlert, type AppIcon } from "@/components/icons";
 import Link from "next/link";
 import * as React from "react";
 
@@ -51,7 +51,7 @@ export type EmptyStateAction =
 export interface EmptyStateProps
   extends Omit<React.HTMLAttributes<HTMLDivElement>, "title">,
     VariantProps<typeof emptyStateVariants> {
-  icon?: LucideIcon;
+  icon?: AppIcon;
   title: string;
   /** One sentence of value, `text-sm text-muted-foreground`. */
   description?: string;
@@ -95,6 +95,7 @@ const EmptyState = React.forwardRef<HTMLDivElement, EmptyStateProps>(
       >
         {Icon && (
           <Icon
+            weight="duotone"
             aria-hidden="true"
             className={cn(
               resolvedVariant === "quiet" ? "size-8" : "size-10",

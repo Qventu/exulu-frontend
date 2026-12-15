@@ -16,7 +16,7 @@
  * - 44px touch target (size-11, navigation.md §5.6) around a size-4 icon.
  */
 
-import { Menu } from "lucide-react";
+import { Menu } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

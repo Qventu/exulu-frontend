@@ -14,7 +14,7 @@
  */
 
 import { useMutation } from "@apollo/client";
-import { CheckCircle2, CircleSlash, Play, Wand2 } from "lucide-react";
+import { CheckCircle2, CircleSlash, Play, Wand2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

@@ -1,14 +1,14 @@
 "use client";
 
 import {
-  Bot,
+  AgentIcon,
   Folder,
   MessageSquare,
   Moon,
   PanelLeft,
   Sun,
   UserRound,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { Badge } from "@/components/ui/badge";
@@ -108,7 +108,7 @@ export function ThemePreview({
             >
               <MessageSquare className="size-4" />
             </span>
-            <Bot className="size-4" />
+            <AgentIcon className="size-4" />
             <Folder className="size-4" />
           </div>
           <div

@@ -11,7 +11,7 @@
  * Touch: default size renders the 40px icon button (responsive.md "Touch targets").
  */
 
-import { Check, Copy } from "lucide-react";
+import { Check, Copy } from "@/components/icons";
 import * as React from "react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";

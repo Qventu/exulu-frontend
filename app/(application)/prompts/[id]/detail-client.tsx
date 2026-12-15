@@ -16,7 +16,7 @@
  */
 
 import { useQuery } from "@apollo/client";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useContext, useMemo } from "react";

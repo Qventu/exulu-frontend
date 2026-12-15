@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { hasRight } from "@/lib/rights";
 import type { UserWithRole } from "@/types/models/user";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icons";
 
 import { VariableList } from "./components/variable-list";
 

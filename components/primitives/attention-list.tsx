@@ -15,7 +15,7 @@
  * row with a success check — "status is quiet until it isn't" (philosophy §4).
  */
 
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight } from "@/components/icons";
 import Link from "next/link";
 import * as React from "react";
 

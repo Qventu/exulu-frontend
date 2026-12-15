@@ -18,13 +18,13 @@
  */
 
 import { useMutation } from "@apollo/client";
-import { Bot, Loader2, Search } from "lucide-react";
+import { AgentIcon, Loader2, Search } from "@/components/icons";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
-import AgentVisual from "@/components/lottie";
+import { AgentAvatar } from "@/components/agent-avatar";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -36,7 +36,6 @@ import {
 import { EmptyState } from "@/components/primitives/empty-state";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { Agent } from "@/types/models/agent";
 
 import type { ProjectAgent } from "../hooks";
 import { CREATE_AGENT_SESSION } from "../queries";
@@ -166,13 +165,7 @@ export function NewSessionDialog({
                         className="size-5 animate-spin text-muted-foreground"
                       />
                     ) : (
-                      <AgentVisual
-                        // AgentVisual only reads the animation fields; the
-                        // narrowed selection (queries.ts) covers them.
-                        agent={agent as unknown as Agent}
-                        status="ready"
-                        className="size-12"
-                      />
+                      <AgentAvatar agent={agent} className="size-12" />
                     )}
                   </div>
                   <div className="min-w-0 flex-1 space-y-1">
@@ -194,7 +187,7 @@ export function NewSessionDialog({
           ) : (
             <EmptyState
               variant="quiet"
-              icon={Bot}
+              icon={AgentIcon}
               title={
                 search
                   ? tAgents("noAgentsFound")

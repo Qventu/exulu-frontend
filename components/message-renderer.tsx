@@ -8,7 +8,7 @@ import { Message, MessageContent } from '@/components/ai-elements/message'
 import { Response } from '@/components/ai-elements/response'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from "@/components/ai-elements/reasoning"
 import { Source, Sources, SourcesContent, SourcesTrigger } from "@/components/ai-elements/source"
-import { RefreshCcwIcon, CopyIcon, ChevronDown, ChevronRight, Search, FileText, Database, ListChecks, LayoutList, EditIcon, Trash2Icon, DownloadIcon, ThumbsUp, ThumbsDown, Terminal, FileEdit, HelpCircle, Wrench, Globe, List, FolderOpen, GitBranch, Code2, Volume2, Pause, Loader2 } from "lucide-react"
+import { RefreshCcw as RefreshCcwIcon, Copy as CopyIcon, ChevronDown, ChevronRight, Search, FileText, Database, ListChecks, LayoutList, Edit as EditIcon, Trash2 as Trash2Icon, Download as DownloadIcon, ThumbsUp, ThumbsDown, Terminal, FileEdit, HelpCircle, Wrench, Globe, List, FolderOpen, GitBranch, Code2, Volume2, Pause, Loader2 } from "@/components/icons"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
 import { toast } from "sonner"
@@ -35,7 +35,7 @@ import { useReducedMotion } from "motion/react"
 import type { CSSProperties } from "react"
 import { Button } from "@/components/ui/button"
 import { Textarea } from "@/components/ui/textarea";
-import { CheckIcon, XIcon } from "lucide-react"
+import { Check as CheckIcon, X as XIcon } from "@/components/icons"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Agent } from "@/types/models/agent"
 import { ImageGenerationWidget } from "./image-generation/image-generation-widget"

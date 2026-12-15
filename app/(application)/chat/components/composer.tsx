@@ -39,7 +39,7 @@ import { useTranslations } from "next-intl";
 import TextareaAutosize from "react-textarea-autosize";
 import { useDemoAutotype } from "@/components/demo/use-autotype";
 import { toast } from "sonner";
-import { ArrowUp, Info, Lock, Mic, Plus, Square, Wallet, X } from "lucide-react";
+import { ArrowUp, Info, Lock, Mic, Plus, Square, Wallet, X } from "@/components/icons";
 
 import { UserContext } from "@/app/(application)/authenticated";
 import { ConfigContext } from "@/components/shell/config-context";

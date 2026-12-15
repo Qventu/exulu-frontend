@@ -37,7 +37,7 @@
  * async-pending semantics as this component.
  */
 
-import { AlertCircle, AlertTriangle, Loader2 } from "lucide-react";
+import { AlertCircle, AlertTriangle, Loader2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 

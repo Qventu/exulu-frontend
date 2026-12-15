@@ -13,7 +13,7 @@
  * one overlay at a time (components/primitives/confirm-dialog.tsx).
  */
 
-import { Download, History, RotateCcw } from "lucide-react";
+import { Download, History, RotateCcw } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";

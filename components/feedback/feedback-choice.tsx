@@ -1,6 +1,6 @@
 "use client";
 
-import { Bug, Lightbulb } from "lucide-react";
+import { Bug, Lightbulb } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 type Props = {

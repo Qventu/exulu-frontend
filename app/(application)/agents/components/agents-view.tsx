@@ -33,7 +33,7 @@
  * (navigation.md §4; keys-view.tsx precedent).
  */
 
-import { Bot, ChevronLeft, ChevronRight, Plus, SearchX } from "lucide-react";
+import { AgentIcon, ChevronLeft, ChevronRight, Plus, SearchX } from "@/components/icons";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import * as React from "react";
@@ -217,14 +217,14 @@ export function AgentsView() {
     />
   ) : canWrite ? (
     <EmptyState
-      icon={Bot}
+      icon={AgentIcon}
       title={t("emptyTitle")}
       description={t("emptyDescription")}
       action={{ label: t("newAgent"), onClick: openCreate }}
     />
   ) : (
     <EmptyState
-      icon={Bot}
+      icon={AgentIcon}
       title={t("emptyReadOnlyTitle")}
       description={t("emptyReadOnlyDescription")}
     />

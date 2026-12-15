@@ -16,19 +16,18 @@
  */
 
 import {
-  Bot,
   Copy,
   Files,
   Hash,
   Loader2,
   MessageSquare,
   Trash2,
-} from "lucide-react";
+} from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
-import AgentVisual from "@/components/lottie";
+import { AgentAvatar } from "@/components/agent-avatar";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { OverflowMenu } from "@/components/primitives/overflow-menu";
 import { PageHeader } from "@/components/primitives/page-header";
@@ -196,28 +195,10 @@ export function EditorHeader({
         action={action}
         meta={meta}
         leading={
-          editor.image ? (
-            <div className="size-10 overflow-hidden rounded-full">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={editor.image}
-                alt=""
-                aria-hidden="true"
-                className="h-full w-full object-cover"
-              />
-            </div>
-          ) : agent.animation_idle ? (
-            <div className="size-10">
-              <AgentVisual agent={agent} status="ready" />
-            </div>
-          ) : (
-            <div
-              aria-hidden="true"
-              className="flex size-10 items-center justify-center rounded-full bg-muted text-sm font-semibold text-muted-foreground"
-            >
-              {(agent.name ?? "A").charAt(0).toUpperCase()}
-            </div>
-          )
+          <AgentAvatar
+            agent={{ ...agent, image: editor.image, animation_idle: editor.animationIdle, animation_responding: editor.animationResponding }}
+            className="size-10"
+          />
         }
       />
 
