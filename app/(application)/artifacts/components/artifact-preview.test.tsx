@@ -121,12 +121,16 @@ describe("ArtifactPreview", () => {
         String(url).endsWith("/identity") ? new Promise(() => {}) : Promise.resolve({ ok: true, text: async () => "<html><body>app</body></html>" }),
       );
       const { container } = renderPreview(make("report.html", "text/html"));
-      await vi.waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
+      // Flush the resolved content fetch and the frame's message listener
+      // before sending the request. The iframe can exist before effects run.
+      await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+      expect(container.querySelector("iframe")).not.toBeNull();
       const frame = container.querySelector("iframe") as HTMLIFrameElement;
       vi.spyOn(frame.contentWindow as unknown as { postMessage(message: unknown, origin: string, transfer?: Transferable[]): void }, "postMessage").mockImplementation(() => {});
       act(() => {
         window.dispatchEvent(new MessageEvent("message", { data: { type: "exulu:identity:request", v: 1 }, source: frame.contentWindow }));
       });
+      expect(fetchMock).toHaveBeenCalledWith("/artifacts/report/identity", expect.anything());
       act(() => {
         vi.advanceTimersByTime(IDENTITY_TIMEOUT_MS - 1);
       });

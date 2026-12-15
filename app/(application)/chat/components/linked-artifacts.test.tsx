@@ -109,6 +109,45 @@ describe("Artifacts in a chat", () => {
     expect(document.querySelector("iframe")).toBeNull();
   });
 
+  test("both downloads start during the reveal, but frames wait for the motion to finish", async () => {
+    let finish!: () => void;
+    const finished = new Promise<void>((resolve) => { finish = resolve; });
+    const motion = { playState: "running", finished };
+    const getAnimations = vi.fn(() => [motion]);
+    picker();
+    fireEvent.click(await screen.findByRole("button", { name: en.artifacts.chatArtifacts }));
+    const shelf = screen.getByRole("dialog");
+    Object.defineProperty(shelf, "getAnimations", { value: getAnimations });
+    await waitFor(() => expect(getAnimations).toHaveBeenCalledTimes(2));
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(shelf.querySelector("iframe")).toBeNull();
+
+    motion.playState = "finished";
+    await act(async () => finish());
+    await waitFor(() => expect(shelf.querySelectorAll("iframe")).toHaveLength(2));
+  });
+
+  test("an interrupted reveal waits for the replacement animation on a quick reopen", async () => {
+    let cancel!: () => void;
+    let finish!: () => void;
+    const enter = new Promise<void>((_, reject) => { cancel = () => reject(new Error("cancelled")); });
+    const reopen = new Promise<void>((resolve) => { finish = resolve; });
+    const motion = { playState: "running", finished: enter };
+    const getAnimations = vi.fn(() => [motion]);
+    picker();
+    fireEvent.click(await screen.findByRole("button", { name: en.artifacts.chatArtifacts }));
+    const shelf = screen.getByRole("dialog");
+    Object.defineProperty(shelf, "getAnimations", { value: getAnimations });
+    await waitFor(() => expect(getAnimations).toHaveBeenCalledTimes(2));
+
+    motion.finished = reopen;
+    await act(async () => cancel());
+    expect(shelf.querySelector("iframe")).toBeNull();
+    motion.playState = "finished";
+    await act(async () => finish());
+    await waitFor(() => expect(shelf.querySelectorAll("iframe")).toHaveLength(2));
+  });
+
   test("a script-only app has a cover and can still be selected", async () => {
     api.linked.mockResolvedValue([app]);
     vi.mocked(fetch).mockImplementation(async () => new Response(

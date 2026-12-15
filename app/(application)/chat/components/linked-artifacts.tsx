@@ -149,7 +149,7 @@ function Thumbnail({ item }: { item: LinkedArtifact }) {
             shareUrl: `/artifacts/${encodeURIComponent(item.name)}`,
           }}
           fallback={
-            <div className="relative grid h-full place-items-center overflow-hidden bg-gradient-to-br from-primary/5 to-primary/25">
+            <div className="relative grid h-full place-items-center overflow-hidden bg-gradient-to-br from-primary/5 to-primary/25 motion-safe:animate-in motion-safe:fade-in-0">
               <span className="absolute -left-10 top-4 size-36 rounded-full border-[18px] border-primary/10" />
               <span className="absolute -right-4 bottom-12 size-32 rotate-45 rounded-3xl bg-primary/10" />
               <span className="grid size-14 -rotate-6 place-items-center rounded-2xl bg-primary text-xl font-semibold text-primary-foreground shadow-md">

@@ -79,7 +79,7 @@ export const EdgeHandle = React.forwardRef<HTMLButtonElement, EdgeHandleProps>(
           onPointerEnter={(event) => {
             cancelTimer();
             if (onEdge && event.pointerType === "mouse" && !mode && !event.buttons) {
-              timer.current = setTimeout(() => reveal("peek"), 150);
+              timer.current = setTimeout(() => reveal("peek"), 60);
             }
           }}
           onPointerLeave={leave}
@@ -139,7 +139,16 @@ export const EdgeHandle = React.forwardRef<HTMLButtonElement, EdgeHandleProps>(
           sideOffset={onEdge ? 10 : 6}
           collisionPadding={10}
           aria-label={label}
-          className="flex max-h-[min(42rem,calc(100dvh-2rem),var(--radix-popover-content-available-height))] w-[min(19rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border bg-popover p-0 shadow-xl data-[side=left]:slide-in-from-right-6 motion-reduce:!animate-none"
+          data-edge-preview=""
+          className={cn(
+            "flex max-h-[min(42rem,calc(100dvh-2rem),var(--radix-popover-content-available-height))] w-[min(19rem,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border bg-popover p-0 shadow-xl motion-reduce:!animate-none",
+            // Slide at the final size. Zooming the entire surface also scales
+            // the embedded documents and text on every frame.
+            onEdge && [
+              "data-[state=open]:!zoom-in-100 data-[side=left]:!slide-in-from-right-3 data-[state=open]:[animation-duration:170ms] data-[state=open]:[animation-timing-function:cubic-bezier(0.2,0.8,0.2,1)]",
+              "data-[state=closed]:!zoom-out-100 data-[side=left]:slide-out-to-right-2 data-[state=closed]:duration-100",
+            ],
+          )}
           onPointerEnter={cancelTimer}
           onPointerLeave={leave}
           onFocusCapture={() => {

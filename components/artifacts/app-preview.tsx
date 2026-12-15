@@ -7,6 +7,7 @@ import { ArtifactFrame, type IdentityPhase } from "@/app/artifacts/[artifact_nam
 import { Skeleton } from "@/components/ui/skeleton";
 import type { ShareAuthMode } from "@/lib/api/shared-artifacts";
 import { withFragmentNavFix } from "@/lib/artifacts/fragment-nav";
+import { cn } from "@/lib/utils";
 
 /** The frame renders a desktop-sized page and is scaled to the box. */
 const FRAME_WIDTH = 1024;
@@ -26,9 +27,18 @@ function staticDocument(html: string): string | null {
   template.innerHTML = html;
   const fragment = template.content;
   fragment.querySelectorAll("base,meta,title,link,script,noscript,iframe,object,embed").forEach((el) => el.remove());
-  const body = fragment.cloneNode(true) as DocumentFragment;
-  body.querySelectorAll("style,template,[hidden]").forEach((el) => el.remove());
-  if (!body.textContent?.trim() && !body.querySelector("svg,img[src^='data:']")) return null;
+  // Stop at the first visible content instead of cloning an entire app
+  // document just to check for an empty JS shell.
+  const content = document.createTreeWalker(fragment, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode(node) {
+      if (node instanceof Element) {
+        if (node.matches("style,template,[hidden]")) return NodeFilter.FILTER_REJECT;
+        return node.matches("svg,img[src^='data:']") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+      }
+      return node.textContent?.trim() ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+    },
+  });
+  if (!content.nextNode()) return null;
   return `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'">${template.innerHTML}`;
 }
 
@@ -67,6 +77,20 @@ export function AppPreview({
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const text = await res.text();
         if (cancelled) return;
+
+        // Fetch while the shelf slides, but keep parsing and iframe creation
+        // off its moving frames. Reduced motion and late responses skip the wait.
+        if (passive) {
+          const shelf = boxRef.current?.closest("[data-edge-preview]");
+          // Radix can reuse the same panel if an exit reverses. A cancelled
+          // animation rejects its promise, so follow the replacement too.
+          while (!cancelled) {
+            const motion = shelf?.getAnimations?.().find((animation) => animation.playState === "running");
+            if (!motion) break;
+            await motion.finished.catch(() => {});
+          }
+          if (cancelled || shelf?.getAttribute("data-state") === "closed") return;
+        }
         const doc = passive ? staticDocument(text) : withFragmentNavFix(text);
         if (doc) setHtml(doc);
         else setFailed(true);
@@ -122,9 +146,17 @@ export function AppPreview({
   return (
     // `inert`: nothing inside can be focused, clicked or read out — the card is the link.
     <div ref={boxRef} inert className="relative h-full w-full overflow-hidden">
-      {(html === null || (passive && !painted)) && (
-        <Skeleton aria-hidden="true" className="absolute inset-0 z-10 rounded-none bg-muted" />
+      {passive && (
+        <div aria-hidden="true" className={cn(
+          "absolute inset-0 z-10 space-y-3 bg-muted p-4 motion-safe:transition-opacity motion-safe:duration-150 motion-safe:ease-out",
+          painted && "opacity-0",
+        )}>
+          <div className="h-2 w-1/3 rounded bg-foreground/10" />
+          <div className="h-1 w-2/3 rounded bg-foreground/5" />
+          <div className="h-1/2 rounded-md bg-foreground/5" />
+        </div>
       )}
+      {!passive && html === null && <Skeleton aria-hidden="true" className="absolute inset-0 rounded-none" />}
       {html !== null && (passive ? (
         <iframe
           sandbox=""
