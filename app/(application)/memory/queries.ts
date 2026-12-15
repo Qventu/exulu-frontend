@@ -233,3 +233,43 @@ export const RESOLVE_MEMORY_CONFLICT = gql`
 export const SUGGEST_MEMORY_MERGE = gql`
   mutation MemoryConflictSuggestMerge($id: ID!) { memoryConflictSuggestMerge(id: $id) { information type } }
 `;
+
+// Creation publishes a new typed context in the existing knowledge registry.
+export const MEMORY_POOL_OPTIONS = gql`
+  query MemoryPoolOptions {
+    memoryPoolOptions { models queues defaultQueue types }
+  }
+`;
+
+export const CREATE_MEMORY_POOL = gql`
+  mutation CreateMemoryPool($input: CreateMemoryPoolInput!) {
+    createMemoryPool(input: $input)
+  }
+`;
+
+// Only fetch the agents the current viewer may see. The workspace-wide
+// counts in MemoryBases are intentionally not an agent selection source.
+export const MEMORY_DIRECTORY = gql`
+  query MemoryDirectory($page: Int!, $limit: Int!) {
+    agentsPagination(page: $page, limit: $limit, sort: {field: "name", direction: ASC}) {
+      items { id name memory active }
+      pageInfo { hasNextPage }
+    }
+  }
+`;
+
+// Preserve retrieval settings and access grants. Agent writes use the
+// same per-record checks as the workbench.
+export const SET_AGENT_MEMORY = gql`
+  mutation SetAgentMemoryPool($id: ID!, $memory: String) {
+    agentsUpdateOneById(id: $id, input: {memory: $memory}) {
+      item { id memory }
+    }
+  }
+`;
+
+export const GET_AGENT_POOL = gql`
+  query AgentCurrentPool($id: ID!) {
+    agentById(id: $id) { id memory }
+  }
+`;

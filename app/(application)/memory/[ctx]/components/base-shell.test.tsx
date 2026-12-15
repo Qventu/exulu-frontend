@@ -20,6 +20,7 @@ import enMessages from "@/messages/en.json";
 
 import {
   GET_MEMORY_BASES,
+  MEMORY_DIRECTORY,
   GET_MEMORY_BASE_USAGE,
   GET_MEMORY_CONFLICT_COUNTS,
   GET_MEMORY_CONFLICTS,
@@ -258,6 +259,34 @@ const clickTab = (name: RegExp) =>
   fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
 
 describe("BaseShell", () => {
+  it("guides the first save and links directly to the connected agent", async () => {
+    const row = basesMock.result.data.memoryBases[0];
+    const empty = {
+      request: basesMock.request,
+      result: { data: { memoryBases: [{
+        ...row,
+        stats: { ...row.stats, total: 0, visible: 0, contributors: 0, private: 0, public: 0 },
+      }] } },
+    };
+    const directory = {
+      request: { query: MEMORY_DIRECTORY, variables: { page: 1, limit: 100 } },
+      result: { data: { agentsPagination: {
+        items: [{ id: "agent-1", name: "Support", active: true, memory: CONTEXT }],
+        pageInfo: { hasNextPage: false },
+      } } },
+    };
+    render(withProviders(
+      <BaseShell context={validContext} initialMine={false} initialPage={1} />,
+      [empty, directory, usageMock, countsMock, conflictsMock],
+    ));
+    const open = await screen.findByRole("button", { name: "Chat with Support" });
+    expect(screen.queryByTestId("context-map-card")).toBeNull();
+    expect(screen.getByText("preference")).toBeDefined();
+    fireEvent.click(open);
+    expect(nav.push).toHaveBeenCalledWith("/chat/agent-1/new");
+  });
+
+
   it("defaults to the overview tab and renders the map there", async () => {
     render(
       withProviders(
