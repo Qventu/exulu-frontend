@@ -7,19 +7,8 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 import enMessages from "@/messages/en.json";
 import type { Agent } from "@/types/models/agent";
 
-// jsdom does not implement scrollIntoView; Radix Select's content
-// positioning calls it on mount when open.
-if (!Element.prototype.scrollIntoView) {
-  Element.prototype.scrollIntoView = () => {};
-}
-
-/**
- * Apollo is mocked at the hook — GET_AGENTS selects the whole AGENT_FIELDS
- * shape, which is not what this test is about (agent-grid.test.tsx pattern).
- */
 const grid = vi.hoisted(() => ({
   agents: [] as Agent[],
-  /** A failed GET_AGENTS, which also yields no agents — hence its own test. */
   error: undefined as Error | undefined,
 }));
 
@@ -65,37 +54,35 @@ describe("AgentSlotsField", () => {
     expect(container.textContent).toBe("");
   });
 
-  test("adding a slot reports a key and the chosen agent", async () => {
-    grid.agents = [agent("a1", "Agent One"), agent("a2", "Agent Two")];
+  test("links in one click and never reuses or changes an existing key", () => {
+    grid.agents = [agent("a1", "Agent One"), agent("a2", "Agent One")];
     const onChange = vi.fn();
-    renderField({ value: [], onChange });
+    const existing = { key: "agent-one", agentId: "a1" };
+    renderField({ value: [existing], onChange });
 
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "analyse" } });
-    fireEvent.click(screen.getByRole("combobox"));
-    fireEvent.click(await screen.findByRole("option", { name: "Agent One" }));
-    fireEvent.click(screen.getByRole("button", { name: enMessages.artifacts.agentSlotAdd }));
-
-    expect(onChange).toHaveBeenCalledWith([{ key: "analyse", agentId: "a1" }]);
+    fireEvent.click(screen.getByRole("button", { name: /Agent One Link/ }));
+    expect(onChange).toHaveBeenCalledWith([existing, { key: "agent-one-2", agentId: "a2" }]);
   });
 
-  test("a duplicate key is rejected in the UI before save", () => {
+  test("supports a custom button key and refuses duplicate keys", async () => {
     grid.agents = [agent("a1", "Agent One")];
     const onChange = vi.fn();
-    renderField({ value: [{ key: "analyse", agentId: "a1" }], onChange });
-
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "analyse" } });
-
-    const addButton = screen.getByRole("button", { name: enMessages.artifacts.agentSlotAdd }) as HTMLButtonElement;
-    expect(addButton.disabled).toBe(true);
+    const existing = { key: "analyse", agentId: "a1" };
+    renderField({ value: [existing], onChange });
+    const summary = screen.getByText(enMessages.artifacts.agentLinkAdvanced);
+    fireEvent.click(summary);
+    fireEvent(summary.parentElement!, new Event("toggle"));
+    const input = screen.getByRole("textbox");
+    fireEvent.change(input, { target: { value: "analyse" } });
+    const add = await screen.findByRole("button", { name: /Agent One Link/ }) as HTMLButtonElement;
+    expect(add.disabled).toBe(true);
     expect(screen.getByText(enMessages.artifacts.agentSlotDuplicateKey)).toBeDefined();
     expect(onChange).not.toHaveBeenCalled();
+    fireEvent.change(input, { target: { value: " review " } });
+    fireEvent.click(add);
+    expect(onChange).toHaveBeenCalledWith([existing, { key: "review", agentId: "a1" }]);
   });
 
-  // This field is the feature's ONLY configuration surface. A failed query
-  // leaves `agents` empty exactly as an instance with no agents does, so the
-  // Select is empty and "Add" is permanently disabled — without a message the
-  // admin cannot tell a broken fetch from "nothing to assign", and either way
-  // cannot assign an agent.
   test("a failed agents query is reported, not swallowed into an empty picker", () => {
     grid.agents = [];
     grid.error = new Error("Failed to fetch");
@@ -106,7 +93,7 @@ describe("AgentSlotsField", () => {
     );
   });
 
-  test("an instance with no agents says nothing — that is not a failure", () => {
+  test("an empty picker is not a failed query", () => {
     grid.agents = [];
     renderField({ value: [], onChange: vi.fn() });
 
@@ -125,7 +112,7 @@ describe("AgentSlotsField", () => {
       onChange,
     });
 
-    const row = screen.getByText("a").closest("div") as HTMLElement;
+    const row = screen.getByText("Agent One").closest("li") as HTMLElement;
     fireEvent.click(within(row).getByRole("button"));
 
     expect(onChange).toHaveBeenCalledWith([{ key: "b", agentId: "a2" }]);

@@ -245,6 +245,17 @@ describe("Composer — pending seed", () => {
     expect(second.consumePendingInput).toHaveBeenCalledTimes(1);
   });
 
+  test("an app suggestion preserves an unfinished message", () => {
+    const controller = baseController();
+    const { rerender } = render(<Wrapper><Composer controller={controller} guestMode /></Wrapper>);
+    const textarea = screen.getByLabelText(inputAriaLabel) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "My draft" } });
+    const next = baseController({ pendingInput: { text: "Review this", nonce: 1, append: true } });
+    rerender(<Wrapper><Composer controller={next} guestMode /></Wrapper>);
+    expect(textarea.value).toBe("My draft\n\nReview this");
+    expect(next.sendUserMessage).not.toHaveBeenCalled();
+  });
+
   test("a seed never submits — no send mutation fires", () => {
     const controller = baseController({
       pendingInput: { text: "Summarise this filing", nonce: 1 },

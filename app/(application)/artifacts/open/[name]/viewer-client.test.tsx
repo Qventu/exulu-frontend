@@ -51,12 +51,15 @@ vi.mock("../../hooks", () => ({
 }));
 
 // HistoryRail reads its recents through Apollo.
+// The rail also resolves pinned owners directly, outside useChatSessions.
+vi.mock("@/app/(application)/chat/use-session-owners", () => ({ useSessionOwners: () => ({}) }));
 vi.mock("@/app/(application)/chat/hooks", () => ({
   useChatSessions: () => ({
     sessions: [],
     itemCount: 0,
     loading: false,
     initialLoading: false,
+    ownerNames: {},
     refetch: () => {},
   }),
   useSessionMutations: () => ({
@@ -340,6 +343,15 @@ const viewportOf = () => (panelOf() as { viewport: { width: number; open: boolea
 const panelScreen = () => screen.findByTestId("session-screen");
 
 describe("ArtifactViewer agent CTA", () => {
+  test("the link action is visible to an app manager even without any slots", () => {
+    const { rerenderWith } = show({ canManage: true });
+    expect(screen.getByRole("button", { name: enMessages.artifacts.linkAgent })).toBeTruthy();
+    rerenderWith({ authMode: "public" });
+    expect(screen.queryByRole("button", { name: enMessages.artifacts.linkAgent })).toBeNull();
+    rerenderWith({ canManage: false });
+    expect(screen.queryByRole("button", { name: enMessages.artifacts.linkAgent })).toBeNull();
+  });
+
   test("no CTA when the artifact has no slots", () => {
     show();
 

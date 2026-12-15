@@ -21,7 +21,7 @@
  * waits for "Replace". Rows the viewer cannot manage refuse the drag.
  */
 
-import { Bot, ChevronDown, Clock, Copy, Download, FileUp, Globe, History, Lock, Users } from "lucide-react";
+import { Bot, ChevronDown, Clock, Copy, Download, FileUp, Globe, History, Link2, Lock, Users } from "lucide-react";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -59,6 +59,7 @@ export interface ArtifactRowActions {
   /** Toggles: archives a live artifact, brings an archived one back. */
   onArchive: (item: ArtifactListItem) => void;
   onSharing: (item: ArtifactListItem) => void;
+  onAgents: (item: ArtifactListItem) => void;
   onDelete: (item: ArtifactListItem) => void;
   /** A tag chip was clicked: filter the list by it. */
   onTagClick: (tag: string) => void;
@@ -229,6 +230,7 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
 
   const Icon = KIND_ICON[item.type.kind];
   const template = item.type.kind === "template";
+  const canLink = item.canManage && item.authMode === "regular" && /\.html?$/i.test(item.filename) && !item.archived && !item.expired;
   const second = secondLine(item);
   const shownTags = item.tags.slice(0, MAX_ROW_TAGS);
   const moreTags = item.tags.length - shownTags.length;
@@ -347,6 +349,14 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
                       </Badge>
                     ))
                   : null}
+                {canLink && (
+                  <button type="button" onClick={() => actions.onAgents(item)}
+                    className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-6">
+                    <Link2 aria-hidden="true" className="size-3.5 shrink-0" />
+                    <span className="truncate">{item.agentSlots.length ? t("manageAgents") : t("linkAgent")}</span>
+                    <span className="sr-only"> {item.displayTitle}</span>
+                  </button>
+                )}
                 {shownTags.length > 0 ? (
                   <span className="library-tags flex min-w-0 flex-wrap items-center gap-1">
                     {shownTags.map((tag) => (

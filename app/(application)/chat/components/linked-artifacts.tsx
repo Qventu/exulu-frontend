@@ -1,0 +1,280 @@
+"use client";
+
+import { Check, Columns2, ExternalLink, LayoutGrid, RotateCw } from "lucide-react";
+import { useTranslations } from "next-intl";
+import Link from "next/link";
+import * as React from "react";
+import { toast } from "sonner";
+
+import { ArtifactFrame } from "@/app/artifacts/[artifact_name]/artifact-frame";
+import { LG_QUERY, SidePanel, useMediaQuery } from "@/components/primitives/side-panel";
+import { Button } from "@/components/ui/button";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Skeleton } from "@/components/ui/skeleton";
+import { sharedArtifactsApi, type LinkedArtifact } from "@/lib/api/shared-artifacts";
+import type { OpenPanelRequest } from "@/lib/artifacts/agent-panel-protocol";
+import { applyOpenRequest } from "@/lib/artifacts/apply-open-request";
+import { withFragmentNavFix } from "@/lib/artifacts/fragment-nav";
+import { needsFreshSession } from "@/lib/artifacts/session-reuse";
+import { useTransientNavCollapse } from "@/lib/artifacts/use-transient-nav-collapse";
+import { turnInFlight } from "@/lib/session-activity";
+import { cn } from "@/lib/utils";
+import type { ChatSessionController } from "../hooks";
+import type { TurnProgress } from "../use-turn-progress";
+import { useChatShell } from "./chat-shell";
+
+const titleOf = (item: LinkedArtifact) => item.title?.trim() || item.name;
+
+export function LinkedArtifactsButton({ agent, selected, onSelect }: {
+  agent: ChatSessionController["agent"];
+  selected: LinkedArtifact | null;
+  onSelect: (item: LinkedArtifact) => void;
+}) {
+  const t = useTranslations("artifacts");
+  const [open, setOpen] = React.useState(false);
+  const [items, setItems] = React.useState<LinkedArtifact[] | null>();
+  const [failed, setFailed] = React.useState(false);
+  const [retry, setRetry] = React.useState(0);
+  const [filter, setFilter] = React.useState("");
+  const openingPanel = React.useRef(false);
+  const trigger = React.useRef<HTMLButtonElement>(null);
+  const hadSelection = React.useRef(false);
+  React.useEffect(() => {
+    if (hadSelection.current && !selected) trigger.current?.focus({ preventScroll: true });
+    hadSelection.current = !!selected;
+  }, [selected]);
+
+  // Mounted with the agent as key. Refresh on opening so a link made in
+  // another tab is immediately discoverable in a long-lived chat.
+  React.useEffect(() => {
+    let cancelled = false;
+    sharedArtifactsApi.linked(agent.id).then((list) => {
+      if (cancelled) return;
+      setFailed(false);
+      setItems(list);
+    }).catch(() => {
+      if (!cancelled) setFailed(true);
+    });
+    return () => { cancelled = true; };
+  }, [agent.id, retry]);
+
+  if (items === null || (!items && !failed)) return null;
+  const visible = items?.filter((item) =>
+    [titleOf(item), item.name, item.description].join(" ").toLowerCase().includes(filter.trim().toLowerCase())
+  );
+  return (
+    <Popover open={open} onOpenChange={(next) => {
+      setOpen(next);
+      if (next) {
+        setFilter("");
+        setRetry((n) => n + 1);
+      }
+    }}>
+      <PopoverTrigger asChild>
+        <Button ref={trigger} type="button" size="sm" variant="outline" aria-label={t("chatArtifacts")}
+          title={t("chatArtifacts")}
+          className={cn("h-11 gap-1.5 border-transparent px-2 text-xs sm:h-8 sm:border-input", selected && "bg-primary/10 text-primary")}>
+          <Columns2 className="size-4" aria-hidden="true" />
+          <span className="hidden sm:inline">{t("chatArtifacts")}</span>
+          {!!items?.length && <span className="font-semibold tabular-nums text-primary">{items.length}</span>}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="end" sideOffset={8} collisionPadding={8}
+        className="w-[min(23rem,calc(100vw-1rem))] overflow-hidden p-0"
+        onCloseAutoFocus={(event) => {
+          if (openingPanel.current) event.preventDefault();
+          openingPanel.current = false;
+        }}>
+        <div className="space-y-1 px-4 pb-3 pt-4">
+          <h2 className="break-words text-sm font-semibold [overflow-wrap:anywhere]">{t("linkedToAgent", { agent: agent.name })}</h2>
+          <p className="text-xs leading-5 text-muted-foreground">
+            {failed ? t("chatLinksFailed") : items?.length ? t("chatLinksHelp") : t("chatLinksEmpty")}
+          </p>
+        </div>
+        {failed ? (
+          <Button type="button" className="mb-2 ml-2" size="sm" variant="ghost" onClick={() => setRetry((n) => n + 1)}>{t("retry")}</Button>
+        ) : !!items?.length && (
+          <>
+            {items.length > 6 && (
+              <input type="search" value={filter} onChange={(e) => setFilter(e.target.value)}
+                className="h-10 w-full border-y bg-background px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                aria-label={t("chatLinksSearch")} placeholder={t("chatLinksSearch")} />
+            )}
+            <div className="max-h-[45dvh] overflow-y-auto p-1.5 pt-1">
+              {visible?.map((item) => (
+                <button key={item.id} type="button"
+                  className="flex w-full items-center gap-3 rounded-md p-2.5 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  aria-pressed={selected?.id === item.id}
+                  onClick={() => {
+                    openingPanel.current = selected?.id !== item.id;
+                    setOpen(false);
+                    onSelect(item);
+                  }}>
+                  <LayoutGrid aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{titleOf(item)}</span>
+                    {item.description && <span className="line-clamp-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">{item.description}</span>}
+                  </span>
+                  {selected?.id === item.id && <Check aria-hidden="true" className="size-4 text-primary" />}
+                </button>
+              ))}
+              {!visible?.length && <p className="p-2 text-sm text-muted-foreground">{t("chatLinksNoResults")}</p>}
+            </div>
+          </>
+        )}
+        <Link href="/artifacts" target="_blank" rel="noopener noreferrer"
+          className="flex items-center justify-between border-t px-4 py-3 text-xs font-medium hover:bg-accent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+          {t("browseLibrary")}<ExternalLink className="size-3.5" aria-hidden="true" />
+        </Link>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+interface PanelProps {
+  item: LinkedArtifact;
+  controller: ChatSessionController;
+  progress: TurnProgress;
+  onClose: () => void;
+}
+
+export function LinkedArtifactPanel(props: PanelProps) {
+  const { item, onClose } = props;
+  const t = useTranslations("artifacts");
+  const { setArtifactOpen } = useChatShell();
+  const desktop = useMediaQuery(LG_QUERY);
+  const [revision, setRevision] = React.useState(0);
+  useTransientNavCollapse(!!desktop);
+  React.useEffect(() => {
+    setArtifactOpen?.(true);
+    return () => setArtifactOpen?.(false);
+  }, [setArtifactOpen]);
+
+  return (
+    <SidePanel open onOpenChange={(next) => { if (!next) onClose(); }}
+      title={titleOf(item)} storageKey="chat-artifact" width={720} minWidth={360} maxWidth={1200}
+      className="sm:max-w-none lg:max-w-[56%] [&>header]:h-12 [&>header]:px-3 [&>header]:py-0 [&_h2]:text-sm"
+      mobileSize="full"
+      actions={
+        <>
+          <Button type="button" variant="ghost" size="icon" className="size-8"
+            aria-label={t("refreshApp")} title={t("refreshApp")} onClick={() => setRevision((n) => n + 1)}>
+            <RotateCw aria-hidden="true" className="size-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="size-8" asChild>
+            <Link href={`/artifacts/open/${encodeURIComponent(item.name)}`} target="_blank" rel="noopener noreferrer"
+              aria-label={t("openInNewTab")} title={t("openInNewTab")}>
+              <ExternalLink aria-hidden="true" className="size-4" />
+            </Link>
+          </Button>
+        </>
+      }>
+      <LinkedApp key={item.id + ":" + revision} {...props} />
+    </SidePanel>
+  );
+}
+
+function LinkedApp({ item, controller, progress, onClose }: PanelProps) {
+  const t = useTranslations("artifacts");
+  const { agent, session, writeAccess } = controller;
+  const [app, setApp] = React.useState<{ html: string; keys: string[] }>();
+  const [failed, setFailed] = React.useState(false);
+  const [request, setRequest] = React.useState<OpenPanelRequest>();
+  const region = React.useRef<HTMLDivElement>(null);
+  const [width, setWidth] = React.useState(0);
+
+  React.useEffect(() => {
+    const element = region.current;
+    if (!element) return;
+    const measure = () => setWidth(Math.round(element.getBoundingClientRect().width));
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  React.useEffect(() => {
+    const abort = new AbortController();
+    const load = async () => {
+      // A stale picker entry is not authority to start an app. Recheck both
+      // resources and use the fresh keys, then fetch through the viewer gate.
+      const current = (await sharedArtifactsApi.linked(agent.id))?.find((row) => row.id === item.id && row.name === item.name);
+      if (abort.signal.aborted) return;
+      if (!current?.keys.length) throw new Error("Unlinked app");
+      const res = await fetch(`/artifacts/${encodeURIComponent(item.name)}/content`, {
+        cache: "no-store", credentials: "same-origin", signal: abort.signal, redirect: "error",
+      });
+      if (!res.ok || !/^text\/html\b/i.test(res.headers.get("content-type") ?? "")) throw new Error("App unavailable");
+      const html = withFragmentNavFix(await res.text());
+      if (!abort.signal.aborted) setApp({ html, keys: current.keys });
+    };
+    void load().catch(() => {
+      if (!abort.signal.aborted) setFailed(true);
+    });
+    return () => abort.abort();
+  }, [agent.id, item.id, item.name]);
+
+  // The host is this conversation. An app cannot switch it to a different
+  // agent or project, or silently change its knowledge scope or draft.
+  const project = session?.project || null;
+  const compatible = (req: OpenPanelRequest) => !needsFreshSession(project, req.project);
+  const apply = () => {
+    if (!request || !writeAccess || !compatible(request) || turnInFlight(controller)) return;
+    setRequest(undefined);
+    void applyOpenRequest(request, {
+      seedInput: (text) => controller.seedInput(text, true),
+      addSessionItems: controller.addSessionItems,
+      addSessionFiles: controller.addSessionFiles,
+      setFilesPanelOpen: (open) => controller.setFilesPanelOpen(open, false),
+    }).catch(() => toast.error(t("openRequestFailed")));
+    if (!window.matchMedia(LG_QUERY).matches) onClose();
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <div className="min-h-0 flex-1" ref={region}>
+        {failed ? (
+          <div className="flex h-full items-center justify-center p-8 text-center text-sm text-muted-foreground" role="alert">
+            {t("chatAppFailed")}
+          </div>
+        ) : !app ? <Skeleton className="h-full w-full rounded-none" /> : (
+          <ArtifactFrame
+            html={app.html} artifactName={item.name} title={t("viewerFrameTitle", { name: titleOf(item) })}
+            grantIdentity className="block h-full w-full border-0"
+            panel={writeAccess ? {
+              slots: app.keys.map((key) => ({ key, label: agent.name })),
+              viewport: { width, open: true },
+              progressNonce: progress.nonce || undefined,
+              progressReason: progress.reason,
+              canOpen: (req) => {
+                if (compatible(req)) return true;
+                toast.error(t("chatProjectMismatch"));
+                return false;
+              },
+              // Never attach a new project here. Only acknowledge the one
+              // this session already belongs to.
+              probeProject: async (id) => id === project,
+              onOpenRequest: (req) => {
+                if (req.prompt || req.items?.length || req.files?.length) setRequest(req);
+                else if (!window.matchMedia(LG_QUERY).matches) onClose();
+              },
+            } : undefined}
+          />
+        )}
+      </div>
+      {request && writeAccess && (
+        <div className="max-h-[45%] shrink-0 space-y-2 overflow-auto border-t bg-background p-3 text-sm" role="region" aria-label={t("reviewAppRequest")}>
+          <p className="font-medium">{t("reviewAppRequest")}</p>
+          {request.prompt && <p className="max-h-24 overflow-auto whitespace-pre-wrap break-words text-muted-foreground">{request.prompt}</p>}
+          {!!request.items?.length && <p>{t("requestItems", { count: request.items.length })}</p>}
+          {!!request.files?.length && <p>{t("requestFiles", { count: request.files.length })}</p>}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" size="sm" onClick={() => setRequest(undefined)}>{t("cancel")}</Button>
+            <Button type="button" size="sm" disabled={turnInFlight(controller) || !compatible(request)} onClick={apply}>{t("addToChat")}</Button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

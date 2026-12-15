@@ -259,8 +259,8 @@ export interface ChatSessionController {
   // calls `consumePendingInput()` so a later unrelated re-render can never
   // re-apply the same slot. The `?q=`/`?items=` deep link and its guard stay
   // exactly as they are; this is a different channel for a different race.
-  pendingInput: { text: string; nonce: number } | null;
-  seedInput: (text: string) => void;
+  pendingInput: { text: string; nonce: number; append?: boolean } | null;
+  seedInput: (text: string, append?: boolean) => void;
   consumePendingInput: () => void;
   // memory panel (memory redesign spec §4.3)
   memoryPanelOpen: boolean;
@@ -1398,11 +1398,12 @@ export function useChatSession({
   const [pendingInput, setPendingInput] = React.useState<{
     text: string;
     nonce: number;
+    append?: boolean;
   } | null>(null);
   const pendingInputNonceRef = React.useRef(0);
-  const seedInput = React.useCallback((text: string) => {
+  const seedInput = React.useCallback((text: string, append = false) => {
     pendingInputNonceRef.current += 1;
-    setPendingInput({ text, nonce: pendingInputNonceRef.current });
+    setPendingInput({ text, nonce: pendingInputNonceRef.current, ...(append && { append }) });
   }, []);
   const consumePendingInput = React.useCallback(() => {
     setPendingInput(null);

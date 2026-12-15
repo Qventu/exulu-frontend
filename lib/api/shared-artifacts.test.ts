@@ -33,6 +33,26 @@ const respond = (status: number, body?: unknown) => {
   return fetchMock;
 };
 
+describe("sharedArtifactsApi.linked", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("asks the backend about the current agent, authenticated", async () => {
+    const item = { id: "app", name: "tracker", keys: ["review"] };
+    const get = respond(200, { items: [item] });
+    expect(await sharedArtifactsApi.linked("a & b")).toEqual([item]);
+    expect(get).toHaveBeenCalledWith("http://backend.test/shared-artifacts/linked?agentId=a%20%26%20b", { headers: { Authorization: "Bearer jwt-abc" } });
+  });
+
+  it("distinguishes a missing capability, an empty result and a refused request", async () => {
+    respond(404);
+    expect(await sharedArtifactsApi.linked("agent")).toBeNull();
+    respond(200, { items: [] });
+    expect(await sharedArtifactsApi.linked("agent")).toEqual([]);
+    respond(403, { detail: "Denied" });
+    await expect(sharedArtifactsApi.linked("agent")).rejects.toThrow("Denied");
+  });
+});
+
 describe("sharedArtifactsApi.overview", () => {
   beforeEach(() => {
     demo.on = false;

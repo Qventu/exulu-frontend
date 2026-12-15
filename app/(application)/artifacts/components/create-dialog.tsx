@@ -90,6 +90,8 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated, collection
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const type = file ? artifactType(file.name, file.type, { kind: library.template ? "template" : null }) : null;
 
+  const isApp = !!file && /\.html?$/i.test(file.name);
+
   const publish = async () => {
     if (!file || !slug || busy) return;
     const contentType = contentTypeFor(file.name, file.type);
@@ -106,14 +108,9 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated, collection
     }
     try {
       setPhase({ kind: "publishing" });
-      // `POST /shared-artifacts` ignores agent_slots — its insert does not
-      // carry the column — and this dialog does not even render the field
-      // (it passes no `isApp`, so AgentSlotsField stays hidden): assignments
-      // are made from the sharing dialog once the share exists. Dropped here
-      // rather than sent, so nothing reads the create route as a write path
-      // for it.
-      const { agent_slots: _unsentAgentSlots, ...share } = sharingPayload(sharing);
-      const created = await sharedArtifactsApi.create({ s3key, name: slug, content_type: contentType, expires_at: null, ...share, ...(legacy ? {} : libraryCreateFields(library)) });
+      const { agent_slots, ...share } = sharingPayload(sharing);
+      const links = isApp && agent_slots?.length ? { agent_slots } : {};
+      const created = await sharedArtifactsApi.create({ s3key, name: slug, content_type: contentType, expires_at: null, ...share, ...links, ...(legacy ? {} : libraryCreateFields(library)) });
       toast.success(t("published", { name: created.name }));
       onCreated(created.name);
       onOpenChange(false);
@@ -145,7 +142,7 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated, collection
                   {type ? ` · ${t(type.labelKey)}` : ""}
                 </p>
               </div>
-              <Button type="button" variant="ghost" size="icon" aria-label={t("changeFile")} title={t("changeFile")} disabled={busy} onClick={() => setFile(null)}>
+              <Button type="button" variant="ghost" size="icon" aria-label={t("changeFile")} title={t("changeFile")} disabled={busy} onClick={() => { setFile(null); setSharing({ ...sharing, agentSlots: [] }); }}>
                 <X aria-hidden="true" className="size-4" />
               </Button>
             </div>
@@ -159,7 +156,7 @@ export function CreateArtifactDialog({ open, onOpenChange, onCreated, collection
 
           {!legacy && <LibraryFields idPrefix="artifact-create" value={library} onChange={setLibrary} titlePlaceholder={slug || undefined} collections={collections} tags={tags} disabled={busy} />}
 
-          <SharingForm value={sharing} onChange={setSharing} disabled={busy} shareName={slug} />
+          <SharingForm isApp={isApp} value={sharing} onChange={setSharing} disabled={busy} shareName={slug} />
 
           {phase.kind === "uploading" && (
             <div className="space-y-1" aria-live="polite">

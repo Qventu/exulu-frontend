@@ -96,9 +96,9 @@ import { cn } from "@/lib/utils";
 import type { Agent } from "@/types/models/agent";
 import type { AgentSession } from "@/types/models/agent-session";
 
-import { applyOpenRequest } from "./apply-open-request";
-import { needsFreshSession } from "./session-reuse";
-import { useTransientNavCollapse } from "./use-transient-nav-collapse";
+import { applyOpenRequest } from "@/lib/artifacts/apply-open-request";
+import { needsFreshSession } from "@/lib/artifacts/session-reuse";
+import { useTransientNavCollapse } from "@/lib/artifacts/use-transient-nav-collapse";
 
 /** Stable identity: SessionScreenInner is memoized on its props. */
 const NO_MESSAGES: UIMessage[] = [];

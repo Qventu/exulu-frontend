@@ -1,31 +1,15 @@
 "use client";
 
-/**
- * Assigns IMP agents to named "slots" on a published app artifact, so the
- * artifact's own sandboxed code can open one of them in a chat panel beside
- * it. The key is whatever string the artifact's code binds a button to —
- * renaming it later breaks that binding — hence its own helper text.
- *
- * Hidden entirely for non-app artifacts (`isApp` false): the gate lives in
- * the outer component, which calls no hooks, and renders the hook-using
- * part (translations, GET_AGENTS) only as a child component that mounts
- * when `isApp` is true. That keeps the isApp check from being a conditional
- * hook call — the inner component's hooks always run unconditionally
- * whenever it exists at all.
- */
-
 import { useQuery } from "@apollo/client";
-import { X } from "lucide-react";
+import { Bot, Link2, Search, X } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { AgentSlot } from "@/lib/api/shared-artifacts";
-import { GET_AGENTS } from "@/queries/queries";
-import type { Agent } from "@/types/models/agent";
+import { slugifyShareName } from "@/lib/artifacts/share-name";
+import { LINKABLE_AGENTS, LINKED_AGENT_NAMES } from "../queries";
 
 export interface AgentSlotsFieldProps {
   value: AgentSlot[];
@@ -34,101 +18,121 @@ export interface AgentSlotsFieldProps {
   isApp: boolean;
 }
 
-export function AgentSlotsField({ isApp, ...rest }: AgentSlotsFieldProps) {
-  if (!isApp) return null;
-  return <AgentSlotsFieldRows {...rest} />;
+type Choice = { id: string; name: string; active?: boolean };
+
+// Generate a key once. Existing keys are part of the app's API and must
+// survive name changes. Never derive them from an agent id sent to the frame.
+function nextKey(name: string, links: AgentSlot[]) {
+  const base = slugifyShareName(name) || "agent";
+  let key = base;
+  for (let i = 2; links.some((slot) => slot.key === key); i++) key = base + "-" + i;
+  return key;
 }
 
-function AgentSlotsFieldRows({ value, onChange, disabled = false }: Omit<AgentSlotsFieldProps, "isApp">) {
+export function AgentSlotsField({ isApp, ...rest }: AgentSlotsFieldProps) {
+  return isApp ? <AgentSlotsFieldRows {...rest} /> : null;
+}
+
+function AgentSlotsFieldRows({ value, onChange, disabled }: Omit<AgentSlotsFieldProps, "isApp">) {
   const t = useTranslations("artifacts");
-  const [key, setKey] = React.useState("");
-  const [agentId, setAgentId] = React.useState("");
+  const [search, setSearch] = React.useState("");
+  const [term, setTerm] = React.useState("");
+  const [customKey, setCustomKey] = React.useState("");
+  const [advanced, setAdvanced] = React.useState(false);
+  const searchId = React.useId();
+  React.useEffect(() => {
+    const timer = setTimeout(() => setTerm(search.trim()), 200);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  // `error` is destructured and rendered, not swallowed: a failed query also
-  // yields `agents = []`, which makes the Select empty and `canAdd`
-  // permanently false — a dead "Add" button indistinguishable from "this
-  // instance has no agents at all". This field is the feature's ONLY
-  // configuration surface, so a silent failure here means an admin cannot
-  // assign an agent and is told nothing about why.
-  const { data, error } = useQuery(GET_AGENTS, {
-    variables: { page: 1, limit: 200, filters: [{ active: { eq: true } }] },
+  const { data, loading, error } = useQuery(LINKABLE_AGENTS, {
+    variables: { filters: [{ active: { eq: true } }, ...(term ? [{ name: { contains: term } }] : [])] },
   });
-  const agents: Agent[] = data?.agentsPagination?.items ?? [];
-  const agentName = (id: string) => agents.find((a) => a.id === id)?.name ?? id;
-
-  const trimmedKey = key.trim();
-  const duplicate = trimmedKey !== "" && value.some((slot) => slot.key === trimmedKey);
-  const canAdd = !disabled && trimmedKey !== "" && agentId !== "" && !duplicate;
-
-  const add = () => {
-    if (!canAdd) return;
-    onChange([...value, { key: trimmedKey, agentId }]);
-    setKey("");
-    setAgentId("");
-  };
-
-  const remove = (slotKey: string) => onChange(value.filter((slot) => slot.key !== slotKey));
+  const agents: Choice[] = data?.agentsPagination?.items ?? [];
+  const ids = [...new Set(value.map((slot) => slot.agentId))];
+  const assigned = useQuery(LINKED_AGENT_NAMES, { variables: { ids }, skip: !ids.length });
+  const names: Choice[] = assigned.data?.agentByIds ?? [];
+  const key = advanced ? customKey.trim() : "";
+  const duplicate = !!key && value.some((slot) => slot.key === key);
+  // Apps can have two distinct custom buttons for the same agent.
+  const available = agents.filter((agent) => key || !ids.includes(agent.id));
+  const pending = loading || term !== search.trim();
 
   return (
-    <div className="space-y-1.5">
-      <Label>{t("agentSlotsLabel")}</Label>
-      <p className="text-xs text-muted-foreground">{t("agentSlotsKeyHint")}</p>
-
-      {value.length > 0 && (
-        <div className="space-y-1">
-          {value.map((slot) => (
-            <div key={slot.key} className="flex items-center gap-2 rounded-md border px-3 py-2 text-sm">
-              <span className="min-w-0 flex-1 truncate">
-                <span className="font-medium">{slot.key}</span>
-                <span className="text-muted-foreground"> → {agentName(slot.agentId)}</span>
-              </span>
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label={t("agentSlotRemove", { key: slot.key })}
-                title={t("agentSlotRemove", { key: slot.key })}
-                disabled={disabled}
-                onClick={() => remove(slot.key)}
-              >
-                <X aria-hidden="true" className="size-4" />
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-wrap items-center gap-2">
-        <Input
-          value={key}
-          onChange={(e) => setKey(e.target.value)}
-          placeholder={t("agentSlotKeyPlaceholder")}
-          aria-label={t("agentSlotKeyPlaceholder")}
-          disabled={disabled}
-          className="w-36"
-        />
-        <Select value={agentId} onValueChange={setAgentId} disabled={disabled}>
-          <SelectTrigger className="w-48">
-            <SelectValue placeholder={t("agentSlotAgentPlaceholder")} />
-          </SelectTrigger>
-          <SelectContent>
-            {agents.map((agent) => (
-              <SelectItem key={agent.id} value={agent.id}>
-                {agent.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Button type="button" size="sm" variant="outline" disabled={!canAdd} onClick={add}>
-          {t("agentSlotAdd")}
-        </Button>
+    <section className="space-y-3">
+      <div>
+        <h3 className="text-sm font-medium">{t("agentSlotsLabel")}</h3>
+        <p className="mt-1 text-sm leading-5 text-muted-foreground">{t("agentLinksHelp")}</p>
       </div>
-      {error && (
-        <p role="alert" className="text-xs text-destructive">
-          {t("agentSlotsLoadFailed")}
-        </p>
+      {value.length > 0 && (
+        <ul className="divide-y rounded-md border">
+          {value.map((slot) => {
+            const agent = names.find((a) => a.id === slot.agentId) ?? agents.find((a) => a.id === slot.agentId);
+            const label = agent && agent.active !== false ? agent.name
+              : assigned.loading ? t("agentLinksLoading") : t("agentLinkUnavailable");
+            const showKey = advanced || !agent || value.filter((other) => other.agentId === slot.agentId).length > 1;
+            return (
+              <li key={slot.key} className="flex items-center gap-2 pl-3 pr-1 text-sm">
+                <Bot aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                <span className="min-w-0 flex-1 truncate font-medium">{label}</span>
+                {showKey && <code className="max-w-[35%] truncate text-xs text-muted-foreground" title={slot.key}>{slot.key}</code>}
+                <Button type="button" variant="ghost" size="icon"
+                  aria-label={t("agentSlotRemove", { key: label + " (" + slot.key + ")" })}
+                  disabled={disabled} onClick={() => onChange(value.filter((s) => s.key !== slot.key))}>
+                  <X aria-hidden="true" className="size-4" />
+                </Button>
+              </li>
+            );
+          })}
+        </ul>
       )}
-      {duplicate && <p className="text-xs text-destructive">{t("agentSlotDuplicateKey")}</p>}
-    </div>
+      <details className="text-xs text-muted-foreground" onToggle={(e) => setAdvanced(e.currentTarget.open)}>
+        <summary className="w-fit cursor-pointer rounded-sm py-1 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring">
+          {t("agentLinkAdvanced")}
+        </summary>
+        <p className="my-1">{t("agentSlotsKeyHint")}</p>
+        <Input value={customKey} onChange={(e) => setCustomKey(e.target.value)}
+          placeholder={t("agentSlotKeyPlaceholder")} aria-label={t("agentSlotKeyPlaceholder")}
+          disabled={disabled} className="mt-2 text-foreground" />
+        {duplicate && <p role="alert" className="mt-1 text-destructive">{t("agentSlotDuplicateKey")}</p>}
+      </details>
+      <div className="overflow-hidden rounded-md border">
+        <label htmlFor={searchId} className="flex items-center gap-2 border-b px-3 focus-within:ring-2 focus-within:ring-inset focus-within:ring-ring">
+          <Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+          <input id={searchId} type="search" autoComplete="off" disabled={disabled}
+            aria-label={t("agentSlotAgentPlaceholder")} placeholder={t("agentSlotAgentPlaceholder")}
+            className="h-10 min-w-0 flex-1 bg-transparent text-base outline-none placeholder:text-muted-foreground md:text-sm"
+            value={search} onChange={(event) => setSearch(event.target.value)} />
+        </label>
+        <div className="max-h-48 overflow-y-auto p-1 text-sm" aria-busy={pending}>
+          {error ? (
+            <p role="alert" className="p-2 text-destructive">{t("agentSlotsLoadFailed")}</p>
+          ) : pending ? (
+            <p role="status" className="p-2 text-muted-foreground">{t("agentLinksLoading")}</p>
+          ) : (
+            <>
+              {available.map((agent) => (
+                <button type="button" key={agent.id} disabled={disabled || duplicate}
+                  className="flex min-h-10 w-full items-center gap-2 rounded-sm px-2 text-left hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:opacity-50"
+                  onClick={() => {
+                    onChange([...value, { key: key || nextKey(agent.name, value), agentId: agent.id }]);
+                    setCustomKey("");
+                    setSearch("");
+                  }}>
+                  <Bot aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  <span className="min-w-0 flex-1 truncate">{agent.name}</span>
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-primary">
+                    <Link2 aria-hidden="true" className="size-3.5" />{t("agentSlotAdd")}
+                  </span>
+                </button>
+              ))}
+              {!available.length && <p role="status" className="p-2 text-muted-foreground">{t("noMoreAgents")}</p>}
+              {data?.agentsPagination?.pageInfo?.hasNextPage && <p className="p-2 text-xs text-muted-foreground">{t("refineAgentSearch")}</p>}
+            </>
+          )}
+        </div>
+      </div>
+      <p className="text-xs leading-5 text-muted-foreground">{t("agentLinkPermissions")}</p>
+    </section>
   );
 }

@@ -21,10 +21,11 @@
 
 import { useApolloClient } from "@apollo/client";
 import type { UIMessage } from "ai";
-import { ArrowLeft, Bot, Download, ExternalLink, FileWarning, LayoutGrid, Lock } from "lucide-react";
+import { ArrowLeft, Bot, Link2, Download, ExternalLink, FileWarning, LayoutGrid, Lock } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 
 import { ArtifactFrame } from "@/app/artifacts/[artifact_name]/artifact-frame";
@@ -38,6 +39,7 @@ import type { OpenPanelRequest } from "@/lib/artifacts/agent-panel-protocol";
 import { artifactType, displayFilename } from "@/lib/artifacts/artifact-type";
 import type { AgentSession } from "@/types/models/agent-session";
 
+import { AgentLinksDialog } from "../../components/agent-links-dialog";
 import { useFavoriteArtifacts } from "../../hooks";
 import { PROBE_PROJECT_ACCESS } from "../../queries";
 
@@ -59,6 +61,7 @@ const AgentPanel = dynamic(() => import("./agent-panel").then((module) => module
 export type ViewerStatus = "ready" | "notFound" | "expired" | "noAccess" | "password" | "error";
 
 export interface ArtifactViewerProps {
+  canManage?: boolean;
   displayTitle?: string;
   description?: string;
   name: string;
@@ -93,6 +96,7 @@ export interface ArtifactViewerProps {
 }
 
 export function ArtifactViewer({
+  canManage = false,
   name,
   displayTitle,
   description,
@@ -109,6 +113,8 @@ export function ArtifactViewer({
   initialMessages = [],
 }: ArtifactViewerProps) {
   const t = useTranslations("artifacts");
+  const router = useRouter();
+  const [editingLinks, setEditingLinks] = React.useState(false);
   const { isFavorite, toggle, canFavorite } = useFavoriteArtifacts();
   const shown = displayFilename(filename);
   // Derived exactly as the list does (hooks.ts → items.ts), from the same function.
@@ -126,6 +132,9 @@ export function ArtifactViewer({
   // on a non-app artifact, and a public or password share has no viewer
   // session for the chat to run as. Absent, never disabled.
   const offered = type.fileKind === "app" && authMode === "regular" ? slots : [];
+
+  const canEditLinks = canManage && authMode === "regular" && status === "ready" && html !== undefined;
+  const editLabel = offered.length ? t("manageAgents") : t("linkAgent");
 
   const [activeKey, setActiveKey] = React.useState<string | null>(initialSlotKey);
   const activeSlot = offered.find((slot) => slot.key === activeKey) ?? null;
@@ -340,6 +349,17 @@ export function ArtifactViewer({
         </div>
         <div className="flex shrink-0 items-center gap-1">
           <AgentTrigger slots={offered} onChoose={chooseSlot} />
+          {canEditLinks && (
+            <Button type="button" variant={offered.length ? "ghost" : "outline"} size="sm"
+              className="shrink-0 gap-1.5 px-2" aria-label={editLabel} title={editLabel} onClick={() => setEditingLinks(true)}>
+              <Link2 aria-hidden="true" className="size-4" />
+              {!offered.length && <span className="text-xs sm:text-sm">{editLabel}</span>}
+            </Button>
+          )}
+          {editingLinks && canEditLinks && (
+            <AgentLinksDialog key={name} name={name} title={displayTitle || name}
+              onClose={() => setEditingLinks(false)} onSaved={() => router.refresh()} />
+          )}
           {canFavorite && <FavoriteToggle pressed={favorite} onToggle={() => void toggle(name)} label={favorite ? t("unfavorite") : t("favorite")} />}
           <Button type="button" variant="ghost" size="icon" aria-label={t("openInNewTab")} title={t("openInNewTab")} onClick={openShare}>
             <ExternalLink aria-hidden="true" className="size-4" />
@@ -363,6 +383,9 @@ export function ArtifactViewer({
             <Problem status={status} onOpenShare={openShare} />
           ) : type.fileKind === "app" && html !== undefined ? (
             <ArtifactFrame
+              // The initial handshake announces the available actions. A
+              // changed binding needs a fresh handshake, a chat toggle doesn't.
+              key={JSON.stringify(offered.map(({ key, agent }) => [key, agent.id]))}
               html={html}
               title={t("viewerFrameTitle", { name })}
               artifactName={name}
@@ -409,7 +432,7 @@ export function ArtifactViewer({
             // ba6b8843, "make session switching and New chat actually change
             // the screen") and a different session has to start the chat
             // surface over. The slot is in the key for the same reason.
-            key={`${activeSlot.key}:${panelSession?.id ?? "new"}`}
+            key={`${activeSlot.key}:${activeSlot.agent.id}:${panelSession?.id ?? "new"}`}
             agent={activeSlot.agent}
             initialSession={panelSession}
             initialMessages={panelSession ? initialMessages : []}
@@ -443,7 +466,7 @@ function AgentTrigger({ slots, onChoose }: { slots: ResolvedSlot[]; onChoose: (k
     return (
       <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={label} title={label} onClick={() => onChoose(only.key)}>
         <Bot aria-hidden="true" className="size-4 md:mr-1" />
-        <span className="hidden max-w-48 truncate md:inline">{label}</span>
+        <span className="max-w-24 truncate sm:max-w-48">{label}</span>
       </Button>
     );
   }
@@ -453,7 +476,7 @@ function AgentTrigger({ slots, onChoose }: { slots: ResolvedSlot[]; onChoose: (k
       <DropdownMenuTrigger asChild>
         <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={t("openAgentPanel")} title={t("openAgentPanel")}>
           <Bot aria-hidden="true" className="size-4 md:mr-1" />
-          <span className="hidden md:inline">{t("openAgentPanel")}</span>
+          <span className="max-w-24 truncate sm:max-w-48">{t("openAgentPanel")}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

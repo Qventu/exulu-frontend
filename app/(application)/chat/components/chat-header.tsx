@@ -74,6 +74,7 @@ import { SharePopover } from "./share-popover";
 import { UsageDialog, UsagePopover } from "./usage-popover";
 
 export interface ChatHeaderProps {
+  artifactAction?: React.ReactNode;
   controller: ChatSessionController;
 }
 
@@ -81,7 +82,7 @@ export interface ChatHeaderProps {
 const CHIP =
   "items-center gap-1 rounded-full border border-border px-2.5 py-0.5 text-xs text-muted-foreground transition-colors duration-300 hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring motion-reduce:transition-none";
 
-export function ChatHeader({ controller }: ChatHeaderProps) {
+export function ChatHeader({ controller, artifactAction }: ChatHeaderProps) {
   const t = useTranslations("chat");
   const router = useRouter();
   const { toggleHistory, startNewChat, newChatPath, hostShowsAgentName } = useChatShell();
@@ -266,7 +267,7 @@ export function ChatHeader({ controller }: ChatHeaderProps) {
 
   return (
     <TooltipProvider delayDuration={300}>
-      <header className="flex h-12 shrink-0 items-center gap-2 border-b bg-background px-4">
+      <header className="flex h-12 shrink-0 items-center gap-1 border-b bg-background px-1 [container-type:inline-size] md:gap-2 md:px-4">
         {/* App navigation (leftmost; self-hides ≥md) — navigation.md §5.3. */}
         <AppNavTrigger />
 
@@ -299,59 +300,67 @@ export function ChatHeader({ controller }: ChatHeaderProps) {
             status={controller.status}
             className="size-6 shrink-0"
           />
-          {hostShowsAgentName ? null : (
-            <>
-              <span className="max-w-24 shrink-0 truncate text-sm font-medium sm:max-w-48">
-                {agent.name}
-              </span>
-              <span className="shrink-0 text-muted-foreground" aria-hidden="true">
-                /
-              </span>
-            </>
-          )}
+          <div className={cn(
+            "contents",
+            !hostShowsAgentName && "[@container(max-width:600px)]:flex [@container(max-width:600px)]:min-w-0 [@container(max-width:600px)]:flex-col",
+          )}>
+            {hostShowsAgentName || editingTitle ? null : (
+              <>
+                <span className="max-w-24 shrink-0 truncate text-sm font-medium sm:max-w-48 [@container(max-width:600px)]:max-w-full [@container(max-width:600px)]:text-xs">
+                  {agent.name}
+                </span>
+                <span className="shrink-0 text-muted-foreground [@container(max-width:600px)]:hidden" aria-hidden="true">
+                  /
+                </span>
+              </>
+            )}
 
-          {editingTitle && session ? (
-            <Input
-              autoFocus
-              value={titleDraft}
-              disabled={renaming}
-              onChange={(event) => setTitleDraft(event.target.value)}
-              onBlur={() => void commitRename()}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  event.preventDefault();
-                  void commitRename();
-                }
-                if (event.key === "Escape") {
-                  event.preventDefault();
-                  setEditingTitle(false);
-                }
-              }}
-              aria-label={t("header.renameLabel")}
-              className="h-8 w-full max-w-xs border-none bg-transparent px-1 text-base shadow-none focus-visible:ring-1 md:text-sm"
-            />
-          ) : session ? (
-            writeAccess ? (
-              <button
-                type="button"
-                onClick={startEditing}
-                aria-label={t("header.renameTitled", {
-                  title: displayTitle || t("header.untitled"),
-                })}
-                className="min-h-11 min-w-0 truncate rounded-md px-1 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:min-h-8"
-              >
-                {displayTitle || t("header.untitled")}
-              </button>
+            {editingTitle && session ? (
+              <Input
+                autoFocus
+                value={titleDraft}
+                disabled={renaming}
+                onChange={(event) => setTitleDraft(event.target.value)}
+                onBlur={() => void commitRename()}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") {
+                    event.preventDefault();
+                    void commitRename();
+                  }
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setEditingTitle(false);
+                  }
+                }}
+                aria-label={t("header.renameLabel")}
+                className="h-8 w-full max-w-xs border-none bg-transparent px-1 text-base shadow-none focus-visible:ring-1 md:text-sm"
+              />
+            ) : session ? (
+              writeAccess ? (
+                <button
+                  type="button"
+                  onClick={startEditing}
+                  aria-label={t("header.renameTitled", {
+                    title: displayTitle || t("header.untitled"),
+                  })}
+                  className={cn(
+                    "min-h-11 min-w-0 truncate rounded-md px-1 text-left text-sm hover:bg-accent focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring md:min-h-8",
+                    !hostShowsAgentName && "[@container(max-width:600px)]:min-h-5 [@container(max-width:600px)]:px-0 [@container(max-width:600px)]:text-xs",
+                  )}
+                >
+                  {displayTitle || t("header.untitled")}
+                </button>
+              ) : (
+                <span className="min-w-0 truncate text-sm">
+                  {displayTitle || t("header.untitled")}
+                </span>
+              )
             ) : (
-              <span className="min-w-0 truncate text-sm">
-                {displayTitle || t("header.untitled")}
+              <span className="min-w-0 truncate text-sm text-muted-foreground">
+                {t("header.newChat")}
               </span>
-            )
-          ) : (
-            <span className="min-w-0 truncate text-sm text-muted-foreground">
-              {t("header.newChat")}
-            </span>
-          )}
+            )}
+          </div>
 
           {/* Usage chip (item 27) — folds into ⋯ → Usage below sm. */}
           {showUsageChip ? (
@@ -367,7 +376,7 @@ export function ChatHeader({ controller }: ChatHeaderProps) {
                 aria-label={t("header.usageAria", { percent: usagePct ?? 0 })}
                 className={cn(
                   CHIP,
-                  "hidden shrink-0 sm:inline-flex",
+                  "hidden shrink-0 sm:inline-flex [@container(max-width:600px)]:hidden",
                   usageWarning && "border-warning text-warning",
                 )}
               >
@@ -401,7 +410,8 @@ export function ChatHeader({ controller }: ChatHeaderProps) {
         </div>
 
         {/* Right cluster */}
-        <div className="flex shrink-0 items-center gap-1.5">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-1.5">
+          {artifactAction}
           {/* Work status of the routine run this conversation belongs to —
               the same control as in the runs list, so a status can be set
               where the conversation is read. Reloaded after each turn,
@@ -423,7 +433,7 @@ export function ChatHeader({ controller }: ChatHeaderProps) {
               className={cn(CHIP, "hidden sm:inline-flex")}
             >
               <FolderOpen className="size-3" aria-hidden="true" />
-              {t("header.filesChip", { count: filesCount ?? 0 })}
+              <span className="[@container(max-width:640px)]:sr-only">{t("header.filesChip", { count: filesCount ?? 0 })}</span>
             </button>
           ) : null}
 
@@ -439,7 +449,7 @@ export function ChatHeader({ controller }: ChatHeaderProps) {
               className={cn(CHIP, "hidden sm:inline-flex")}
             >
               <Bookmark className="size-3" aria-hidden="true" />
-              {t("header.memoryChip", { count: controller.myMemoriesCount })}
+              <span className="[@container(max-width:640px)]:sr-only">{t("header.memoryChip", { count: controller.myMemoriesCount })}</span>
             </button>
           ) : null}
 

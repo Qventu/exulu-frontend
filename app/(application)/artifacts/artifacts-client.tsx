@@ -55,13 +55,14 @@ import { DeleteArtifactDialog } from "./components/delete-dialog";
 import { DetailsDialog } from "./components/details-dialog";
 import { FavouriteArtifactCards } from "./components/favourite-cards";
 import { ReplaceFileDialog } from "./components/replace-file-dialog";
+import { AgentLinksDialog } from "./components/agent-links-dialog";
 import { SharingDialog } from "./components/sharing-dialog";
 import { VersionsDialog } from "./components/versions-dialog";
 import { orderFavouriteArtifacts } from "./favourites";
 import { useFavoriteArtifacts, useSharedArtifacts, type ArtifactListItem } from "./hooks";
 import { useArtifactView } from "./use-artifact-view";
 
-type DialogKind = "edit" | "replace" | "versions" | "move" | "sharing" | "delete";
+type DialogKind = "edit" | "replace" | "versions" | "move" | "sharing" | "agents" | "delete";
 type DialogState = { kind: DialogKind; name: string; file?: File } | null;
 
 const SCOPE_LABEL = { all: "filterAll", favorites: "filterFavorites", mine: "filterMine", shared: "filterShared", archive: "filterArchive" } as const;
@@ -146,6 +147,7 @@ export function ArtifactsClient() {
         void refetch();
       },
       onSharing: open("sharing"),
+      onAgents: open("agents"),
       onDelete: open("delete"),
       onTagClick: (tag) => setTag(activeTag === tag ? null : tag),
       onDropRejected: () => toast.error(t("dropOneFile")),
@@ -331,6 +333,10 @@ export function ArtifactsClient() {
           void refetch();
         }}
       />
+      {dialog?.kind === "agents" && (
+        <AgentLinksDialog key={dialog.name} name={dialog.name} title={dialogItem("agents")?.displayTitle ?? dialog.name}
+          onClose={() => setDialog(null)} onSaved={() => void refetch()} />
+      )}
       <SharingDialog name={dialog?.kind === "sharing" ? dialog.name : null} onOpenChange={closeDialog} onSaved={() => void refetch()} />
       <DeleteArtifactDialog
         name={dialog?.kind === "delete" ? dialog.name : null}

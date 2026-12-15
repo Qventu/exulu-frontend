@@ -367,7 +367,9 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
     // Fill the composer and stop — this must NEVER submit. A compromised or
     // buggy artifact can only get text in front of the user, never send it
     // under the user's identity.
-    setInput(pending.text);
+    // An app opened from a conversation may suggest a prompt while the
+    // user is drafting. Preserve their words, just like inserting a prompt.
+    setInput((draft) => pending.append && draft ? `${draft}\n\n${pending.text}` : pending.text);
     controller.consumePendingInput();
   }, [controller]);
 

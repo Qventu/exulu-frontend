@@ -62,12 +62,15 @@ const SESSION = {
   session_items: [],
 };
 
+// The rail also resolves pinned owners directly, outside useChatSessions.
+vi.mock("@/app/(application)/chat/use-session-owners", () => ({ useSessionOwners: () => ({}) }));
 vi.mock("@/app/(application)/chat/hooks", () => ({
   useChatSessions: () => ({
     sessions: [SESSION],
     itemCount: 1,
     loading: false,
     initialLoading: false,
+    ownerNames: {},
     refetch: () => {},
   }),
   useSessionMutations: () => ({
