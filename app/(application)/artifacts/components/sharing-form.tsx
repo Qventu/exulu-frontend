@@ -91,6 +91,10 @@ export function SharingForm({ value, onChange, hasPassword = false, currentExpir
         </div>
       </div>
 
+      {isApp && value.authMode !== "regular" && (
+        <p className="text-xs text-muted-foreground">{t("agentLoginOnly")}</p>
+      )}
+
       {value.authMode === "password" && (
         <div className="space-y-1.5">
           <Label htmlFor="artifact-share-pw">{t("passwordLabel")}</Label>

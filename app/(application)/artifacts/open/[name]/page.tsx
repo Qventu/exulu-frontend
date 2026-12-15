@@ -11,7 +11,7 @@
  * X-Frame-Options: DENY would block a frame that loads the content route
  * itself. Non-HTML artifacts are fetched by the client component as a blob.
  *
- * This is also the only route with an agent panel, so it carries the panel's
+ * This route also hosts the chat beside the app and carries the panel's
  * server-side data: the agent slots assigned to the artifact joined to the
  * agents the viewer can actually reach, and the conversation `?session=` asks
  * for. That load is kicked off after the credential step and awaited after
@@ -56,6 +56,7 @@ const typeProps = (meta: Meta) => ({ isHtml: meta.is_html === true, contentType:
 
 /** Everything the agent panel needs, or the "nothing is offered" shape below. */
 type PanelData = {
+  canManage?: boolean;
   displayTitle?: string;
   description?: string;
   slots: ResolvedSlot[];
@@ -126,8 +127,9 @@ async function loadPanelData(
     // `readAgentSlots`). An object reaching `.map` below throws into this
     // function's catch, which is the SILENT failure mode — the panel simply
     // never appears.
-    const body = (await slotsRes.json()) as { agent_slots?: unknown; title?: unknown; description?: unknown };
+    const body = (await slotsRes.json()) as { can_manage?: unknown; agent_slots?: unknown; title?: unknown; description?: unknown };
     const details = {
+      canManage: body.can_manage === true,
       displayTitle: typeof body.title === "string" ? body.title.trim() : undefined,
       description: typeof body.description === "string" ? body.description.trim() : undefined,
     };

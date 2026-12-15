@@ -39,6 +39,8 @@ export interface ChatShellContextValue {
   /** ≥lg: docked rail collapsed state, persisted ("chat.historyRail.collapsed"). */
   railCollapsed: boolean;
   setRailCollapsed: (collapsed: boolean) => void;
+  /** Show history as a sheet during split view without changing the saved rail preference. */
+  setArtifactOpen?: (open: boolean) => void;
   /** ChatHeader's History trigger: <lg opens the sheet, ≥lg toggles the rail. */
   toggleHistory: () => void;
   /**
@@ -113,6 +115,7 @@ export function ChatShell({ agent, children }: ChatShellProps) {
   // desync startNewChat exists for.
   const selectedSegment = useSelectedLayoutSegment();
   const [historySheetOpen, setHistorySheetOpen] = React.useState(false);
+  const [artifactOpen, setArtifactOpen] = React.useState(false);
   const [railCollapsed, setRailCollapsedState] = React.useState(false);
   const [newChatNonce, setNewChatNonce] = React.useState(0);
 
@@ -193,7 +196,7 @@ export function ChatShell({ agent, children }: ChatShellProps) {
   const toggleHistory = React.useCallback(() => {
     const isDesktop =
       typeof window !== "undefined" && window.matchMedia(LG_QUERY).matches;
-    if (isDesktop) {
+    if (isDesktop && !artifactOpen) {
       setRailCollapsedState((prev) => {
         const next = !prev;
         try {
@@ -206,15 +209,16 @@ export function ChatShell({ agent, children }: ChatShellProps) {
     } else {
       setHistorySheetOpen((prev) => !prev);
     }
-  }, []);
+  }, [artifactOpen]);
 
   const value = React.useMemo<ChatShellContextValue>(
     () => ({
       agent,
       historySheetOpen,
       setHistorySheetOpen,
-      railCollapsed,
+      railCollapsed: artifactOpen || railCollapsed,
       setRailCollapsed,
+      setArtifactOpen,
       toggleHistory,
       newChatNonce,
       startNewChat,
@@ -224,6 +228,7 @@ export function ChatShell({ agent, children }: ChatShellProps) {
       agent,
       historySheetOpen,
       railCollapsed,
+      artifactOpen,
       setRailCollapsed,
       toggleHistory,
       newChatNonce,

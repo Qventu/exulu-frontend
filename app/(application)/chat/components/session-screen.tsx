@@ -37,6 +37,8 @@ import { useProgressRelay, useTurnProgress } from "../use-turn-progress";
 import { CHAT_COLUMN, useChatShell } from "./chat-shell";
 import { WebSearchNotice } from "./web-search-notice";
 import { ChatHeader } from "./chat-header";
+import type { LinkedArtifact } from "@/lib/api/shared-artifacts";
+import { LinkedArtifactPanel, LinkedArtifactsButton } from "./linked-artifacts";
 import { Composer } from "./composer";
 import { MemoryPanelContent } from "./memory-panel";
 import { MessageColumn } from "./message-column";
@@ -162,16 +164,19 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
     onController?.(controller);
   }, [controller, onController]);
 
-  // Task 10: relay tool/turn progress to a host that cannot derive it itself
-  // (see onProgress's doc comment). This component is shared by every
-  // `SessionScreen` caller — including the internal /chat/<agent>/<session>
-  // page, which never passes `onProgress` — so `enabled` gates the hook's
-  // work on whether anyone is actually listening: ordinary chat pays for
-  // neither the message scan nor the extra commit. `useProgressRelay` is the
-  // part that turns a bump into exactly one `onProgress` call (never on a
-  // bare mount); both pieces are unit-tested on their own in
-  // use-turn-progress.test.ts, with no controller involved.
-  const progress = useTurnProgress(controller, onProgress !== undefined);
+  // Keep the live controller and composer mounted. A lazy create changes
+  // controller.session, but only navigation changes initialSession.
+  const [selection, setSelection] = React.useState<{
+    item: LinkedArtifact;
+    agentId: string;
+    sessionId?: string;
+  } | null>(null);
+  const [artifactEdge, setArtifactEdge] = React.useState<HTMLDivElement | null>(null);
+  const allowApps = !compact && agent.active !== false &&
+    (!initialSession || initialSession.agent === agent.id);
+  const artifact = allowApps && selection?.agentId === agent.id && selection.sessionId === initialSession?.id
+    ? selection.item : null;
+  const progress = useTurnProgress(controller, !!onProgress || !!artifact);
   useProgressRelay(progress, onProgress);
 
   return (
@@ -181,7 +186,13 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
         controller={controller}
         className="flex min-h-0 min-w-0 flex-1 flex-col"
       >
-        <ChatHeader controller={controller} />
+        <ChatHeader controller={controller} artifactAction={allowApps && (
+          <LinkedArtifactsButton key={agent.id} edge={artifactEdge} agent={agent} selected={artifact} onSelect={(item) => {
+            if (controller.filesPanelOpen) void controller.setFilesPanelOpen(false, false);
+            if (controller.memoryPanelOpen) controller.setMemoryPanelOpen(false);
+            setSelection({ item, agentId: agent.id, sessionId: initialSession?.id });
+          }} />
+        )} />
 
         {/* Conversation — MessageColumn owns the scroll container (V2). */}
         <MessageColumn controller={controller} />
@@ -231,6 +242,15 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
         </div>
       </ChatDropTarget>
 
+      {allowApps && (
+        <div ref={setArtifactEdge} className="relative flex shrink-0 items-center before:absolute before:inset-x-0 before:top-[calc(3rem-1px)] before:border-b before:border-border" />
+      )}
+
+      {artifact && (
+        <LinkedArtifactPanel item={artifact} controller={controller} progress={progress}
+          onClose={() => setSelection(null)} />
+      )}
+
       {/* Item 79 — session files: resizable docked panel ≥lg, Sheet below.
           Open state lives in the controller (persisted; auto-creates the
           session on first open), so the panel only ever opens with a session. */}
@@ -243,7 +263,7 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
         resizable
         storageKey="chat-files"
         mobileSize="full"
-        dock={!compact}
+        dock={!compact && !artifact}
       >
         {controller.session && (
           <SessionFilesContent
@@ -274,7 +294,7 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
         resizable
         storageKey="chat-memory"
         mobileSize="full"
-        dock={!compact}
+        dock={!compact && !artifact}
       >
         <MemoryPanelContent controller={controller} />
       </SidePanel>

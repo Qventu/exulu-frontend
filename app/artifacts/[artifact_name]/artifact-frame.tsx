@@ -195,6 +195,8 @@ export function ArtifactFrame({
   panel?: {
     slots: PanelSlot[];
     onOpenRequest: (req: OpenPanelRequest) => void;
+    /** A chat host can only accept actions for its existing project. */
+    canOpen?: (req: OpenPanelRequest) => boolean;
     viewport?: { width: number; open: boolean };
     progressNonce?: number;
     progressReason?: "tool" | "turn";
@@ -353,6 +355,10 @@ export function ArtifactFrame({
         announce(port, openPanelAck(req.slot, false, "unknown-slot"));
         return;
       }
+      if (host.canOpen && !host.canOpen(req)) {
+        announce(port, openPanelAck(req.slot, false, "incompatible-session"));
+        return;
+      }
       // Counted only once the request could open something (see openSeqRef).
       const seq = ++openSeqRef.current;
       const projectId = req.project;
@@ -384,6 +390,10 @@ export function ArtifactFrame({
         }
         if (!latest.slots.some((slot) => slot.key === req.slot)) {
           announce(port, openPanelAck(req.slot, false, "unknown-slot"));
+          return;
+        }
+        if (latest.canOpen && !latest.canOpen(req)) {
+          announce(port, openPanelAck(req.slot, false, "incompatible-session"));
           return;
         }
         // `denied` is still an accepted open: the panel opens, only without

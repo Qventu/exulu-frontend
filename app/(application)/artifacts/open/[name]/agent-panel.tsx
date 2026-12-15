@@ -53,6 +53,7 @@
  * `open` is false.
  */
 
+import { useControllableState } from "@radix-ui/react-use-controllable-state";
 import type { UIMessage } from "ai";
 import { PanelRightClose, PanelRightOpen } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -96,9 +97,9 @@ import { cn } from "@/lib/utils";
 import type { Agent } from "@/types/models/agent";
 import type { AgentSession } from "@/types/models/agent-session";
 
-import { applyOpenRequest } from "./apply-open-request";
-import { needsFreshSession } from "./session-reuse";
-import { useTransientNavCollapse } from "./use-transient-nav-collapse";
+import { applyOpenRequest } from "@/lib/artifacts/apply-open-request";
+import { needsFreshSession } from "@/lib/artifacts/session-reuse";
+import { useTransientNavCollapse } from "@/lib/artifacts/use-transient-nav-collapse";
 
 /** Stable identity: SessionScreenInner is memoized on its props. */
 const NO_MESSAGES: UIMessage[] = [];
@@ -134,6 +135,11 @@ export interface AgentPanelProps {
    */
   open: boolean;
   onClose: () => void;
+  /** The viewer's handle can fold and restore the same live conversation. */
+  collapsed?: boolean;
+  /** A persistent viewer handle replaces the standalone collapsed strip. */
+  expandTriggerRef?: React.RefObject<HTMLButtonElement | null>;
+  onCollapsedChange?: (collapsed: boolean) => void;
   /**
    * Called on mount and on every resize with the width in px THIS PANEL
    * occupies: the dragged panel width when docked, the thin edge when
@@ -220,6 +226,9 @@ function MountedAgentPanel({
   artifactName,
   artifactTitle,
   onClose,
+  collapsed: collapsedProp,
+  expandTriggerRef,
+  onCollapsedChange,
   onWidthChange,
   onProgress,
   openRequest,
@@ -386,7 +395,11 @@ function MountedAgentPanel({
     });
   }, [openRequest, onRequestApplied, t, activeFresh, initialSession, newChatNonce]);
 
-  const [collapsed, setCollapsed] = React.useState(false);
+  const [collapsed, setCollapsed] = useControllableState({
+    prop: collapsedProp,
+    defaultProp: false,
+    onChange: onCollapsedChange,
+  });
   // `undefined` until hydrated, so this is "we KNOW we are below lg" — the
   // same reading SidePanel itself takes of the same query (it exports both so
   // a host deciding how the panel behaves cannot drift from it).
@@ -430,7 +443,7 @@ function MountedAgentPanel({
     }
     toast.warning(t("panelClosedWhileWorking"));
     onClose();
-  }, [onClose, sheetMode, t]);
+  }, [onClose, setCollapsed, sheetMode, t]);
 
   // --- what this panel takes from the artifact ------------------------------
   // Measured off this component's own root instead of read out of SidePanel:
@@ -487,9 +500,12 @@ function MountedAgentPanel({
       collapseSettledRef.current = true;
       return;
     }
-    if (collapsedNow) edgeButtonRef.current?.focus();
+    // The viewer's own toggle stays visible in both states. Leave focus
+    // there so the same key can restore the conversation.
+    if (document.activeElement !== document.body && !rootRef.current?.contains(document.activeElement)) return;
+    if (collapsedNow) (expandTriggerRef ?? edgeButtonRef).current?.focus();
     else collapseButtonRef.current?.focus();
-  }, [collapsedNow]);
+  }, [collapsedNow, expandTriggerRef]);
 
   // --- the alternate ChatShellContext --------------------------------------
   const [historySheetOpen, setHistorySheetOpen] = React.useState(false);
@@ -590,7 +606,7 @@ function MountedAgentPanel({
         data-state={collapsedNow ? "collapsed" : "expanded"}
         className="flex h-full min-h-0 shrink-0"
       >
-        {collapsedNow ? (
+        {collapsedNow && !expandTriggerRef ? (
           <div className="flex h-full w-8 shrink-0 items-center justify-center border-l bg-background">
             <Button
               ref={edgeButtonRef}

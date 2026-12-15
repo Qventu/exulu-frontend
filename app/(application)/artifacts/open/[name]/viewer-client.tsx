@@ -21,23 +21,25 @@
 
 import { useApolloClient } from "@apollo/client";
 import type { UIMessage } from "ai";
-import { ArrowLeft, Bot, Download, ExternalLink, FileWarning, LayoutGrid, Lock } from "lucide-react";
+import { ArrowLeft, Bot, Check, Link2, Download, ExternalLink, FileWarning, LayoutGrid, Lock, MessageSquareText, PanelRightClose } from "lucide-react";
 import { useTranslations } from "next-intl";
 import dynamic from "next/dynamic";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import * as React from "react";
 
 import { ArtifactFrame } from "@/app/artifacts/[artifact_name]/artifact-frame";
+import { EdgeChoice, EdgeHandle } from "@/components/artifacts/edge-handle";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { FavoriteToggle } from "@/components/primitives/favorite-toggle";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { OpenPanelRequest } from "@/lib/artifacts/agent-panel-protocol";
 import { artifactType, displayFilename } from "@/lib/artifacts/artifact-type";
 import type { AgentSession } from "@/types/models/agent-session";
 
+import { AgentLinksDialog } from "../../components/agent-links-dialog";
 import { useFavoriteArtifacts } from "../../hooks";
 import { PROBE_PROJECT_ACCESS } from "../../queries";
 
@@ -56,9 +58,15 @@ const AgentPanel = dynamic(() => import("./agent-panel").then((module) => module
   ssr: false,
 });
 
+const AgentVisual = dynamic(() => import("@/components/lottie").then((module) => module.default), {
+  ssr: false,
+  loading: () => <Bot className="size-5 !stroke-[1.75]" />,
+});
+
 export type ViewerStatus = "ready" | "notFound" | "expired" | "noAccess" | "password" | "error";
 
 export interface ArtifactViewerProps {
+  canManage?: boolean;
   displayTitle?: string;
   description?: string;
   name: string;
@@ -93,6 +101,7 @@ export interface ArtifactViewerProps {
 }
 
 export function ArtifactViewer({
+  canManage = false,
   name,
   displayTitle,
   description,
@@ -109,6 +118,8 @@ export function ArtifactViewer({
   initialMessages = [],
 }: ArtifactViewerProps) {
   const t = useTranslations("artifacts");
+  const router = useRouter();
+  const [editingLinks, setEditingLinks] = React.useState(false);
   const { isFavorite, toggle, canFavorite } = useFavoriteArtifacts();
   const shown = displayFilename(filename);
   // Derived exactly as the list does (hooks.ts → items.ts), from the same function.
@@ -127,7 +138,13 @@ export function ArtifactViewer({
   // session for the chat to run as. Absent, never disabled.
   const offered = type.fileKind === "app" && authMode === "regular" ? slots : [];
 
+  const canEditLinks = canManage && authMode === "regular" && status === "ready" && html !== undefined;
+  const editLabel = offered.length ? t("manageAgents") : t("linkAgent");
+
   const [activeKey, setActiveKey] = React.useState<string | null>(initialSlotKey);
+  const [collapsed, setCollapsed] = React.useState(false);
+  const [chatEdge, setChatEdge] = React.useState<HTMLDivElement | null>(null);
+  const chatTrigger = React.useRef<HTMLButtonElement>(null);
   const activeSlot = offered.find((slot) => slot.key === activeKey) ?? null;
   const activeSlotKey = activeSlot?.key ?? null;
 
@@ -205,28 +222,31 @@ export function ArtifactViewer({
   const onOpenRequest = React.useCallback((request: OpenPanelRequest) => {
     // The frame has already checked the slot against the list it was given,
     // and a key naming no offered slot resolves to no panel here anyway.
+    setCollapsed(false);
     setActiveKey(request.slot);
     openRequestNonceRef.current += 1;
     setOpenRequest({ request, nonce: openRequestNonceRef.current });
-  }, []);
+  }, [setCollapsed]);
 
-  // The viewer's OWN header button (AgentTrigger below) opens a slot with no
+  // The viewer's OWN edge button (AgentTrigger below) opens a slot with no
   // prefill at all — it is not an open REQUEST, just "open this agent" — so
   // it must clear any pending one. Without this, picking a different slot
   // (or the same one again) through this plain button after an artifact-
   // triggered open would hand the FRESH panel a stale prompt/items/files
   // left over from a previous, unrelated open.
   const chooseSlot = React.useCallback((key: string) => {
+    setCollapsed(false);
     setActiveKey(key);
     setOpenRequest(null);
-  }, []);
+  }, [setCollapsed]);
 
   // Same reasoning as chooseSlot: closing must not leave a stale request
   // behind for whatever opens next, including the SAME slot reopened later.
   const closePanel = React.useCallback(() => {
+    setCollapsed(false);
     setActiveKey(null);
     setOpenRequest(null);
-  }, []);
+  }, [setCollapsed]);
 
   // AgentPanel's own cue that it has committed to dispatching `openRequest`
   // (see that prop's doc comment on AgentPanelProps). This is the door
@@ -339,7 +359,26 @@ export function ArtifactViewer({
           <Badge variant="secondary" className="hidden shrink-0 md:inline-flex">{t(type.labelKey)}</Badge>
         </div>
         <div className="flex shrink-0 items-center gap-1">
-          <AgentTrigger slots={offered} onChoose={chooseSlot} />
+          <AgentTrigger
+            slots={offered}
+            edge={chatEdge}
+            trigger={chatTrigger}
+            onChoose={chooseSlot}
+            activeKey={activeSlotKey}
+            collapsed={collapsed}
+            onToggle={() => setCollapsed((value) => !value)}
+          />
+          {canEditLinks && (
+            <Button type="button" variant={offered.length ? "ghost" : "outline"} size="sm"
+              className="shrink-0 gap-1.5 px-2" aria-label={editLabel} title={editLabel} onClick={() => setEditingLinks(true)}>
+              <Link2 aria-hidden="true" className="size-4" />
+              {!offered.length && <span className="text-xs sm:text-sm">{editLabel}</span>}
+            </Button>
+          )}
+          {editingLinks && canEditLinks && (
+            <AgentLinksDialog key={name} name={name} title={displayTitle || name}
+              onClose={() => setEditingLinks(false)} onSaved={() => router.refresh()} />
+          )}
           {canFavorite && <FavoriteToggle pressed={favorite} onToggle={() => void toggle(name)} label={favorite ? t("unfavorite") : t("favorite")} />}
           <Button type="button" variant="ghost" size="icon" aria-label={t("openInNewTab")} title={t("openInNewTab")} onClick={openShare}>
             <ExternalLink aria-hidden="true" className="size-4" />
@@ -363,6 +402,9 @@ export function ArtifactViewer({
             <Problem status={status} onOpenShare={openShare} />
           ) : type.fileKind === "app" && html !== undefined ? (
             <ArtifactFrame
+              // The initial handshake announces the available actions. A
+              // changed binding needs a fresh handshake, a chat toggle doesn't.
+              key={JSON.stringify(offered.map(({ key, agent }) => [key, agent.id]))}
               html={html}
               title={t("viewerFrameTitle", { name })}
               artifactName={name}
@@ -402,6 +444,9 @@ export function ArtifactViewer({
           )}
         </div>
 
+        {offered.length > 0 && (
+          <div ref={setChatEdge} className="relative flex shrink-0 items-center bg-background" />
+        )}
         {activeSlot && (
           <AgentPanel
             // Keyed on the conversation, because a change of search parameter
@@ -409,7 +454,7 @@ export function ArtifactViewer({
             // ba6b8843, "make session switching and New chat actually change
             // the screen") and a different session has to start the chat
             // surface over. The slot is in the key for the same reason.
-            key={`${activeSlot.key}:${panelSession?.id ?? "new"}`}
+            key={`${activeSlot.key}:${activeSlot.agent.id}:${panelSession?.id ?? "new"}`}
             agent={activeSlot.agent}
             initialSession={panelSession}
             initialMessages={panelSession ? initialMessages : []}
@@ -417,6 +462,9 @@ export function ArtifactViewer({
             artifactTitle={displayTitle || name}
             open
             onClose={closePanel}
+            collapsed={collapsed}
+            expandTriggerRef={chatTrigger}
+            onCollapsedChange={setCollapsed}
             onWidthChange={onPanelWidthChange}
             onProgress={onProgress}
             openRequest={openRequest}
@@ -433,37 +481,67 @@ export function ArtifactViewer({
  * picker for several, nothing at all for none — no dead chrome on the
  * majority of artifacts that have no agents assigned.
  */
-function AgentTrigger({ slots, onChoose }: { slots: ResolvedSlot[]; onChoose: (key: string) => void }) {
+function AgentTrigger({ slots, onChoose, activeKey, collapsed, onToggle, edge, trigger }: {
+  slots: ResolvedSlot[];
+  onChoose: (key: string) => void;
+  activeKey: string | null;
+  collapsed: boolean;
+  onToggle: () => void;
+  edge: HTMLElement | null;
+  trigger: React.RefObject<HTMLButtonElement | null>;
+}) {
   const t = useTranslations("artifacts");
   if (slots.length === 0) return null;
 
-  if (slots.length === 1) {
-    const only = slots[0];
-    const label = t("openAgentNamed", { name: only.label });
-    return (
-      <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={label} title={label} onClick={() => onChoose(only.key)}>
-        <Bot aria-hidden="true" className="size-4 md:mr-1" />
-        <span className="hidden max-w-48 truncate md:inline">{label}</span>
-      </Button>
-    );
-  }
-
+  const expanded = !!activeKey && !collapsed;
+  const single = slots.length === 1;
+  const hint = expanded ? t(single ? "collapseChat" : "switchAgent") : t("besideApp");
+  const activate = () => activeKey ? onToggle() : onChoose(slots[0].key);
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="sm" className="shrink-0" data-testid="agent-cta" aria-label={t("openAgentPanel")} title={t("openAgentPanel")}>
-          <Bot aria-hidden="true" className="size-4 md:mr-1" />
-          <span className="hidden md:inline">{t("openAgentPanel")}</span>
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+    <EdgeHandle
+      ref={trigger}
+      edge={edge}
+      panel="chat"
+      label={single ? t("openAgentNamed", { name: slots[0].label }) : t("openAgentPanel")}
+      hint={hint}
+      count={slots.length}
+      active={expanded}
+      onActivate={single ? activate : undefined}
+    >
+      <h2 className="shrink-0 px-4 pb-3 pr-10 pt-4 text-sm font-semibold">
+        <span className="hidden lg:inline">{hint}</span>
+        <span className="lg:hidden">{t("openAgentPanel")}</span>
+      </h2>
+      <div className="min-h-0 space-y-1 overflow-y-auto overscroll-contain px-2 pb-2">
         {slots.map((slot) => (
-          <DropdownMenuItem key={slot.key} onSelect={() => onChoose(slot.key)}>
-            {slot.label}
-          </DropdownMenuItem>
+          <EdgeChoice
+            key={slot.key}
+            type="button"
+            aria-label={slot.label}
+            onClick={() => {
+              if (single) activate();
+              else onChoose(slot.key);
+            }}
+            className="flex w-full items-center gap-3 rounded-xl p-2 text-left outline-none hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+              {slot.agent.animation_idle
+                ? <AgentVisual agent={slot.agent} status="ready" className="size-8" />
+                : <Bot className="size-5 !stroke-[1.75]" />}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]">{slot.label}</span>
+              {slot.agent.description && <span className="line-clamp-3 text-xs leading-5 text-muted-foreground [overflow-wrap:anywhere]">{slot.agent.description}</span>}
+            </span>
+            {single && expanded
+              ? <PanelRightClose className="size-4 shrink-0 !stroke-[1.75] text-primary" aria-hidden="true" />
+              : slot.key === activeKey
+              ? <Check aria-hidden="true" className="size-4 shrink-0 !stroke-2 text-primary" />
+              : <MessageSquareText aria-hidden="true" className="size-4 shrink-0 !stroke-[1.75] text-primary" />}
+          </EdgeChoice>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </div>
+    </EdgeHandle>
   );
 }
 

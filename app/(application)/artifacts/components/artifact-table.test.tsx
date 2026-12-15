@@ -61,6 +61,7 @@ function makeActions(): { [K in keyof ArtifactRowActions]: ReturnType<typeof vi.
     onMove: vi.fn(),
     onArchive: vi.fn(),
     onSharing: vi.fn(),
+    onAgents: vi.fn(),
     onDelete: vi.fn(),
     onTagClick: vi.fn(),
     onDropRejected: vi.fn(),
@@ -273,6 +274,21 @@ describe("ArtifactTable", () => {
       // Ben changed the cockpit last; he also owns the deck.
       expect(within(rowOf("Tender cockpit")).getByText("Ben Builder")).toBeDefined();
       expect(within(rowOf("q3-deck")).getByText("Ben Builder")).toBeDefined();
+    });
+
+    it("offers a direct editor only to managers of login-required apps", () => {
+      const empty = testItem("empty", "upload.htm");
+      const { actions } = renderTable([empty, cockpit, template,
+        testItem("private", "demo.html", { canManage: false }),
+        testItem("public", "demo.html", { authMode: "public" }),
+        testItem("protected", "demo.html", { authMode: "password" }),
+      ]);
+      expect(screen.getAllByRole("button", { name: /Link agent/ })).toHaveLength(1);
+      fireEvent.click(screen.getByRole("button", { name: /Link agent empty/ }));
+      expect(actions.onAgents).toHaveBeenCalledWith(empty);
+      fireEvent.click(screen.getByRole("button", { name: /Manage agents Tender cockpit/ }));
+      expect(actions.onAgents).toHaveBeenCalledWith(cockpit);
+      expect(nav.push).not.toHaveBeenCalled();
     });
 
     it("shows the agent bound to an app's slot and the number of older versions", () => {

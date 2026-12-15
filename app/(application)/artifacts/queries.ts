@@ -74,3 +74,19 @@ export const PROBE_PROJECT_ACCESS = gql`
     }
   }
 `;
+
+// A link only needs the public label and id, not the agent's instructions and tools.
+export const LINKABLE_AGENTS = gql`
+  query LinkableAgents($filters: [FilterAgent]) {
+    agentsPagination(page: 1, limit: 50, filters: $filters, sort: {field: "name", direction: ASC}) {
+      items { id name }
+      pageInfo { hasNextPage }
+    }
+  }
+`;
+
+export const LINKED_AGENT_NAMES = gql`
+  query LinkedAgentNames($ids: [ID!]!) {
+    agentByIds(ids: $ids) { id name active }
+  }
+`;

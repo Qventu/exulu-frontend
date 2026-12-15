@@ -15,7 +15,17 @@ export interface AgentSlot {
   agentId: string;
 }
 
+export interface LinkedArtifact {
+  id: string;
+  name: string;
+  title: string | null;
+  description: string | null;
+  /** Only the keys assigned to the requested agent. */
+  keys: string[];
+}
+
 export interface CreateShareInput {
+  agent_slots?: AgentSlot[];
   s3key: string;
   name: string;
   auth_mode: ShareAuthMode;
@@ -175,6 +185,17 @@ async function detailOf(res: Response): Promise<string> {
 }
 
 export const sharedArtifactsApi = {
+  /** null = this deployment does not support reverse lookup. */
+  linked: async (agentId: string): Promise<LinkedArtifact[] | null> => {
+    if (isDemoMode()) return null;
+    const res = await authorizedGet(`/shared-artifacts/linked?agentId=${encodeURIComponent(agentId)}`);
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error(await detailOf(res));
+    const { items } = await res.json();
+    if (!Array.isArray(items)) throw new Error("Invalid linked artifacts response.");
+    return items;
+  },
+
   /**
    * The list for the Artifacts page: every share the caller may see, newest
    * first, with the library fields, usage and who-can-manage resolved.

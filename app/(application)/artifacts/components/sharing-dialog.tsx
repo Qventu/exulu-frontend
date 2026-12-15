@@ -14,7 +14,6 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { sharedArtifactsApi, type ShareSettings } from "@/lib/api/shared-artifacts";
-import { artifactType, displayFilename } from "@/lib/artifacts/artifact-type";
 
 import { externalReleaseBlocker } from "@/components/artifacts/external-release";
 
@@ -71,7 +70,7 @@ export function SharingDialog({ name, onOpenChange, onSaved }: SharingDialogProp
   const hasPassword = settings?.auth_mode === "password";
   const needsPassword = value.authMode === "password" && !hasPassword && !value.password;
   const blocked = externalReleaseBlocker({ externalAccess: value.externalAccess, authMode: value.authMode, rightsMode: value.rightsMode, teamCount: value.rbac.teams.length }) !== null;
-  const isApp = settings ? artifactType(displayFilename(settings.s3key), settings.content_type).kind === "app" : false;
+  const isApp = !!settings && /\.html?$/i.test(settings.s3key);
 
   const save = async () => {
     if (!name || !settings) return;
@@ -90,7 +89,7 @@ export function SharingDialog({ name, onOpenChange, onSaved }: SharingDialogProp
 
   return (
     <Dialog open={name !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="flex max-h-[90dvh] max-w-lg flex-col">
         <DialogHeader>
           <DialogTitle>{t("sharingTitle")}</DialogTitle>
           <DialogDescription>{t("sharingDescription", { name: name ?? "" })}</DialogDescription>
@@ -105,7 +104,9 @@ export function SharingDialog({ name, onOpenChange, onSaved }: SharingDialogProp
             <Skeleton className="h-24 w-full" />
           </div>
         ) : (
-          <SharingForm value={value} onChange={setValue} hasPassword={hasPassword} currentExpiry={unexpired(settings.expires_at)} initialRbac={settings.rbac} disabled={saving} isApp={isApp} shareName={name ?? undefined} />
+          <div className="-mx-1 min-h-0 overflow-y-auto px-1">
+            <SharingForm value={value} onChange={setValue} hasPassword={hasPassword} currentExpiry={unexpired(settings.expires_at)} initialRbac={settings.rbac} disabled={saving} isApp={isApp} shareName={name ?? undefined} />
+          </div>
         )}
 
         <DialogFooter>
