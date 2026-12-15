@@ -12,7 +12,7 @@
  * transition.
  *
  * The active icon shares the accent of the sliding left-edge indicator.
- * NavIcon adds one short interaction animation to selected destinations.
+ * Each destination icon plays once per deliberate hover, focus or touch.
  *
  * Mount contract: NavItem renders a `SidebarMenuItem` (<li>) — place it
  * inside a `SidebarMenu` (<ul>) whose container insets it exactly `px-2`
@@ -67,13 +67,68 @@ export interface NavItemProps {
   className?: string;
 }
 
+const motionPreference = () =>
+  window.matchMedia?.("(prefers-reduced-motion: reduce)");
+
+function useIconMotion() {
+  const [playing, setPlaying] = React.useState(false);
+  const [touching, setTouching] = React.useState(false);
+  const hoverIntent = React.useRef<number | undefined>(undefined);
+  const cancelHover = React.useCallback(() => {
+    window.clearTimeout(hoverIntent.current);
+  }, []);
+  React.useEffect(() => cancelHover, [cancelHover]);
+
+  const play = () => {
+    if (!motionPreference()?.matches) setPlaying(true);
+  };
+  const finish = () => setPlaying(false);
+
+  // Switching to reduced motion cancels CSS animations without animationend.
+  // Clear the trigger so switching back cannot replay an old interaction.
+  React.useEffect(() => {
+    if (!playing) return;
+    const preference = motionPreference();
+    preference?.addEventListener("change", finish);
+    return () => preference?.removeEventListener("change", finish);
+  }, [playing]);
+
+  return {
+    finish,
+    triggers: {
+      // Skip rows crossed on the way to a destination. Once started, let the
+      // gesture finish even if the pointer or focus moves on.
+      "data-playing": playing || undefined,
+      onPointerEnter: (event: React.PointerEvent) => {
+        if (event.pointerType === "touch" || playing) return;
+        cancelHover();
+        hoverIntent.current = window.setTimeout(play, 65);
+      },
+      onPointerLeave: cancelHover,
+      onFocus: (event: React.FocusEvent) => {
+        if (event.currentTarget.matches(":focus-visible")) {
+          cancelHover();
+          play();
+        }
+      },
+      // Touch browsers can defer :active until release, when the drawer closes.
+      "data-touching": touching || undefined,
+      onPointerDown: (event: React.PointerEvent) => {
+        if (event.pointerType === "touch") setTouching(true);
+      },
+      onPointerCancel: () => setTouching(false),
+      onPointerUp: () => setTouching(false),
+    },
+  };
+}
+
 const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
   ({ entry, shortcut, onSelect, badge, className }, ref) => {
     const t = useTranslations();
     const pathname = usePathname();
     const { state, isMobile } = useSidebar();
     const reducedMotion = useReducedMotion() ?? false;
-    const [touching, setTouching] = React.useState(false);
+    const iconMotion = useIconMotion();
 
     const label = t(entry.i18nKey);
     const badgeCount =
@@ -113,7 +168,7 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
 
     const itemContent = (
       <>
-        <NavIcon entry={entry} active={isActive} />
+        <NavIcon entry={entry} active={isActive} onFinish={iconMotion.finish} />
         <AnimatePresence initial={false}>
           {!isRail ? (
             <motion.span
@@ -151,13 +206,7 @@ const NavItem = React.forwardRef<HTMLLIElement, NavItemProps>(
       "aria-label": ariaLabel,
       "data-sidebar": "menu-button",
       "data-active": isActive,
-      // Touch browsers can defer :active until release, when the drawer closes.
-      "data-touching": touching || undefined,
-      onPointerDown: (event: React.PointerEvent) => {
-        if (event.pointerType === "touch") setTouching(true);
-      },
-      onPointerCancel: () => setTouching(false),
-      onPointerUp: () => setTouching(false),
+      ...iconMotion.triggers,
       className: itemClassName,
     } as const;
 

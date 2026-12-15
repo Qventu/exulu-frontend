@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, expect, it, vi } from "vitest";
 
@@ -11,7 +17,10 @@ import { NavItem } from "./nav-item";
 vi.mock("next/navigation", () => ({ usePathname: () => "/agents" }));
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => true }));
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 function renderAgents() {
   const entry = NAV_ENTRIES.find(({ id }) => id === "agents")!;
@@ -58,3 +67,46 @@ it.each(["pointerup", "pointercancel"])(
     expect(onSelect).not.toHaveBeenCalled();
   },
 );
+
+it("skips a passing pointer, then lets the whole gesture finish after leaving", () => {
+  vi.useFakeTimers();
+  const { link, onSelect } = renderAgents();
+  const svg = link.querySelector("svg")!;
+  fireEvent.pointerEnter(link);
+  fireEvent.pointerLeave(link);
+  act(() => vi.advanceTimersByTime(100));
+  expect(link.hasAttribute("data-playing")).toBe(false);
+
+  fireEvent.pointerEnter(link);
+  act(() => vi.advanceTimersByTime(100));
+  expect(link.hasAttribute("data-playing")).toBe(true);
+  fireEvent.pointerLeave(link);
+  fireEvent.animationEnd(svg.querySelector("path")!);
+  expect(link.hasAttribute("data-playing")).toBe(true);
+  fireEvent.animationEnd(svg);
+  expect(link.hasAttribute("data-playing")).toBe(false);
+  expect(onSelect).not.toHaveBeenCalled();
+});
+
+it("forgets interrupted gestures when reduced motion is enabled", () => {
+  vi.useFakeTimers();
+  const { link } = renderAgents();
+  const preference = Object.assign(new EventTarget(), { matches: false });
+  vi.stubGlobal("matchMedia", () => preference);
+  try {
+    fireEvent.pointerEnter(link);
+    act(() => vi.advanceTimersByTime(100));
+    expect(link.hasAttribute("data-playing")).toBe(true);
+    preference.matches = true;
+    act(() => {
+      preference.dispatchEvent(new Event("change"));
+    });
+    expect(link.hasAttribute("data-playing")).toBe(false);
+    fireEvent.pointerLeave(link);
+    fireEvent.pointerEnter(link);
+    act(() => vi.advanceTimersByTime(100));
+    expect(link.hasAttribute("data-playing")).toBe(false);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

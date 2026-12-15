@@ -1,171 +1,407 @@
-/* Only a sidebar link or button can start motion. The hit target and the
-   SVG viewport stay fixed, including in the collapsed rail. */
-.glyph,
-.agents {
+/* Motion leaves the 20px icon layout and label positions unchanged. The outer accent
+   marks the length of one gesture, including the staggered finishes. */
+.glyph {
   overflow: visible;
+  pointer-events: none;
+  --accent-ink: hsl(var(--primary));
 }
 
-.satellite {
+:global(.dark) .glyph {
+  --accent-ink: var(--color-violet-300, #c4b5fd);
+}
+
+.satellite,
+.scanner {
   opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  :is(:hover, :focus-visible, :active, [data-touching]) > .agents {
-    & > ellipse,
-    & > .track {
-      transform-origin: center;
-      transform: rotate(-37deg);
-      animation: tilt 460ms;
+  :is([data-playing], [data-touching]) > .glyph {
+    --duration: 820ms;
+    --ease: cubic-bezier(0.36, 0, 0.46, 1);
+    animation: emphasize var(--duration) var(--ease);
+
+    /* Scale the vector artwork in the viewBox so the browser paints crisp
+       edges at each size instead of stretching a raster of the 20px SVG. */
+    & * {
+      animation-duration: var(--duration);
+      animation-timing-function: var(--ease);
     }
 
-    & > path {
+    & > * {
       transform-origin: center;
-      animation: glint 460ms;
+      animation-name: grow;
+    }
+
+    /* Phosphor silhouettes that move as a unit. */
+    &[data-icon="home"] > * {
+      animation-name: grow, arrive;
+    }
+    &[data-icon="memory"] > * {
+      animation-name: grow, think;
+    }
+    &[data-icon="skills"] > * {
+      animation-name: grow, strike;
+    }
+    &[data-icon="automation"] > * {
+      animation-name: grow, flow;
+    }
+    &[data-icon="keys"] > * {
+      animation-name: grow, unlock;
+    }
+    &[data-icon="token"] > .scanner {
+      animation-name: scan;
+    }
+    &[data-icon="variables"] > * {
+      animation-name: grow, italic;
+    }
+    &[data-icon="configuration"] > * {
+      animation-name: grow, swatch;
+    }
+
+    /* Agents shares its star with avatars. Only animate it inside navigation. */
+    &[data-icon="agents"] > :is(ellipse, .track) {
+      transform: rotate(-37deg);
+      animation-name: grow, tilt;
+    }
+
+    &[data-icon="agents"] > path {
+      animation-name: glint;
     }
 
     & .satellite {
       transform-origin: 0 0;
-      animation: orbit 460ms cubic-bezier(0.36, 0.03, 0.35, 1);
+      animation: orbit var(--duration) cubic-bezier(0.33, 0.04, 0.35, 1);
     }
-  }
 
-  :is(:hover, :focus-visible, :active, [data-touching]) > .glyph {
+    /* Most pieces move about 3–5 screen pixels in a 256-unit viewBox. */
     & .lid {
       transform-origin: 32px 208px;
-      animation: openFolder 460ms;
+      animation-name: openFolder;
     }
-
     & .top {
-      animation: lift 460ms;
+      animation-name: lift;
     }
     & .middle {
-      animation: centre 460ms;
+      animation-name: centre;
     }
     & .bottom {
-      animation: down 460ms;
+      animation-name: down;
     }
-
+    & .echo {
+      transform-origin: 96px 180px;
+      animation-name: echo;
+    }
     & .page {
       transform-origin: center;
-      animation: turn 460ms;
+      animation-name: turn;
     }
-
+    & .pencil {
+      transform-origin: 96px 160px;
+      animation-name: write;
+    }
     & .hand {
       transform-origin: center;
-      animation: time 460ms;
+      animation-name: time;
+    }
+    & .letter {
+      animation-name: receive;
+    }
+    & .plus {
+      transform-origin: 168px 128px;
+      animation-name: grade;
+    }
+    & .left {
+      animation-name: left;
+    }
+    & .right {
+      animation-name: right;
+    }
+    & .person {
+      animation-name: greet;
+    }
+    & .core {
+      transform-origin: center;
+      animation-name: compute;
+    }
+    & .bill {
+      transform-origin: 40px 72px;
+      animation-name: deposit;
+    }
+    & .meridian {
+      transform-origin: center;
+      animation-name: spin;
+    }
+    & .needle {
+      transform-origin: 120px 176px;
+      animation-name: sweep;
     }
 
+    & :is(.dots, .lines, .ticks, .bars) > * {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation-duration: 580ms;
+      animation-timing-function: var(--ease);
+    }
     & .dots circle {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: wave 330ms;
+      animation-name: wave;
     }
-
     & .lines rect {
-      transform-box: fill-box;
       transform-origin: left center;
-      animation: read 330ms;
+      animation-name: read;
     }
-
     & .ticks circle {
-      transform-box: fill-box;
-      transform-origin: center;
-      animation: tick 330ms;
+      animation-name: tick;
+    }
+    & .bars rect {
+      transform-origin: center bottom;
+      animation-name: chart;
     }
 
-    & :is(.dots, .lines, .ticks) > :nth-child(2) {
-      animation-delay: 65ms;
+    & :is(.dots, .lines, .ticks, .bars) > :nth-child(2) {
+      animation-delay: 110ms;
     }
-    & :is(.dots, .lines, .ticks) > :nth-child(3) {
-      animation-delay: 130ms;
+    & :is(.dots, .lines, .ticks, .bars) > :nth-child(3) {
+      animation-delay: 220ms;
     }
   }
 }
 
+@keyframes emphasize {
+  32%,
+  52% {
+    color: var(--accent-ink);
+  }
+}
+@keyframes grow {
+  42% {
+    scale: 1.18;
+  }
+}
+
+/* Silhouettes */
+@keyframes arrive {
+  39% {
+    transform: translateY(-43px) rotate(-7deg);
+  }
+  70% {
+    transform: translateY(8px) scale(1.05, 0.91);
+  }
+}
+@keyframes think {
+  30% {
+    transform: rotate(-22deg) translateY(-14px);
+  }
+  65% {
+    transform: rotate(17deg) translateY(-17px);
+  }
+}
+@keyframes strike {
+  27% {
+    transform: translate(13px, -30px) rotate(14deg);
+  }
+  52% {
+    transform: translate(-13px, 26px) rotate(-10deg);
+  }
+}
+@keyframes flow {
+  28% {
+    transform: translate(-32px, 21px);
+  }
+  62% {
+    transform: translate(32px, -21px);
+  }
+}
+@keyframes unlock {
+  43% {
+    transform: rotate(56deg);
+  }
+  77% {
+    transform: rotate(-7deg);
+  }
+}
+@keyframes scan {
+  from {
+    transform: translateY(-116px);
+  }
+  20%,
+  80% {
+    opacity: 1;
+  }
+  to {
+    transform: translateY(116px);
+  }
+}
+@keyframes italic {
+  33% {
+    transform: skewX(27deg) rotate(9deg);
+  }
+  67% {
+    transform: skewX(-20deg) rotate(-7deg);
+  }
+}
+@keyframes swatch {
+  43% {
+    transform: rotate(-72deg);
+  }
+  78% {
+    transform: rotate(9deg);
+  }
+}
+
+/* Workspace */
+@keyframes wave {
+  40% {
+    transform: translateY(-47px) scale(1.32);
+  }
+  74% {
+    transform: translateY(11px) scale(0.92);
+  }
+}
+@keyframes openFolder {
+  45% {
+    transform: skewX(-26deg) scaleY(0.48);
+  }
+}
+@keyframes lift {
+  45% {
+    transform: translateY(-42px);
+  }
+}
+@keyframes centre {
+  44% {
+    transform: translateY(-10px);
+  }
+}
+@keyframes down {
+  46% {
+    transform: translateY(23px);
+  }
+}
+@keyframes echo {
+  46% {
+    transform: scale(1.7);
+  }
+}
+
+/* Build */
 @keyframes tilt {
   0%,
   100% {
     transform: rotate(-37deg);
   }
-  43% {
-    transform: rotate(-14deg);
+  46% {
+    transform: rotate(18deg);
   }
 }
-
 @keyframes glint {
-  28% {
-    transform: scale(0.88) rotate(-8deg);
+  51% {
+    scale: 0.64;
   }
-  63% {
-    transform: scale(1.13) rotate(10deg);
+  100% {
+    transform: rotate(90deg);
   }
 }
-
 @keyframes orbit {
   from {
     transform: rotate(165deg);
   }
-  20%,
-  70% {
+  14%,
+  80% {
     opacity: 1;
   }
   to {
     transform: rotate(525deg);
   }
 }
-
-@keyframes wave {
-  42% {
-    transform: translateY(-26px) scale(1.16);
-  }
-}
-
-@keyframes openFolder {
+@keyframes turn {
   48% {
-    transform: skewX(-8deg) scaleY(0.78);
+    transform: scaleX(-1);
+    opacity: 0.78;
   }
 }
-
-@keyframes lift {
-  45% {
-    transform: translateY(-21px);
-  }
-}
-
-@keyframes centre {
+@keyframes read {
   44% {
-    transform: translateY(-5px);
+    transform: scaleX(0.06);
+    opacity: 0.18;
   }
 }
-
-@keyframes down {
-  45% {
+@keyframes write {
+  25% {
+    transform: translate(-26px, 4px) rotate(-8deg);
+  }
+  60% {
+    transform: translate(25px, -8px) rotate(9deg);
+  }
+}
+@keyframes time {
+  from {
+    transform: rotate(0);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes tick {
+  42% {
+    transform: scale(1.65);
+  }
+}
+@keyframes receive {
+  39% {
+    transform: translateY(-34px);
+  }
+  74% {
     transform: translateY(10px);
   }
 }
 
-@keyframes turn {
+/* Develop and administration */
+@keyframes grade {
+  44% {
+    transform: translateY(-20px) rotate(12deg) scale(1.36);
+  }
+}
+@keyframes left {
+  47% {
+    transform: translateX(-36px);
+  }
+}
+@keyframes right {
+  47% {
+    transform: translateX(36px);
+  }
+}
+@keyframes greet {
+  47% {
+    transform: translateY(-22px);
+  }
+}
+@keyframes compute {
+  47% {
+    transform: rotate(90deg) scale(1.43);
+  }
+}
+@keyframes deposit {
+  44% {
+    transform: translateY(-4px) rotate(-13deg) scaleY(1.5);
+  }
+}
+@keyframes chart {
+  43% {
+    transform: scaleY(0.24);
+  }
+}
+@keyframes spin {
   50% {
-    transform: scaleX(-1);
-    opacity: 0.52;
+    transform: scaleX(1.75);
   }
 }
-
-@keyframes read {
-  42% {
-    transform: scaleX(0.18);
+@keyframes sweep {
+  32% {
+    transform: rotate(-87deg);
   }
-}
-
-@keyframes time {
-  54% {
-    transform: rotate(43deg);
-  }
-}
-
-@keyframes tick {
-  42% {
-    transform: scale(0.6);
-    opacity: 0.38;
+  70% {
+    transform: rotate(24deg);
   }
 }
