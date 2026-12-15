@@ -43,6 +43,23 @@ describe("agent identity", () => {
     expect(getPresignedUrl).not.toHaveBeenCalled();
   });
 
+  it("keeps the eye cutouts local to each generic agent fallback", () => {
+    const { container } = render(
+      <>
+        <AgentAvatar agent={{ id: "one", name: "One" }} />
+        <AgentAvatar agent={{ id: "two", name: "Two" }} />
+      </>,
+    );
+    const masks = Array.from(container.querySelectorAll("svg mask"));
+    expect(masks).toHaveLength(2);
+    expect(masks[0].id).not.toBe(masks[1].id);
+    for (const mask of masks) {
+      expect(
+        mask.closest("svg")?.querySelector("[mask]")?.getAttribute("mask"),
+      ).toBe(`url(#${mask.id})`);
+    }
+  });
+
   it("prefers the portrait in lists and the corresponding custom animation in chat", async () => {
     const { container, rerender } = render(<AgentAvatar agent={custom} />);
     expect(container.querySelector("img")?.getAttribute("src")).toBe(

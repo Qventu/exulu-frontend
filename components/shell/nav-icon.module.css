@@ -10,7 +10,6 @@
   --accent-ink: var(--color-violet-300, #c4b5fd);
 }
 
-.satellite,
 .scanner {
   opacity: 0;
 }
@@ -59,19 +58,21 @@
       animation-name: grow, swatch;
     }
 
-    /* Agents shares its star with avatars. Only animate it inside navigation. */
-    &[data-icon="agents"] > :is(ellipse, .track) {
-      transform: rotate(-37deg);
-      animation-name: grow, tilt;
+    /* A quarter turn brings the four points back to the same silhouette.
+       Keep the eyes level through the turn and wink once. */
+    & [data-agent-spark] {
+      transform-origin: center;
+      animation-name: twirl;
     }
 
-    &[data-icon="agents"] > path {
-      animation-name: glint;
+    & [data-agent-eyes] {
+      animation-name: glance;
     }
 
-    & .satellite {
-      transform-origin: 0 0;
-      animation: orbit var(--duration) cubic-bezier(0.33, 0.04, 0.35, 1);
+    & [data-agent-eyes] > :last-child {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation-name: wink;
     }
 
     /* Most pieces move about 3–5 screen pixels in a 256-unit viewBox. */
@@ -285,33 +286,33 @@
 }
 
 /* Build */
-@keyframes tilt {
-  0%,
-  100% {
-    transform: rotate(-37deg);
+@keyframes twirl {
+  0% {
+    transform: rotate(0deg);
   }
-  46% {
-    transform: rotate(18deg);
-  }
-}
-@keyframes glint {
-  51% {
-    scale: 0.64;
+  68% {
+    transform: rotate(98deg);
   }
   100% {
     transform: rotate(90deg);
   }
 }
-@keyframes orbit {
-  from {
-    transform: rotate(165deg);
+@keyframes glance {
+  40%,
+  57% {
+    transform: translate(1.05px, -0.5px);
   }
-  14%,
-  80% {
-    opacity: 1;
+}
+@keyframes wink {
+  0%,
+  37%,
+  64%,
+  100% {
+    transform: scale(1);
   }
-  to {
-    transform: rotate(525deg);
+  49%,
+  51% {
+    transform: scale(1.35, 0.28);
   }
 }
 @keyframes turn {

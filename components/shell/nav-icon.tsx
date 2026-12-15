@@ -326,21 +326,6 @@ export function NavIcon({
     },
   };
 
-  if (entry.id === "agents") {
-    return (
-      <Icon {...props} weight={weight}>
-        {/* Match the 11.6 × 5.65 orbit. Undo the vertical compression for the dot. */}
-        <g className={styles.track} transform="rotate(-37 12 12)">
-          <g transform="translate(12 12) scale(1 .487)">
-            <g className={styles.satellite}>
-              <circle cx="11.6" cy="0" r="2.35" transform="scale(1 2.052)" />
-            </g>
-          </g>
-        </g>
-      </Icon>
-    );
-  }
-
   if (entry.id === "token") {
     return (
       <Icon {...props} weight={weight}>
