@@ -2722,7 +2722,7 @@
     }
   },
   "configuration": {
-    "description": "Gestalten Sie das IMP im Stil Ihrer Organisation — Änderungen gelten für alle Benutzer.",
+    "description": "Wählen Sie ein Theme oder gestalten Sie Ihr eigenes. Veröffentlichen Sie es für alle in Ihrer Organisation.",
     "editor": {
       "defaultValue": "Standard: {value}",
       "invalidValue": "Kein erkennbarer Farbwert — wird genau so veröffentlicht wie eingegeben.",
@@ -2754,6 +2754,32 @@
       "successTitle": "Theme importiert",
       "title": "Theme-CSS importieren"
     },
+    "library": {
+      "custom": "Eigenes Theme",
+      "customize": "Anpassen",
+      "discard": "Änderungen verwerfen",
+      "names": {
+        "brutalist": "Neobrutalismus",
+        "clay": "Terrakotta",
+        "default": "IMP-Standard",
+        "glass": "Liquid Glass",
+        "graphite": "Graphit",
+        "honey": "Honig",
+        "memphis": "Neo-Memphis",
+        "ocean": "Ozean",
+        "orchid": "Orchidee",
+        "pine": "Kiefer",
+        "rose": "Rose",
+        "sketch": "Handgezeichnet",
+        "soft": "Neumorphismus",
+        "starship": "Star Trek",
+        "terminal": "Terminal"
+      },
+      "palettes": "Farbpaletten",
+      "restore": "Eigene Änderungen wiederherstellen",
+      "styles": "Besondere Stile",
+      "title": "Bibliothek"
+    },
     "loadErrorDescription": "Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "loadErrorTitle": "Theme-Konfiguration konnte nicht geladen werden",
     "menu": {
@@ -2765,8 +2791,8 @@
     },
     "preview": "Vorschau",
     "publish": "Theme veröffentlichen",
-    "publishConfirmDescription": "{lightCount} helle / {darkCount} dunkle Anpassungen — gilt für alle Benutzer.",
-    "publishConfirmTitle": "Dieses Theme veröffentlichen?",
+    "publishConfirmDescription": "Das aktuelle Theme und alle eigenen Werte werden für alle Benutzer ersetzt. Das neue Theme enthält {lightCount} helle und {darkCount} dunkle Anpassungen.",
+    "publishConfirmTitle": "„{name}“ veröffentlichen?",
     "publishErrorDescription": "Es wurde nichts geändert. Prüfen Sie Ihre Verbindung und versuchen Sie es erneut.",
     "publishErrorTitle": "Theme konnte nicht veröffentlicht werden",
     "publishSuccessDescription": "Für Sie ist es sofort aktiv — andere Benutzer erhalten es beim nächsten Laden der App.",

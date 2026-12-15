@@ -684,6 +684,7 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
         <form
           onSubmit={submit}
           className="relative rounded-lg border bg-card p-2"
+          data-theme-panel=""
           data-demo-id="chat-composer"
         >
           <AutocompleteMenu autocomplete={autocomplete} />

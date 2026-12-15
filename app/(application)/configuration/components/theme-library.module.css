@@ -1,0 +1,122 @@
+.library {
+  container-type: inline-size;
+  display: grid;
+  gap: 1.75rem;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem;
+}
+
+@container (min-width: 26rem) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 34rem) {
+  .grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+.tile {
+  container-type: inline-size;
+}
+
+@container (max-width: 9.25rem) {
+  .grid .label {
+    padding-inline: 0.375rem;
+    font-size: 0.75rem;
+  }
+}
+
+.scene {
+  display: grid;
+  place-items: center;
+  height: 6.5rem;
+  background: hsl(var(--background));
+  border-bottom: 1px solid hsl(var(--border) / 0.65);
+}
+
+.window {
+  display: flex;
+  flex-direction: column;
+  width: 76%;
+  max-width: 9.5rem;
+  overflow: hidden;
+  border: 1px solid hsl(var(--border));
+  border-radius: min(var(--radius), 0.75rem);
+  background: hsl(var(--card));
+  box-shadow: var(--shadow);
+  transition: transform 180ms ease-out;
+}
+
+@media (hover: hover) {
+  button:hover .window {
+    transform: translateY(-2px);
+  }
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  height: 1rem;
+  padding-inline: 8%;
+  background: hsl(var(--sidebar));
+  border-bottom: 1px solid hsl(var(--border));
+}
+
+.bar span {
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: hsl(var(--primary));
+}
+
+.bar span:nth-child(2) {
+  background: hsl(var(--chart-2));
+}
+.bar span:nth-child(3) {
+  background: hsl(var(--chart-3));
+}
+
+.content {
+  display: flex;
+  align-items: center;
+  gap: 10%;
+  height: 3.5rem;
+  padding-inline: 10%;
+}
+
+.sample {
+  font-size: 1.55rem;
+  font-weight: 600;
+  letter-spacing: -0.07em;
+  line-height: 1;
+}
+
+.lines {
+  flex: 1;
+  display: grid;
+  gap: 4px;
+}
+
+.lines span {
+  border-radius: var(--radius);
+  height: 3px;
+  background-color: hsl(var(--foreground) / 0.42);
+}
+
+.lines span:nth-child(2) {
+  width: 70%;
+}
+.lines span:last-child {
+  margin-top: 3px;
+  height: 10px;
+  width: 85%;
+  background: hsl(var(--primary));
+}

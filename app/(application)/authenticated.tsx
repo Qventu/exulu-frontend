@@ -124,7 +124,7 @@ const AppShell = ({
               <AppSidebar user={shellUser} onSendFeedback={openFeedback} />
               <div className="flex min-w-0 flex-1 flex-col md:pt-12">
                 <MobileTopbar user={shellUser} />
-                <div className="min-w-0 flex-1 overflow-auto bg-background md:rounded-tl-2xl md:border-l md:border-t md:border-sidebar-border">
+                <div data-shell="workspace" className="min-w-0 flex-1 overflow-auto bg-background md:rounded-tl-2xl md:border-l md:border-t md:border-sidebar-border">
                   {children}
                 </div>
               </div>

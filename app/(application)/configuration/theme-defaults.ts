@@ -1,9 +1,5 @@
 /**
- * The default theme-token manifest for /configuration (settings-config.md §4
- * `lib/theme-defaults.ts`) — colocated under this route because the parallel
- * redesign protocol fences `lib/**`; the module is deliberately
- * dependency-free so a later move to `lib/` is a pure file move.
- *
+ * Default theme tokens for /configuration.
  * Source of truth: the `:root` and `.dark` blocks of `app/globals.css`.
  * Values are the EFFECTIVE defaults per mode — tokens the `.dark` block does
  * not redeclare (e.g. `--tracking-normal`) cascade from `:root`, so they
@@ -13,6 +9,8 @@
  * app/globals.css when tokens change. The CI assertion script proposed by the
  * page doc lives outside this route's mandate and is still to be added.
  */
+
+import { STYLE_TOKEN } from "@/lib/instance-theme";
 
 export type ThemeMode = "light" | "dark";
 
@@ -105,6 +103,7 @@ export const THEME_TOKENS: readonly ThemeToken[] = [
   { name: "--sidebar-ring", group: "sidebar", light: "var(--ring)", dark: "var(--ring)" },
 
   // — Shape & typography —
+  { name: STYLE_TOKEN, group: "shape", light: "standard", dark: "standard" },
   { name: "--radius", group: "shape", light: ".4rem", dark: ".4rem" },
   { name: "--font-sans", group: "shape", light: "'Inter', system-ui, sans-serif", dark: "'Inter', system-ui, sans-serif" },
   { name: "--font-serif", group: "shape", light: "'Merriweather', serif", dark: "'Merriweather', serif" },

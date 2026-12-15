@@ -7,6 +7,7 @@ const Card = React.forwardRef<
   React.HTMLAttributes<HTMLDivElement>
 >(({ className, ...props }, ref) => (
   <div
+    data-theme-panel=""
     ref={ref}
     className={cn(
       "rounded-lg border bg-card text-card-foreground shadow-sm",

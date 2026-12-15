@@ -155,6 +155,7 @@ const MobileTopbar = React.forwardRef<HTMLElement, MobileTopbarProps>(
 
     return (
       <header
+        data-shell="top-bar"
         ref={ref}
         className={cn(
           "border-b bg-background pt-[env(safe-area-inset-top)] md:hidden",

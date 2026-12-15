@@ -9,6 +9,7 @@ const Textarea = React.forwardRef<HTMLTextAreaElement, TextareaProps>(
   ({ className, ...props }, ref) => {
     return (
       <textarea
+        data-theme-field=""
         className={cn(
           // text-base below md prevents iOS Safari's zoom-on-focus — same rule
           // and same reason as components/ui/input.tsx.

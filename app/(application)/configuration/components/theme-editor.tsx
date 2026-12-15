@@ -31,7 +31,9 @@ import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { STYLE_TOKEN } from "@/lib/instance-theme";
 import { cn } from "@/lib/utils";
+import { SPECIAL_THEMES } from "../theme-presets";
 
 import {
   KNOWN_TOKEN_NAMES,
@@ -118,6 +120,14 @@ export function ThemeEditor({
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
+      <datalist id="imp-theme-styles">
+        <option value="standard">{t("library.names.default")}</option>
+        {SPECIAL_THEMES.map(({ id }) => (
+          <option key={id} value={id}>
+            {t(`library.names.${id}`)}
+          </option>
+        ))}
+      </datalist>
       <Tabs
         value={mode}
         onValueChange={(next) => onModeChange(next as ThemeMode)}
@@ -304,6 +314,7 @@ function TokenRow({
 
       <Input
         id={inputId}
+        list={row.name === STYLE_TOKEN ? "imp-theme-styles" : undefined}
         value={effectiveValue}
         onChange={(event) => onValueChange(mode, row.name, event.target.value)}
         placeholder={

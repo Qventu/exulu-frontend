@@ -1,29 +1,6 @@
 "use client";
 
-/**
- * /configuration — "Theme" (settings-config.md §3; primary persona P3,
- * super_admin-gated server-side in this route's layout.tsx). A two-pane
- * editor that makes publishing a SEEN decision:
- *
- * - PageHeader: H1 = the nav label — "Theme" (LABEL CANON OVERRIDE,
- *   navigation.md §1.2 product decision 2026-06-11; the page doc's
- *   "Platform theme" predates it). Right side: dirty hint → overflow menu
- *   (Import CSS… / Export CSS / raw toggle / Reset to defaults…) → the
- *   primary "Publish theme" button, disabled when clean.
- * - Left pane: the grouped token editor (theme-editor.tsx).
- * - Right pane: the live preview (theme-preview.tsx), sticky ≥ lg; below lg
- *   it leaves the grid and opens as a bottom Sheet from a persistent
- *   "Preview" button (T2) — editing and previewing alternate instead of
- *   sharing 390 px.
- * - Publish: ConfirmDialog summarizing "N light / M dark overrides — applies
- *   to all users"; on confirm the upsert runs and the published values are
- *   applied to the live document (hooks.ts) — no manual reload (U2).
- * - Reset to defaults (L3): ConfirmDialog stating it clears all overrides
- *   AND publishes immediately (fixes U7's local-only "reset").
- * - L4: the raw view (stored overrides as JSON + generated CSS) with
- *   one-click copy — P4's export path (ladder row 26).
- */
-
+import { Eye, LayoutGrid, SlidersHorizontal, Undo2 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -42,29 +19,25 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { cn } from "@/lib/utils";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 import {
   buildThemeCss,
   countModifiedTokens,
   resolveTheme,
   type ThemeMode,
-  type ThemeOverrides,
 } from "../theme-defaults";
 import { useThemeConfig, type PublishableTheme } from "../hooks";
 import { ImportCssDialog, type ParsedThemeCss } from "./import-css-dialog";
+import {
+  matchingPreset,
+  preferredMode,
+  themesEqual,
+  type ThemePreset,
+} from "../theme-presets";
+import { ThemeLibrary } from "./theme-library";
 import { ThemeEditor } from "./theme-editor";
 import { ThemePreview } from "./theme-preview";
-
-function themesEqual(a: PublishableTheme, b: PublishableTheme): boolean {
-  const recordsEqual = (x: ThemeOverrides, y: ThemeOverrides) => {
-    const xKeys = Object.keys(x);
-    const yKeys = Object.keys(y);
-    if (xKeys.length !== yKeys.length) return false;
-    return xKeys.every((key) => x[key] === y[key]);
-  };
-  return recordsEqual(a.light, b.light) && recordsEqual(a.dark, b.dark);
-}
 
 export function ThemeStudio() {
   const t = useTranslations("configuration");
@@ -74,25 +47,22 @@ export function ThemeStudio() {
   const { loading, error, refetch, savedTheme, publishing, publish } =
     useThemeConfig();
 
-  // ---- draft state -------------------------------------------------------
-  const [draft, setDraft] = React.useState<PublishableTheme>({
-    light: {},
-    dark: {},
-  });
-
-  // Seed the draft from the stored row (inventory #19 behavior preserved).
-  // Re-seeding after our own publish is a visual no-op (draft === saved).
-  const savedSignature = JSON.stringify(savedTheme);
-  React.useEffect(() => {
-    setDraft(savedTheme);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [savedSignature]);
-
+  // Follow the saved configuration until the first local edit. Browsing
+  // several presets keeps a single way back to any hand-edited draft.
+  const [edits, setDraft] = React.useState<PublishableTheme | null>(null);
+  const [backup, setBackup] = React.useState<PublishableTheme | null>(null);
+  const draft = edits ?? savedTheme;
   const dirty = !themesEqual(draft, savedTheme);
+  const selected = matchingPreset(draft);
+  const draftName = selected
+    ? t(`library.names.${selected.id}`)
+    : t("library.custom");
+  const [tab, setTab] = React.useState("library");
 
   // ---- editor / preview UI state -----------------------------------------
   const [mode, setMode] = React.useState<ThemeMode>("light");
-  const [previewMode, setPreviewMode] = React.useState<ThemeMode>("light");
+  const [previewMode, setPreviewMode] = React.useState<ThemeMode>();
+  const sampleMode = previewMode ?? preferredMode(selected?.id);
   const [search, setSearch] = React.useState("");
   const [modifiedOnly, setModifiedOnly] = React.useState(false);
   const [importOpen, setImportOpen] = React.useState(false);
@@ -107,33 +77,46 @@ export function ThemeStudio() {
     setPreviewMode(next);
   };
 
+  const clearDraft = () => {
+    setDraft(null);
+    setBackup(null);
+  };
+
+  const selectPreset = (preset: ThemePreset) => {
+    if (selected === preset) return;
+    if (dirty && !selected) setBackup(draft);
+    setDraft(preset.theme);
+    setSearch("");
+    setModifiedOnly(false);
+  };
+
   // ---- handlers ------------------------------------------------------------
   const handleValueChange = (
     targetMode: ThemeMode,
     name: string,
     value: string,
   ) => {
-    setDraft((current) => ({
-      ...current,
-      [targetMode]: { ...current[targetMode], [name]: value },
-    }));
+    setDraft({
+      ...draft,
+      [targetMode]: { ...draft[targetMode], [name]: value },
+    });
   };
 
   const handleResetToken = (targetMode: ThemeMode, name: string) => {
-    setDraft((current) => {
-      const next = { ...current[targetMode] };
-      delete next[name];
-      return { ...current, [targetMode]: next };
-    });
+    const next = { ...draft[targetMode] };
+    delete next[name];
+    setDraft({ ...draft, [targetMode]: next });
   };
 
   /** Merge semantics preserved (inventory #22); the editor then reveals the
    *  imported values via "Modified only" + the mode that received them. */
   const handleImport = (parsed: ParsedThemeCss) => {
-    setDraft((current) => ({
-      light: { ...current.light, ...parsed.light },
-      dark: { ...current.dark, ...parsed.dark },
-    }));
+    setDraft({
+      light: { ...draft.light, ...parsed.light },
+      dark: { ...draft.dark, ...parsed.dark },
+    });
+    setTab("editor");
+    setSearch("");
     const lightCount = Object.keys(parsed.light).length;
     const darkCount = Object.keys(parsed.dark).length;
     setModifiedOnly(true);
@@ -149,6 +132,7 @@ export function ThemeStudio() {
   const handlePublish = async () => {
     try {
       await publish(draft);
+      clearDraft();
       toast.success(t("publishSuccessTitle"), {
         description: t("publishSuccessDescription"),
         duration: 3000,
@@ -167,7 +151,7 @@ export function ThemeStudio() {
     const empty: PublishableTheme = { light: {}, dark: {} };
     try {
       await publish(empty);
-      setDraft(empty);
+      clearDraft();
       toast.success(t("resetSuccessTitle"), {
         description: t("resetSuccessDescription"),
         duration: 3000,
@@ -205,34 +189,25 @@ export function ThemeStudio() {
   };
 
   // ---- render --------------------------------------------------------------
-  const publishDisabled = !dirty || publishing || loading;
+  const publishDisabled = !dirty || publishing || loading || Boolean(error);
 
   const headerAction = (
-    <>
-      {dirty ? (
-        <span
-          className={cn(
-            "inline-flex items-center justify-center gap-1.5 text-xs text-muted-foreground",
-            "animate-in fade-in zoom-in-95 duration-150",
-          )}
-        >
-          <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
+    <div className="flex items-center justify-end gap-2">
+      {dirty && (
+        <span className="mr-auto hidden items-center gap-1.5 text-xs text-muted-foreground xl:inline-flex">
+          <span
+            aria-hidden="true"
+            className="size-1.5 rounded-full bg-primary"
+          />
           {t("unsavedChanges")}
         </span>
-      ) : null}
-      <Button
-        type="button"
-        variant="outline"
-        onClick={() => setPreviewSheetOpen(true)}
-        className="lg:hidden"
-      >
-        {t("preview")}
-      </Button>
+      )}
       <OverflowMenu
-        className="size-11 md:size-8"
+        className="size-11 md:size-9"
         items={[
           {
             label: t("menu.import"),
+            disabled: loading || Boolean(error),
             onSelect: () => setImportOpen(true),
           },
           {
@@ -241,10 +216,15 @@ export function ThemeStudio() {
           },
           {
             label: rawVisible ? t("menu.hideRaw") : t("menu.showRaw"),
-            onSelect: () => setRawVisible((current) => !current),
+            onSelect: () => {
+              setRawVisible((current) => !current);
+              handleModeChange(sampleMode);
+              setTab("editor");
+            },
           },
           {
             label: t("menu.reset"),
+            disabled: loading || Boolean(error),
             destructive: true,
             onSelect: () => setResetOpen(true),
           },
@@ -254,14 +234,15 @@ export function ThemeStudio() {
         type="button"
         onClick={() => setPublishOpen(true)}
         disabled={publishDisabled}
+        className="hidden md:inline-flex"
       >
         {t("publish")}
       </Button>
-    </>
+    </div>
   );
 
   return (
-    <PageShell>
+    <PageShell className="space-y-5 md:space-y-8">
       {/* The one critical mobile action: publish from a phone (T3). */}
       <MobileTopbarAction>
         <Button
@@ -278,6 +259,7 @@ export function ThemeStudio() {
         title={tNav("configuration")}
         description={t("description")}
         action={headerAction}
+        className="[&>div]:flex-row [&>div]:items-start [&>div>div:last-child]:w-auto"
       />
 
       {error && !loading ? (
@@ -288,32 +270,104 @@ export function ThemeStudio() {
           action={{ label: tCommon("retry"), onClick: () => void refetch() }}
         />
       ) : (
-        <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-          <div className="flex min-w-0 flex-col gap-6">
-            <ThemeEditor
-              mode={mode}
-              onModeChange={handleModeChange}
-              overrides={draft}
-              onValueChange={handleValueChange}
-              onResetToken={handleResetToken}
-              search={search}
-              onSearchChange={setSearch}
-              modifiedOnly={modifiedOnly}
-              onModifiedOnlyChange={setModifiedOnly}
-              loading={loading}
-            />
+        <div className="grid items-start gap-8 xl:grid-cols-[minmax(0,1fr)_368px]">
+          <Tabs
+            value={tab}
+            onValueChange={(next) => {
+              if (next === "editor") handleModeChange(sampleMode);
+              setTab(next);
+            }}
+            className="min-w-0"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <TabsList className="grid h-11 w-full grid-cols-2 sm:w-fit">
+                <TabsTrigger value="library" className="h-full gap-2">
+                  <LayoutGrid aria-hidden className="size-4" />
+                  {t("library.title")}
+                </TabsTrigger>
+                <TabsTrigger value="editor" className="h-full gap-2">
+                  <SlidersHorizontal aria-hidden className="size-4" />
+                  {t("library.customize")}
+                </TabsTrigger>
+              </TabsList>
+              {backup || dirty ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="min-h-11 gap-1.5 px-1 text-muted-foreground md:min-h-9"
+                  onClick={() => {
+                    if (backup) {
+                      setDraft(backup);
+                      setBackup(null);
+                    } else clearDraft();
+                  }}
+                >
+                  <Undo2 aria-hidden className="size-4" />
+                  {backup ? t("library.restore") : t("library.discard")}
+                </Button>
+              ) : null}
+            </div>
 
-            {rawVisible ? <RawView theme={savedTheme} css={storedCss} /> : null}
-          </div>
+            <div className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b bg-background py-2 xl:hidden">
+              <span
+                role="status"
+                className="flex min-w-0 items-center gap-2 text-sm font-medium"
+              >
+                {dirty && (
+                  <span
+                    role="img"
+                    aria-label={t("unsavedChanges")}
+                    className="size-1.5 shrink-0 rounded-full bg-primary xl:hidden"
+                  />
+                )}
+                <span className="truncate">{draftName}</span>
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                className="gap-2"
+                onClick={() => setPreviewSheetOpen(true)}
+              >
+                <Eye aria-hidden className="size-4" />
+                {t("preview")}
+              </Button>
+            </div>
 
-          {/* ≥ lg: sticky inline preview. Below lg the same component lives
+            <TabsContent value="library" className="mt-6">
+              <ThemeLibrary
+                selected={selected}
+                mode={previewMode}
+                onSelect={selectPreset}
+                disabled={loading || publishing}
+              />
+            </TabsContent>
+            <TabsContent value="editor" className="mt-6 space-y-6">
+              {rawVisible && <RawView theme={savedTheme} css={storedCss} />}
+              <ThemeEditor
+                mode={mode}
+                onModeChange={handleModeChange}
+                overrides={draft}
+                onValueChange={handleValueChange}
+                onResetToken={handleResetToken}
+                search={search}
+                onSearchChange={setSearch}
+                modifiedOnly={modifiedOnly}
+                onModifiedOnlyChange={setModifiedOnly}
+                loading={loading}
+              />
+            </TabsContent>
+          </Tabs>
+
+          {/* ≥ xl: sticky inline preview. Below xl the same component lives
               in the bottom Sheet — reachable via the persistent Preview
               button, never hidden away (T2). */}
           <ThemePreview
-            mode={previewMode}
+            mode={sampleMode}
             onModeChange={setPreviewMode}
             overrides={draft}
-            className="hidden lg:sticky lg:top-6 lg:block"
+            name={draftName}
+            className="hidden xl:sticky xl:top-6 xl:block"
           />
         </div>
       )}
@@ -333,7 +387,7 @@ export function ThemeStudio() {
         open={publishOpen}
         onOpenChange={setPublishOpen}
         variant="default"
-        title={t("publishConfirmTitle")}
+        title={t("publishConfirmTitle", { name: draftName })}
         description={t("publishConfirmDescription", {
           lightCount: countModifiedTokens("light", draft),
           darkCount: countModifiedTokens("dark", draft),
@@ -349,8 +403,8 @@ export function ThemeStudio() {
         title={t("resetConfirmTitle")}
         description={t("resetConfirmDescription", {
           count:
-            countModifiedTokens("light", draft) +
-            countModifiedTokens("dark", draft),
+            countModifiedTokens("light", savedTheme) +
+            countModifiedTokens("dark", savedTheme),
         })}
         confirmLabel={t("resetConfirmAction")}
         onConfirm={handleReset}
@@ -359,16 +413,18 @@ export function ThemeStudio() {
       <Sheet open={previewSheetOpen} onOpenChange={setPreviewSheetOpen}>
         <SheetContent
           side="bottom"
-          className="max-h-[85dvh] overflow-y-auto pb-[env(safe-area-inset-bottom)]"
+          aria-describedby={undefined}
+          className="max-h-[90dvh] overflow-y-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]"
         >
-          <SheetHeader className="pb-4 text-left">
+          <SheetHeader className="sr-only">
             <SheetTitle>{t("preview")}</SheetTitle>
           </SheetHeader>
           <ThemePreview
-            mode={previewMode}
+            mode={sampleMode}
             onModeChange={setPreviewMode}
             overrides={draft}
-            className="border-0 shadow-none [&>div]:px-0"
+            name={draftName}
+            className="mx-auto max-w-md [&>div:first-child]:pr-9"
           />
         </SheetContent>
       </Sheet>
@@ -383,13 +439,7 @@ export function ThemeStudio() {
  * yield exactly what is live for the org, even mid-edit (the labels say
  * "stored"/"published" and must stay truthful).
  */
-function RawView({
-  theme,
-  css,
-}: {
-  theme: PublishableTheme;
-  css: string;
-}) {
+function RawView({ theme, css }: { theme: PublishableTheme; css: string }) {
   const t = useTranslations("configuration");
 
   const json = React.useMemo(
@@ -402,7 +452,11 @@ function RawView({
       <h3 className="text-sm font-medium text-muted-foreground">
         {t("raw.title")}
       </h3>
-      <RawBlock label={t("raw.json")} copyLabel={t("raw.copyJson")} value={json} />
+      <RawBlock
+        label={t("raw.json")}
+        copyLabel={t("raw.copyJson")}
+        value={json}
+      />
       <RawBlock label={t("raw.css")} copyLabel={t("raw.copyCss")} value={css} />
     </section>
   );

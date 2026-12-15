@@ -9,6 +9,7 @@ const Input = React.forwardRef<HTMLInputElement, InputProps>(
   ({ className, type, ...props }, ref) => {
     return (
       <input
+        data-theme-field=""
         type={type}
         className={cn(
           // text-base below md is NOT a design choice: iOS Safari zooms the

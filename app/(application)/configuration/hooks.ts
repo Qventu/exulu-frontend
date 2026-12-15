@@ -16,11 +16,8 @@
 import { useMutation, useQuery } from "@apollo/client";
 import * as React from "react";
 
-import {
-  buildThemeCss,
-  resolveTheme,
-  type ThemeOverrides,
-} from "./theme-defaults";
+import { applyThemeToDocument } from "@/lib/instance-theme";
+import type { ThemeOverrides } from "./theme-defaults";
 import {
   CREATE_THEME_CONFIGURATION,
   GET_THEME_CONFIGURATION,
@@ -31,34 +28,6 @@ import {
 export const THEME_CONFIG_KEY = "theme_config";
 /** Preserved verbatim from the old page (inventory #18). */
 const THEME_CONFIG_DESCRIPTION = "Platform theme configuration";
-
-/**
- * Runtime apply (settings-config.md risk 1): the server-injected theme tag in
- * layout.tsx carries no id (and lives outside this route's file mandate), so
- * we append/refresh our OWN tag at the end of <head> — same selectors, same
- * specificity, later in document order, so it wins. It writes the FULL
- * resolved variable set (defaults merged with the published overrides), which
- * also reverts variables whose overrides were just REMOVED and would
- * otherwise stick around in the stale server tag until reload.
- */
-const RUNTIME_STYLE_ID = "exulu-theme-runtime";
-
-export function applyThemeToDocument(theme: {
-  light: ThemeOverrides;
-  dark: ThemeOverrides;
-}): void {
-  if (typeof document === "undefined") return;
-  let tag = document.getElementById(RUNTIME_STYLE_ID);
-  if (!tag) {
-    tag = document.createElement("style");
-    tag.id = RUNTIME_STYLE_ID;
-    document.head.appendChild(tag);
-  }
-  tag.textContent = buildThemeCss(
-    resolveTheme("light", theme.light),
-    resolveTheme("dark", theme.dark),
-  );
-}
 
 export interface StoredThemeConfig {
   id: string;

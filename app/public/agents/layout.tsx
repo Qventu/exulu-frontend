@@ -10,6 +10,9 @@
  *   gate OTP flows on EMAIL_SERVER_HOST being set.
  */
 import "../../globals.css";
+import "@/app/theme-styles.css";
+import { InstanceTheme } from "@/components/shell/instance-theme";
+import { themeAttributes } from "@/lib/instance-theme";
 import { fontVariables } from "@/lib/fonts";
 import type { Viewport } from "next";
 import { cookies } from "next/headers";
@@ -57,28 +60,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // does it unasked when the UI language differs from the phone's) rewrites
     // text nodes behind React's back, and the next streamed update then throws
     // and replaces the whole page with Next's client-side exception screen.
-    <html lang={locale} translate="no" suppressHydrationWarning>
+    <html {...themeAttributes(themeConfig)} lang={locale} translate="no" suppressHydrationWarning>
       <head>
         <meta name="google" content="notranslate" />
         <link rel="icon" href={process.env.BACKEND + "/favicon.png"} type="image/png" />
         <link rel="apple-touch-icon" href={process.env.BACKEND + "/favicon.png"} />
         <link rel="manifest" href="/manifest.webmanifest" />
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `
-        :root {
-          ${Object.entries(themeConfig.light || {})
-                .map(([k, v]) => `${k}: ${v};`)
-                .join("\n")}
-        }
-        .dark {
-          ${Object.entries(themeConfig.dark || {})
-                .map(([k, v]) => `${k}: ${v};`)
-                .join("\n")}
-        }
-      `,
-          }}
-        />
+        <InstanceTheme theme={themeConfig} />
       </head>
 
       <body

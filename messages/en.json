@@ -2722,7 +2722,7 @@
     }
   },
   "configuration": {
-    "description": "White-label IMP for your organization — changes apply to every user.",
+    "description": "Choose a theme or customize your own. Publish it for everyone in your workspace.",
     "editor": {
       "defaultValue": "Default: {value}",
       "invalidValue": "Not a recognized color value — it will be published exactly as typed.",
@@ -2754,6 +2754,32 @@
       "successTitle": "Theme imported",
       "title": "Import theme CSS"
     },
+    "library": {
+      "custom": "Custom theme",
+      "customize": "Customize",
+      "discard": "Discard changes",
+      "names": {
+        "brutalist": "Neobrutalism",
+        "clay": "Terracotta",
+        "default": "IMP default",
+        "glass": "Liquid Glass",
+        "graphite": "Graphite",
+        "honey": "Honey",
+        "memphis": "Neo-Memphis",
+        "ocean": "Ocean",
+        "orchid": "Orchid",
+        "pine": "Pine",
+        "rose": "Rose",
+        "sketch": "Hand-drawn",
+        "soft": "Neumorphism",
+        "starship": "Star Trek",
+        "terminal": "Terminal"
+      },
+      "palettes": "Color palettes",
+      "restore": "Restore my edits",
+      "styles": "Special styles",
+      "title": "Theme library"
+    },
     "loadErrorDescription": "Check your connection and try again.",
     "loadErrorTitle": "Couldn't load the theme configuration",
     "menu": {
@@ -2765,8 +2791,8 @@
     },
     "preview": "Preview",
     "publish": "Publish theme",
-    "publishConfirmDescription": "{lightCount} light / {darkCount} dark overrides — this applies to every user.",
-    "publishConfirmTitle": "Publish this theme?",
+    "publishConfirmDescription": "This replaces the current theme for everyone, including any custom values. The new theme has {lightCount} light and {darkCount} dark overrides.",
+    "publishConfirmTitle": "Publish “{name}”?",
     "publishErrorDescription": "Nothing was changed. Check your connection and try again.",
     "publishErrorTitle": "Couldn't publish the theme",
     "publishSuccessDescription": "It's live for you now — other users get it the next time they load the app.",

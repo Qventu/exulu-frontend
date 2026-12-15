@@ -32,6 +32,7 @@
 
 @layer base {
   :root {
+    --imp-style: standard;
     --background: 0 0% 99.2157%;
     --foreground: 0 0% 0%;
     --card: 0 0% 99.2157%;

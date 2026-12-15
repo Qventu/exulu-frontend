@@ -151,7 +151,7 @@ export function ImportCssDialog({
         <Textarea
           value={cssInput}
           onChange={(event) => setCssInput(event.target.value)}
-          placeholder={t("import.placeholder")}
+          placeholder={t.raw("import.placeholder")}
           aria-label={t("import.title")}
           className="min-h-48 max-h-[40dvh] resize-y font-mono text-base md:text-xs"
         />

@@ -17,6 +17,9 @@
  */
 import { isCompanionRequest, readHostRoutingConfig } from "@/lib/host-routing";
 import "../globals.css";
+import "@/app/theme-styles.css";
+import { InstanceTheme } from "@/components/shell/instance-theme";
+import { themeAttributes } from "@/lib/instance-theme";
 import { fontVariables } from "@/lib/fonts";
 import type { Viewport } from "next";
 import { cookies, headers } from "next/headers";
@@ -62,28 +65,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     // does it unasked when the UI language differs from the phone's) rewrites
     // text nodes behind React's back, and the next streamed update then throws
     // and replaces the whole page with Next's client-side exception screen.
-    <html lang={locale} translate="no" suppressHydrationWarning>
+    <html {...themeAttributes(themeConfig)} lang={locale} translate="no" suppressHydrationWarning>
       <head>
         <meta name="google" content="notranslate" />
         <link rel="icon" href={assets.icon} />
         {assets.appleTouchIcon ? <link rel="apple-touch-icon" href={assets.appleTouchIcon} /> : null}
         <link rel="manifest" href="/manifest.webmanifest" />
-        <style
-          dangerouslySetInnerHTML={{
-            __html: `
-        :root {
-          ${Object.entries(themeConfig.light || {})
-                .map(([k, v]) => `${k}: ${v};`)
-                .join("\n")}
-        }
-        .dark {
-          ${Object.entries(themeConfig.dark || {})
-                .map(([k, v]) => `${k}: ${v};`)
-                .join("\n")}
-        }
-      `,
-          }}
-        />
+        <InstanceTheme theme={themeConfig} />
       </head>
 
       <body
