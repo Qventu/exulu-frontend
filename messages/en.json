@@ -4101,6 +4101,30 @@
     }
   },
   "memory": {
+    "network": {
+      "title": "Memory network",
+      "untitled": "Untitled memory",
+      "recent": "Latest memories",
+      "related": "Related memories",
+      "reset": "Reset view",
+      "clear": "Show latest memories",
+      "open": "Open memory",
+      "map": "Explore 3D map",
+      "back": "Back to memory network",
+      "loading": "Loading memories…",
+      "none": "No memories are visible to you yet.",
+      "error": "Couldn’t load the memory network.",
+      "retry": "Try again",
+      "counts": "{count, plural, one {# memory} other {# memories}} · {links, plural, one {# link} other {# links}}",
+      "growth": "Memory growth",
+      "play": "Replay growth",
+      "pause": "Pause replay",
+      "review": "Conflict",
+      "noLinks": "No close matches in this view yet.",
+      "help": "Drag to rotate. Each light represents a memory you can read.",
+      "legend": "Lines connect similar memories. Positions are illustrative.",
+      "sample": "Showing the latest {count} of {total} visible memories."
+    },
     "pools": {
       "example": "“Remember that I prefer estimates in euros.”",
       "chatWith": "Chat with {name}",

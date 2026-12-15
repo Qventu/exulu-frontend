@@ -62,10 +62,11 @@ export const PoolArt = memo(function PoolArt({
         {Array.from({ length: count }, (_, i) => {
           const u = i / count,
             theta = Math.PI * 2 * u;
-          const cx = 28 * Math.cos(theta),
-            cy = 23 * Math.sin(theta);
-          const rx = 47 + 9 * Math.sin(theta * 2 + phase);
-          const ry = 29 + 12 * Math.cos(theta * 3 + phase);
+          // Trig results can differ in the last decimal across JS engines.
+          const cx = (28 * Math.cos(theta)).toFixed(3);
+          const cy = (23 * Math.sin(theta)).toFixed(3);
+          const rx = (47 + 9 * Math.sin(theta * 2 + phase)).toFixed(3);
+          const ry = (29 + 12 * Math.cos(theta * 3 + phase)).toFixed(3);
           return (
             <ellipse
               key={i}

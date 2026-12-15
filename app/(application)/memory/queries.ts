@@ -273,3 +273,9 @@ export const GET_AGENT_POOL = gql`
     agentById(id: $id) { id memory }
   }
 `;
+
+export const GET_MEMORY_NETWORK = gql`
+  query MemoryNetwork($contextId: ID!) {
+    memoryNetwork(contextId: $contextId) { id name type createdAt links }
+  }
+`;

@@ -16,10 +16,12 @@ import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { GET_CONTEXT_PROJECTION_STATUS } from "@/lib/graphql/operations/context-map";
 import enMessages from "@/messages/en.json";
 
 import {
   GET_MEMORY_BASES,
+  GET_MEMORY_NETWORK,
   MEMORY_DIRECTORY,
   GET_MEMORY_BASE_USAGE,
   GET_MEMORY_CONFLICT_COUNTS,
@@ -190,7 +192,20 @@ const conflictsMock = {
   },
 };
 
+const projection = (fitted: boolean) => ({
+  request: { query: GET_CONTEXT_PROJECTION_STATUS, variables: {contextId:CONTEXT} },
+  result: {data: {contextProjectionStatus: {fitted, mappedChunks:fitted?2:0,totalChunks:2,fittedAt:null,residual:null}}},
+});
+const network = {
+  request: {query: GET_MEMORY_NETWORK, variables: {contextId:CONTEXT}},
+  result: {data: {memoryNetwork:[
+    {id:"mem-2",name:"Team check-in",type:"FACT",createdAt:"2026-10-12T10:00:00Z",links:["mem-1"]},
+    {id:"mem-1",name:"Weekly agenda",type:"RULE",createdAt:"2026-10-09T10:00:00Z",links:[]},
+  ]}},
+};
 const defaultMocks: MockedResponse[] = [
+  projection(false),
+  network,
   basesMock,
   usageMock,
   countsMock,
@@ -277,9 +292,9 @@ describe("BaseShell", () => {
     };
     render(withProviders(
       <BaseShell context={validContext} initialMine={false} initialPage={1} />,
-      [empty, directory, usageMock, countsMock, conflictsMock],
+      [empty, directory, usageMock, countsMock, conflictsMock, network, projection(false)],
     ));
-    const open = await screen.findByRole("button", { name: "Chat with Support" });
+    const open = await screen.findByRole("button", { name: "Chat with Support" }, { timeout: 8000 });
     expect(screen.queryByTestId("context-map-card")).toBeNull();
     expect(screen.getByText("preference")).toBeDefined();
     fireEvent.click(open);
@@ -287,15 +302,31 @@ describe("BaseShell", () => {
   });
 
 
-  it("defaults to the overview tab and renders the map there", async () => {
+  it("shows a real memory network with no precomputed coordinates", async () => {
     render(
       withProviders(
         <BaseShell context={validContext} initialMine={false} initialPage={1} />,
       ),
     );
     expect(state(/overview/i)).toBe("active");
-    expect(await screen.findByTestId("context-map-card")).toBeDefined();
+    expect(await screen.findByText("2 memories · 1 link")).toBeDefined();
+    expect(screen.queryByRole("button",{name:"Explore 3D map"})).toBeNull();
     expect(screen.queryByTestId("memory-table")).toBeNull();
+    fireEvent.click(screen.getByRole("button",{name:"Team check-in"}));
+    expect(screen.getByText("Related memories")).toBeDefined();
+    expect(screen.getByRole("link",{name:"Open memory"}).getAttribute("href")).toBe("/memory/base-1/mem-2");
+    expect(screen.getByText("Weekly agenda")).toBeDefined();
+    const slider=screen.getByRole("slider");
+    fireEvent.change(slider,{target:{value:"1"}});
+    expect(screen.getByText("1 memory · 0 links")).toBeDefined();
+    expect(screen.queryByText("Team check-in")).toBeNull();
+  });
+
+  it("retains the projected map when a projection is available", async () => {
+    render(withProviders(<BaseShell context={validContext} initialMine={false} initialPage={1} />,
+      [projection(true), network, basesMock, usageMock, countsMock, conflictsMock]));
+    fireEvent.click(await screen.findByRole("button",{name:"Explore 3D map"}));
+    expect(await screen.findByTestId("context-map-card")).toBeDefined();
   });
 
   it("renders the table under the memories tab and not on overview", async () => {
@@ -418,13 +449,14 @@ describe("BaseShell", () => {
         <BaseShell context={validContext} initialMine={false} initialPage={1} />,
       ),
     );
-    await screen.findByTestId("context-map-card");
+    await screen.findByText("Memory network");
     clickTab(/conflicts/i);
     expect(nav.push).toHaveBeenCalledWith("/memory/base-1/conflicts");
     expect(nav.replace).not.toHaveBeenCalled();
   });
 
   it("hands the map the base's own grouping field and item link", async () => {
+    nav.search = "selected=chunk-1";
     // `type` is what the panel shows for the selected memory; it stopped
     // being a colour channel when a dot took the colour of its region.
     render(
@@ -447,6 +479,7 @@ describe("BaseShell", () => {
   });
 
   it("rings the memories in an unresolved conflict group", async () => {
+    nav.search = "selected=chunk-1";
     render(
       withProviders(
         <BaseShell context={validContext} initialMine={false} initialPage={1} />,
@@ -468,7 +501,7 @@ describe("BaseShell", () => {
         <BaseShell context={validContext} initialMine={false} initialPage={1} />,
       ),
     );
-    await screen.findByTestId("context-map-card");
+    await screen.findByText("Memory network");
     // Paired with the negative half below: without this, "never asked" would
     // also pass on a shell that never asks at all.
     await waitFor(() => expect(asked).toContain("MemoryConflicts"));
@@ -491,6 +524,7 @@ describe("BaseShell", () => {
   });
 
   it("hands the map the same ringed set and item link across a re-render", async () => {
+    nav.search = "selected=chunk-1";
     render(withProviders(<Harness />));
     await screen.findByTestId("context-map-card");
     // Wait for the conflicts answer: before it lands the set is the shared

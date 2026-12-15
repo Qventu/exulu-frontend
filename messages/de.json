@@ -4101,6 +4101,30 @@
     }
   },
   "memory": {
+    "network": {
+      "title": "Gedächtnisnetz",
+      "untitled": "Unbenannte Erinnerung",
+      "recent": "Neueste Erinnerungen",
+      "related": "Ähnliche Erinnerungen",
+      "reset": "Ansicht zurücksetzen",
+      "clear": "Neueste Erinnerungen anzeigen",
+      "open": "Erinnerung öffnen",
+      "map": "3D-Karte erkunden",
+      "back": "Zurück zum Gedächtnisnetz",
+      "loading": "Erinnerungen werden geladen…",
+      "none": "Für dich sind noch keine Erinnerungen sichtbar.",
+      "error": "Das Gedächtnisnetz konnte nicht geladen werden.",
+      "retry": "Erneut versuchen",
+      "counts": "{count, plural, one {# Erinnerung} other {# Erinnerungen}} · {links, plural, one {# Verbindung} other {# Verbindungen}}",
+      "growth": "Entwicklung",
+      "play": "Entwicklung abspielen",
+      "pause": "Wiedergabe pausieren",
+      "review": "Konflikt",
+      "noLinks": "Noch keine ähnlichen Erinnerungen in dieser Ansicht.",
+      "help": "Zum Drehen ziehen. Jeder Lichtpunkt steht für eine für dich sichtbare Erinnerung.",
+      "legend": "Linien verbinden ähnliche Erinnerungen. Die Positionen sind illustrativ.",
+      "sample": "Angezeigt werden die neuesten {count} von {total} sichtbaren Erinnerungen."
+    },
     "pools": {
       "example": "„Merke dir, dass ich Kostenschätzungen in Euro bevorzuge.“",
       "chatWith": "Chat mit {name}",
