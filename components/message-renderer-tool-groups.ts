@@ -42,8 +42,11 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   "tool-memory_forget",
   // The project link in its result must stay visible, not fold into a trace.
   "tool-create_project",
-  // The Sidekick's change cards: each call is its own consent (no batch
-  // approval) and its result carries a jump button that must stay visible.
+  // The skill-authoring card (skill-card.tsx) and the Sidekick's change
+  // cards: each call is its own consent (no batch approval) and its result
+  // carries a jump button ("Open skill", "Open agent") that must stay visible.
+  "tool-skill_create",
+  "tool-skill_update",
   "tool-sidekick_agent_create",
   "tool-sidekick_agent_update",
 ] as const;

@@ -15,6 +15,8 @@ vi.mock("@apollo/client", async (importOriginal) => {
     ...actual,
     useMutation: vi.fn(() => [vi.fn(), { loading: false }]),
     useQuery: vi.fn(() => ({ data: undefined, loading: false, refetch: vi.fn() })),
+    // The skill card's access control (RBACControl) asks for the client.
+    useApolloClient: vi.fn(() => ({ query: vi.fn() })),
   };
 });
 
@@ -101,5 +103,51 @@ describe("MessageColumn: Sidekick parts", () => {
     render(column(null));
     expect(screen.queryByText("Desc c1")).toBeNull();
     expect(screen.getAllByText("Run sidekick agent update?")).toHaveLength(2);
+  });
+});
+
+describe("MessageColumn: skill-authoring parts are never grouped", () => {
+  const skillPart = (id: string, extra: Record<string, unknown> = {}) => ({
+    type: "tool-skill_create",
+    toolCallId: id,
+    state: "approval-requested",
+    input: { name: `Skill ${id}`, description: `About ${id}`, files: [] },
+    approval: { id: `ap-${id}` },
+    ...extra,
+  });
+  const withParts = (parts: unknown[]) =>
+    ({
+      ...(controller as object),
+      messages: [
+        { id: "u1", role: "user", parts: [{ type: "text", text: "save it" }] },
+        { id: "m1", role: "assistant", metadata: {}, parts },
+      ],
+    }) as never;
+  const skillColumn = (parts: unknown[]) => (
+    <NextIntlClientProvider locale="en" messages={en}>
+      <UserContext.Provider value={USER as never}>
+        <ChatShellContext.Provider value={null}>
+          <MessageColumn controller={withParts(parts)} />
+        </ChatShellContext.Provider>
+      </UserContext.Provider>
+    </NextIntlClientProvider>
+  );
+
+  it("two pending skill calls in a row each keep their own consent card", () => {
+    render(skillColumn([skillPart("c1"), skillPart("c2")]));
+    expect(screen.getAllByRole("button", { name: "Create skill" })).toHaveLength(2);
+    expect(screen.getAllByRole("button", { name: "Don't create" })).toHaveLength(2);
+  });
+
+  it("finished skill calls in a row each keep their “Open skill” button", () => {
+    const done = (id: string) =>
+      skillPart(id, {
+        state: "output-available",
+        approval: { id: `ap-${id}`, approved: true },
+        output: { type: "skill_created", skillId: `sk-${id}`, name: `Skill ${id}`, version: 1, rights_mode: "private" },
+      });
+    render(skillColumn([done("c1"), done("c2")]));
+    const links = screen.getAllByRole("link", { name: "Open skill" });
+    expect(links.map((l) => l.getAttribute("href"))).toEqual(["/skills/sk-c1", "/skills/sk-c2"]);
   });
 });

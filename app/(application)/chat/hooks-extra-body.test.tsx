@@ -332,6 +332,15 @@ describe("useChatSession — a refused send", () => {
     expect(result.current.error).toBe("Model not allowed");
   });
 
+  test("a JSON body with neither message nor detail is never shown raw", () => {
+    const { result } = mount();
+    const body = JSON.stringify({ error: "boom", code: 500 });
+    act(() => onError()(new Error(body)));
+    expect(result.current.error).toBe(de.chat.errors.unexpected);
+    // The raw body stays reachable for the Details disclosure.
+    expect(result.current.errorRaw).toBe(body);
+  });
+
   test("a plain-text body shows as it is", () => {
     const { result } = mount();
     act(() => onError()(new Error("Something broke")));

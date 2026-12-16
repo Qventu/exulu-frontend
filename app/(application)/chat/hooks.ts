@@ -616,6 +616,9 @@ export function useChatSession({
       try {
         // A JSON error body names its text `message`, or `detail` for a
         // route refusal (403/400) — e.g. the Sidekick's "Choose a model".
+        // A JSON body with neither is never shown raw: the alert says
+        // "unexpected" and the body stays in the Details disclosure
+        // (errorRaw, set above).
         const parsed = JSON.parse(err?.message);
         const text =
           typeof parsed?.message === "string"
@@ -623,7 +626,7 @@ export function useChatSession({
             : typeof parsed?.detail === "string"
               ? parsed.detail
               : null;
-        setError(text || err?.message || t("errors.unexpected"));
+        setError(text || t("errors.unexpected"));
       } catch {
         setError(err?.message || t("errors.unexpected"));
       }
