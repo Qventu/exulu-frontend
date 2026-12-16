@@ -7056,5 +7056,13 @@
       "version": "Aktuelle Tabellenversion {version}.",
       "sources": "Quellen, die vollständige Tabelle und ihre Grenzen stehen in der Dokumentation unter „Estimated electricity saved“."
     }
+  },
+  "sidekick": {
+    "title": "Sidekick",
+    "open": "Sidekick öffnen",
+    "close": "Sidekick schließen",
+    "unavailableTitle": "Der Sidekick ist nicht verfügbar",
+    "unavailableDescription": "Er konnte für Ihr Konto nicht geladen werden. Bitte versuchen Sie es später erneut oder wenden Sie sich an Ihre Administration.",
+    "sessionLoadFailed": "Diese Sidekick-Unterhaltung konnte nicht geöffnet werden."
   }
 }

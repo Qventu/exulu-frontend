@@ -86,6 +86,16 @@ export interface ChatShellContextValue {
    * still-open window.
    */
   beginLazyCreate: () => () => void;
+  /**
+   * Set by a host that keeps the open conversation in its own state instead
+   * of in the URL (the Sidekick panel, which sits beside whatever page the
+   * user is on). When present, nothing in the chat navigates: a history row's
+   * plain click opens its session through this (modified clicks still follow
+   * the link), and new-chat actions call `startNewChat()` without the paired
+   * `router.push` — the host's `startNewChat` does the whole job. Omitted by
+   * every URL-driven host, whose behaviour is unchanged.
+   */
+  selectSession?: (sessionId: string) => void;
 }
 
 // Exported so an alternate provider (e.g. the public guest shell) can supply

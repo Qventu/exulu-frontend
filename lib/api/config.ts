@@ -1,4 +1,5 @@
 import { getToken, getUris } from "@/lib/api/client";
+import type { SidekickConfig } from "@/lib/sidekick/types";
 
 export type BackendConfigType = {
     fileUploads?: {
@@ -19,6 +20,8 @@ export type BackendConfigType = {
     whisper?: {
         enabled: boolean;
     }
+    /** The built-in Sidekick (licence, preselected model, agent id). Absent on an older backend = disabled. */
+    sidekick?: SidekickConfig;
 }
 
 export type FeedbackConfig = {

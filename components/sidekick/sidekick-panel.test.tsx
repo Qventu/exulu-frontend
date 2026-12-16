@@ -1,0 +1,366 @@
+// @vitest-environment jsdom
+/**
+ * The Sidekick's top-bar button and panel host.
+ *
+ * What is real: the provider, the top bar, the panel host, the `SidePanel`
+ * primitive and the shared `HistoryRail` (mounted for real so the tests prove
+ * the panel's alternate `ChatShellContext` is complete and that picking a
+ * session from it does not navigate). What is stubbed:
+ *
+ * - `SessionScreen`. It instantiates the whole chat controller (the AI SDK
+ *   transport, uploads, Apollo mutations); what this host owns is the props
+ *   it hands it and how it follows the controller it gets back through
+ *   `onController`, so the stub records the props and hands up a controller
+ *   whose `session` a test can move (standing in for the lazy create). The
+ *   real screen is covered by the chat feature's own tests.
+ * - Apollo's hooks: the agent lookup and the client the panel loads a
+ *   session through, so each test decides what the backend returns.
+ * - The rail's list hooks, as in agent-panel.test.tsx.
+ */
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import * as React from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+import { UserContext } from "@/app/(application)/authenticated";
+import { GET_AGENT_BY_ID } from "@/app/(application)/chat/queries";
+import {
+  ConfigContext,
+  type ConfigContextType,
+} from "@/components/shell/config-context";
+import { LanguageProvider } from "@/components/shell/language-provider";
+import { TopBar } from "@/components/shell/top-bar";
+import { SidebarProvider } from "@/components/ui/sidebar";
+import enMessages from "@/messages/en.json";
+
+import { SidekickPanel } from "./sidekick-panel";
+import { SidekickProvider, useSidekick } from "./sidekick-provider";
+
+vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
+// The rail's agent switcher pulls in the Lottie player, which throws under jsdom.
+vi.mock("@/components/lottie", () => ({ default: () => null }));
+
+const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }));
+vi.mock("next/navigation", () => ({
+  useRouter: () => router,
+  usePathname: () => "/agents/agent-7",
+  useSearchParams: () => new URLSearchParams(""),
+}));
+
+const SIDEKICK_ID = "51dec1c0-0000-4000-8000-000000000001";
+const AGENT = { id: SIDEKICK_ID, name: "Sidekick", slug: "/agents", type: "agent" };
+const sessionRow = (id: string, title: string, agent = SIDEKICK_ID) => ({
+  id,
+  title,
+  agent,
+  createdAt: "2026-12-16T10:00:00.000Z",
+  updatedAt: "2026-12-16T10:00:00.000Z",
+  created_by: 1,
+  rights_mode: "private",
+  session_items: [],
+});
+
+const backend = vi.hoisted(() => ({
+  /** What `agentById` returns; null = the agent query comes back empty. */
+  agent: null as unknown,
+  sessions: {} as Record<string, unknown>,
+  query: vi.fn(),
+}));
+
+vi.mock("@apollo/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@apollo/client")>();
+  return {
+    ...actual,
+    useQuery: (query: unknown, options?: { skip?: boolean }) => {
+      if (query === GET_AGENT_BY_ID) {
+        if (options?.skip) return { data: undefined, loading: false, called: false };
+        return { data: { agentById: backend.agent }, loading: false, called: true };
+      }
+      return { data: undefined, loading: false, called: true, refetch: vi.fn() };
+    },
+    useMutation: () => [vi.fn(), { loading: false }],
+    useApolloClient: () => ({ query: backend.query }),
+  };
+});
+
+const RAIL_SESSIONS = vi.hoisted(() => ({ list: [] as unknown[] }));
+vi.mock("@/app/(application)/chat/use-session-owners", () => ({
+  useSessionOwners: () => ({}),
+}));
+vi.mock("@/app/(application)/chat/hooks", () => ({
+  useChatSessions: () => ({
+    sessions: RAIL_SESSIONS.list,
+    itemCount: RAIL_SESSIONS.list.length,
+    loading: false,
+    initialLoading: false,
+    ownerNames: {},
+    refetch: () => {},
+  }),
+  useSessionMutations: () => ({
+    createNamedSession: vi.fn(),
+    renameSession: vi.fn(),
+    deleteSession: vi.fn(),
+    deleteSessions: vi.fn(),
+    creating: false,
+    renaming: false,
+    deleting: false,
+  }),
+}));
+
+type StubMount = {
+  initialSessionId: string | null;
+  messages: number;
+  sessionPath: string;
+  compact: boolean;
+  /** Stand-in for the lazy create: give the controller a session. */
+  create: (id: string) => void;
+};
+const mounts = vi.hoisted(() => ({ list: [] as StubMount[] }));
+
+vi.mock("@/app/(application)/chat/components/session-screen", async () => {
+  const { useChatShell } = await import(
+    "@/app/(application)/chat/components/chat-shell"
+  );
+  type Props = {
+    initialSession: { id: string } | null;
+    initialMessages: unknown[];
+    sessionPath?: (id: string) => string;
+    onController?: (controller: unknown) => void;
+    compact?: boolean;
+  };
+  const Inner = (props: Props) => {
+    const [, rerender] = React.useState(0);
+    const [state] = React.useState(() => {
+      const controller = { session: props.initialSession, status: "ready" };
+      const record: StubMount = {
+        initialSessionId: props.initialSession?.id ?? null,
+        messages: props.initialMessages.length,
+        sessionPath: props.sessionPath?.("created-1") ?? "(none)",
+        compact: !!props.compact,
+        create: (id: string) => {
+          controller.session = { id };
+          rerender((n) => n + 1);
+        },
+      };
+      mounts.list.push(record);
+      return { controller, record };
+    });
+    React.useEffect(() => {
+      props.onController?.(state.controller);
+    });
+    return (
+      <div
+        data-testid="session-screen"
+        data-initial-session={props.initialSession?.id ?? "(none)"}
+      />
+    );
+  };
+  return {
+    SessionScreen: (props: Props) => {
+      const shell = useChatShell();
+      return <Inner key={shell.newChatNonce} {...props} />;
+    },
+  };
+});
+
+const CONFIG = {
+  backend: "http://backend",
+  sidekick: { enabled: true, recommendedModel: null, agentId: SIDEKICK_ID },
+} as unknown as ConfigContextType;
+
+const ADMIN = {
+  id: 1,
+  email: "admin@example.com",
+  super_admin: true,
+  role: { id: "r", name: "admin", agents: "write" },
+};
+
+/** Exposes the provider for assertions and for driving it from outside. */
+const probe = vi.hoisted(() => ({ current: null as null | ReturnType<typeof useSidekick> }));
+function Probe() {
+  const sidekick = useSidekick();
+  React.useEffect(() => {
+    probe.current = sidekick;
+  });
+  return null;
+}
+
+function App({ config = CONFIG }: { config?: ConfigContextType }) {
+  return (
+    <LanguageProvider initialLocale="en" initialMessages={enMessages}>
+      <ConfigContext.Provider value={config}>
+        <UserContext.Provider value={{ user: ADMIN }}>
+          <SidekickProvider user={ADMIN}>
+            <SidebarProvider>
+              <TopBar user={ADMIN} />
+              <SidekickPanel />
+              <Probe />
+            </SidebarProvider>
+          </SidekickProvider>
+        </UserContext.Provider>
+      </ConfigContext.Provider>
+    </LanguageProvider>
+  );
+}
+
+const sidekickButton = () =>
+  screen.queryByRole("button", { name: /the sidekick/i });
+
+beforeEach(() => {
+  backend.agent = AGENT;
+  backend.sessions = {};
+  backend.query.mockReset();
+  backend.query.mockImplementation(
+    async ({ variables }: { variables: { id?: string; filters?: unknown } }) => {
+      if (variables.id !== undefined) {
+        return { data: { agent_sessionById: backend.sessions[variables.id] ?? null } };
+      }
+      return {
+        data: {
+          agent_messagesPagination: {
+            items: [
+              { content: JSON.stringify({ id: "m2", role: "assistant", parts: [] }) },
+              { content: JSON.stringify({ id: "m1", role: "user", parts: [] }) },
+            ],
+          },
+        },
+      };
+    },
+  );
+  RAIL_SESSIONS.list = [];
+  mounts.list.length = 0;
+  router.push.mockClear();
+  // Docked layout: SidePanel's `≥ lg` query matches.
+  window.matchMedia = ((query: string) => ({
+    matches: true,
+    media: query,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    onchange: null,
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+  window.history.replaceState(null, "", "/agents/agent-7?tab=tools");
+});
+
+afterEach(() => {
+  cleanup();
+  window.localStorage.clear();
+});
+
+describe("Sidekick button", () => {
+  test("is absent when the Sidekick is not available", () => {
+    const disabled = {
+      ...CONFIG,
+      sidekick: { enabled: false, recommendedModel: null, agentId: SIDEKICK_ID },
+    } as unknown as ConfigContextType;
+    render(<App config={disabled} />);
+    expect(sidekickButton()).toBeNull();
+  });
+
+  test("is absent when the agent query comes back empty", () => {
+    backend.agent = null;
+    render(<App />);
+    expect(sidekickButton()).toBeNull();
+  });
+
+  test("is present when available, and opens and closes the panel", () => {
+    render(<App />);
+    const button = sidekickButton();
+    expect(button).not.toBeNull();
+    expect(button!.getAttribute("aria-pressed")).toBe("false");
+    expect(screen.queryByTestId("session-screen")).toBeNull();
+
+    fireEvent.click(button!);
+    expect(screen.getByTestId("session-screen")).toBeTruthy();
+    expect(sidekickButton()!.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(sidekickButton()!);
+    expect(screen.queryByTestId("session-screen")).toBeNull();
+  });
+});
+
+describe("Sidekick panel", () => {
+  test("hosts the chat in a narrow column that keeps the page's URL", () => {
+    render(<App />);
+    fireEvent.click(sidekickButton()!);
+    expect(mounts.list).toHaveLength(1);
+    expect(mounts.list[0].initialSessionId).toBeNull();
+    expect(mounts.list[0].compact).toBe(true);
+    // The lazy create's replaceState lands on the page the user is on.
+    expect(mounts.list[0].sessionPath).toBe("/agents/agent-7?tab=tools");
+    expect(screen.getByRole("complementary", { name: "Sidekick" })).toBeTruthy();
+  });
+
+  test("a restored open panel with no agent says it is not available", () => {
+    backend.agent = null;
+    window.localStorage.setItem("exulu.sidekick.open", "true");
+    render(<App />);
+    expect(screen.getByText("The Sidekick isn't available")).toBeTruthy();
+    expect(screen.queryByTestId("session-screen")).toBeNull();
+  });
+
+  test("picking a session in the rail loads it into the panel without navigating", async () => {
+    RAIL_SESSIONS.list = [sessionRow("s-2", "Build a support agent")];
+    backend.sessions["s-2"] = sessionRow("s-2", "Build a support agent");
+    render(<App />);
+    fireEvent.click(sidekickButton()!);
+
+    const row = screen.getAllByRole("link", { name: /Build a support agent/, hidden: true })[0];
+    // Still a real link (a new tab opens the full chat), but a plain click
+    // is taken over: the event is cancelled and nothing is pushed.
+    expect(row.getAttribute("href")).toBe(`/chat/${SIDEKICK_ID}/s-2`);
+    expect(fireEvent.click(row)).toBe(false);
+
+    expect(router.push).not.toHaveBeenCalled();
+    expect(probe.current!.sessionId).toBe("s-2");
+    await waitFor(() =>
+      expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("s-2"),
+    );
+    const latest = mounts.list.at(-1)!;
+    expect(latest.initialSessionId).toBe("s-2");
+    expect(latest.messages).toBe(2);
+    expect(window.location.pathname).toBe("/agents/agent-7");
+  });
+
+  test("a session the screen created is adopted, not reloaded", async () => {
+    render(<App />);
+    fireEvent.click(sidekickButton()!);
+    expect(mounts.list).toHaveLength(1);
+
+    act(() => mounts.list[0].create("created-1"));
+
+    expect(probe.current!.sessionId).toBe("created-1");
+    expect(backend.query).not.toHaveBeenCalled();
+    // Same screen: no remount mid-stream.
+    expect(mounts.list).toHaveLength(1);
+    expect(window.localStorage.getItem("exulu.sidekick.session")).toBe("created-1");
+  });
+
+  test("a stored session that is gone, or not the Sidekick's, starts fresh", async () => {
+    backend.sessions["other"] = sessionRow("other", "Someone else's agent", "agent-x");
+    window.localStorage.setItem("exulu.sidekick.open", "true");
+    window.localStorage.setItem("exulu.sidekick.session", "other");
+    render(<App />);
+    await waitFor(() => expect(probe.current!.sessionId).toBeNull());
+    expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("(none)");
+  });
+
+  test("New chat resets the panel without navigating", async () => {
+    RAIL_SESSIONS.list = [sessionRow("s-2", "Build a support agent")];
+    backend.sessions["s-2"] = sessionRow("s-2", "Build a support agent");
+    window.localStorage.setItem("exulu.sidekick.open", "true");
+    window.localStorage.setItem("exulu.sidekick.session", "s-2");
+    render(<App />);
+    await waitFor(() =>
+      expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("s-2"),
+    );
+
+    const newChat = screen.getAllByRole("link", { name: /new chat/i, hidden: true })[0];
+    expect(fireEvent.click(newChat)).toBe(false);
+
+    expect(router.push).not.toHaveBeenCalled();
+    expect(probe.current!.sessionId).toBeNull();
+    expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("(none)");
+  });
+});

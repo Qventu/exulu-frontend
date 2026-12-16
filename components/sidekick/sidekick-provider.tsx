@@ -1,0 +1,314 @@
+"use client";
+
+/**
+ * SidekickProvider — the Sidekick's shell-level state.
+ *
+ * Mounted once in app/(application)/layout.tsx, above the app shell, so the
+ * panel's state survives navigation. It holds state and callbacks only; the
+ * panel (sidekick-panel.tsx) and the top-bar button render from it.
+ *
+ * - `available`: the user may use the Sidekick (`canUseSidekick`), the config
+ *   names its agent, and that agent did not come back empty when the panel
+ *   host asked for it. The agent id is never hardcoded: it is
+ *   `config.sidekick.agentId`.
+ * - `open` and `sessionId` are mirrored to localStorage, every access in
+ *   try/catch: without storage the panel still works, it just forgets.
+ * - Screens say what they show with `useSidekickPage` and what has unsaved
+ *   edits with `useSidekickDirty`; `getContext()` turns that into the
+ *   `sidekickContext` the backend expects.
+ * - `language` defaults to the UI locale but only goes into the context once
+ *   it was chosen with `setLanguage` (the start screen does that).
+ * - `onChanged` / `emitChanged`: a plain event bus for "the Sidekick changed
+ *   this resource", so an open editor can reload.
+ */
+
+import { useLocale } from "next-intl";
+import { usePathname } from "next/navigation";
+import * as React from "react";
+
+import { ConfigContext } from "@/components/shell/config-context";
+import { canUseSidekick, type SidekickUser } from "@/lib/sidekick/can-use";
+import type {
+  SidekickContext,
+  SidekickEntity,
+  SidekickEntityType,
+} from "@/lib/sidekick/types";
+
+export type { SidekickEntity } from "@/lib/sidekick/types";
+
+/** A resource reference as screens and change events name it. */
+export type SidekickRef = { type: string; id: string };
+
+export interface SidekickApi {
+  available: boolean;
+  agentId: string | null;
+  open: boolean;
+  setOpen(open: boolean): void;
+  sessionId: string | null;
+  setSessionId(id: string | null): void;
+  entity: SidekickEntity | null;
+  dirty: SidekickRef[];
+  getContext(): SidekickContext;
+  language: string;
+  setLanguage(language: string): void;
+  onChanged(callback: (ref: SidekickRef) => void): () => void;
+  emitChanged(ref: SidekickRef): void;
+}
+
+/** What the panel host needs beyond the public API. */
+interface SidekickInternals {
+  /** Eligible before the agent lookup: licence, user, agent id. */
+  eligible: boolean;
+  /** The panel host reports an agent query that came back empty. */
+  setAgentMissing(missing: boolean): void;
+  registerEntity(entity: SidekickEntity): () => void;
+  registerDirty(ref: SidekickRef): () => void;
+}
+
+type SidekickContextValue = SidekickApi & SidekickInternals;
+
+const OPEN_KEY = "exulu.sidekick.open";
+const SESSION_KEY = "exulu.sidekick.session";
+const MAX_ROUTE = 500;
+
+const ENTITY_TYPES: readonly string[] = [
+  "agent",
+  "skill",
+  "context",
+  "routine",
+  "eval_set",
+] satisfies SidekickEntityType[];
+
+const isEntityType = (type: string): type is SidekickEntityType =>
+  ENTITY_TYPES.includes(type);
+
+function readStorage(key: string): string | null {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+
+function writeStorage(key: string, value: string | null) {
+  try {
+    if (value === null) window.localStorage.removeItem(key);
+    else window.localStorage.setItem(key, value);
+  } catch {
+    // Storage unavailable: the state still works for this page load.
+  }
+}
+
+const noop = () => {};
+
+/** Outside the provider (public routes, isolated tests) everything is inert. */
+const INERT: SidekickContextValue = {
+  available: false,
+  agentId: null,
+  open: false,
+  setOpen: noop,
+  sessionId: null,
+  setSessionId: noop,
+  entity: null,
+  dirty: [],
+  getContext: () => ({ route: "" }),
+  language: "",
+  setLanguage: noop,
+  onChanged: () => noop,
+  emitChanged: noop,
+  eligible: false,
+  setAgentMissing: noop,
+  registerEntity: () => noop,
+  registerDirty: () => noop,
+};
+
+const SidekickReactContext = React.createContext<SidekickContextValue>(INERT);
+
+export function SidekickProvider({
+  user,
+  children,
+}: {
+  user: SidekickUser | undefined;
+  children: React.ReactNode;
+}) {
+  const config = React.useContext(ConfigContext);
+  const pathname = usePathname() ?? "";
+  const locale = useLocale();
+
+  const agentId = config?.sidekick?.agentId || null;
+  const eligible = !!agentId && canUseSidekick(user, config ?? {});
+  const [agentMissing, setAgentMissing] = React.useState(false);
+  const available = eligible && !agentMissing;
+
+  // --- open + session, mirrored to storage ---------------------------------
+  const [open, setOpenState] = React.useState(false);
+  const [sessionId, setSessionIdState] = React.useState<string | null>(null);
+  // Read after mount so the server render and the first client render agree.
+  React.useEffect(() => {
+    if (readStorage(OPEN_KEY) === "true") setOpenState(true);
+    const stored = readStorage(SESSION_KEY);
+    if (stored) setSessionIdState(stored);
+  }, []);
+  const setOpen = React.useCallback((next: boolean) => {
+    setOpenState(next);
+    writeStorage(OPEN_KEY, next ? "true" : null);
+  }, []);
+  const setSessionId = React.useCallback((id: string | null) => {
+    setSessionIdState(id);
+    writeStorage(SESSION_KEY, id);
+  }, []);
+
+  // --- what the screen shows ------------------------------------------------
+  // A stack, so a nested registration (a layout and its page) unwinds to the
+  // outer one instead of to nothing.
+  const entityStack = React.useRef<Array<{ entity: SidekickEntity }>>([]);
+  const [entity, setEntity] = React.useState<SidekickEntity | null>(null);
+  const registerEntity = React.useCallback((next: SidekickEntity) => {
+    const record = { entity: next };
+    entityStack.current = [...entityStack.current, record];
+    setEntity(next);
+    return () => {
+      entityStack.current = entityStack.current.filter((r) => r !== record);
+      setEntity(entityStack.current.at(-1)?.entity ?? null);
+    };
+  }, []);
+
+  // Counted per resource, so two editors of the same thing do not clear each
+  // other's flag.
+  const dirtyCounts = React.useRef(new Map<string, SidekickRef & { count: number }>());
+  const [dirty, setDirty] = React.useState<SidekickRef[]>([]);
+  const publishDirty = React.useCallback(() => {
+    setDirty(
+      [...dirtyCounts.current.values()].map(({ type, id }) => ({ type, id })),
+    );
+  }, []);
+  const registerDirty = React.useCallback(
+    (ref: SidekickRef) => {
+      const key = `${ref.type}:${ref.id}`;
+      const existing = dirtyCounts.current.get(key);
+      dirtyCounts.current.set(key, {
+        type: ref.type,
+        id: ref.id,
+        count: (existing?.count ?? 0) + 1,
+      });
+      publishDirty();
+      return () => {
+        const current = dirtyCounts.current.get(key);
+        if (!current) return;
+        if (current.count <= 1) dirtyCounts.current.delete(key);
+        else current.count -= 1;
+        publishDirty();
+      };
+    },
+    [publishDirty],
+  );
+
+  // --- language -------------------------------------------------------------
+  const [chosenLanguage, setLanguage] = React.useState<string | null>(null);
+  const language = chosenLanguage ?? locale;
+
+  // --- the context sent with each message ----------------------------------
+  // A new function whenever what it reports changes, so a caller holding the
+  // latest one (the chat transport reads its options through refs) always
+  // sends the current screen.
+  const getContext = React.useCallback((): SidekickContext => {
+    const known = dirty.filter(
+      (ref): ref is { type: SidekickEntityType; id: string } =>
+        isEntityType(ref.type),
+    );
+    return {
+      route: pathname.slice(0, MAX_ROUTE),
+      ...(entity ? { entity } : {}),
+      ...(known.length > 0 ? { dirty: known } : {}),
+      ...(chosenLanguage ? { language: chosenLanguage } : {}),
+    };
+  }, [pathname, entity, dirty, chosenLanguage]);
+
+  // --- change events ----------------------------------------------------------
+  const listeners = React.useRef(new Set<(ref: SidekickRef) => void>());
+  const onChanged = React.useCallback((callback: (ref: SidekickRef) => void) => {
+    listeners.current.add(callback);
+    return () => {
+      listeners.current.delete(callback);
+    };
+  }, []);
+  const emitChanged = React.useCallback((ref: SidekickRef) => {
+    for (const listener of [...listeners.current]) listener(ref);
+  }, []);
+
+  const value = React.useMemo<SidekickContextValue>(
+    () => ({
+      available,
+      agentId,
+      open,
+      setOpen,
+      sessionId,
+      setSessionId,
+      entity,
+      dirty,
+      getContext,
+      language,
+      setLanguage,
+      onChanged,
+      emitChanged,
+      eligible,
+      setAgentMissing,
+      registerEntity,
+      registerDirty,
+    }),
+    [
+      available,
+      agentId,
+      open,
+      setOpen,
+      sessionId,
+      setSessionId,
+      entity,
+      dirty,
+      getContext,
+      language,
+      onChanged,
+      emitChanged,
+      eligible,
+      registerEntity,
+      registerDirty,
+    ],
+  );
+
+  return (
+    <SidekickReactContext.Provider value={value}>
+      {children}
+    </SidekickReactContext.Provider>
+  );
+}
+
+export function useSidekick(): SidekickApi {
+  return React.useContext(SidekickReactContext);
+}
+
+/** For the panel host only. */
+export function useSidekickInternals(): SidekickContextValue {
+  return React.useContext(SidekickReactContext);
+}
+
+/** A screen declares what it shows; cleared when the screen unmounts. */
+export function useSidekickPage(entity: SidekickEntity | null): void {
+  const { registerEntity } = React.useContext(SidekickReactContext);
+  const type = entity?.type;
+  const id = entity?.id;
+  const label = entity?.label;
+  React.useEffect(() => {
+    if (!type || !id) return;
+    return registerEntity({ type, id, ...(label ? { label } : {}) });
+  }, [registerEntity, type, id, label]);
+}
+
+/** A screen reports unsaved edits to a resource while `isDirty` holds. */
+export function useSidekickDirty(ref: SidekickRef, isDirty: boolean): void {
+  const { registerDirty } = React.useContext(SidekickReactContext);
+  const { type, id } = ref;
+  React.useEffect(() => {
+    if (!isDirty) return;
+    return registerDirty({ type, id });
+  }, [registerDirty, type, id, isDirty]);
+}

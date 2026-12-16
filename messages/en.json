@@ -7056,5 +7056,13 @@
       "version": "Current table version {version}.",
       "sources": "Sources, the full table and its limits are in the documentation under \"Estimated electricity saved\"."
     }
+  },
+  "sidekick": {
+    "title": "Sidekick",
+    "open": "Open the Sidekick",
+    "close": "Close the Sidekick",
+    "unavailableTitle": "The Sidekick isn't available",
+    "unavailableDescription": "It couldn't be loaded for your account. Please try again later or ask your administrator.",
+    "sessionLoadFailed": "This Sidekick conversation couldn't be opened."
   }
 }

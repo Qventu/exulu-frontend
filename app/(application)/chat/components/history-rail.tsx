@@ -114,8 +114,13 @@ export function HistoryRail({
   const currentLocation = searchParams?.toString()
     ? `${pathname ?? ""}?${searchParams.toString()}`
     : (pathname ?? "");
-  const { historySheetOpen, setHistorySheetOpen, railCollapsed, startNewChat } =
-    useChatShell();
+  const {
+    historySheetOpen,
+    setHistorySheetOpen,
+    railCollapsed,
+    startNewChat,
+    selectSession,
+  } = useChatShell();
 
   // Defaults reproduce the exact internal literals so internal chat is
   // unchanged; the public shell overrides with its /public/agents paths.
@@ -177,7 +182,8 @@ export function HistoryRail({
     setNamedOpen(false);
     setNamedTitle("");
     setHistorySheetOpen(false);
-    router.push(resolvedPaths.session(session.id));
+    if (selectSession) selectSession(session.id);
+    else router.push(resolvedPaths.session(session.id));
   };
 
   // Shared by the New-chat Link and the empty-state action. Next's Link runs
@@ -196,6 +202,14 @@ export function HistoryRail({
       event.altKey ||
       event.button !== 0
     ) {
+      return;
+    }
+    // A host without URLs (ChatShellContextValue.selectSession): its
+    // startNewChat is the whole new chat, and there is nothing to wait for.
+    if (selectSession) {
+      event.preventDefault();
+      startNewChat();
+      onNavigate?.();
       return;
     }
     // Only arm the spinner if this click actually navigates somewhere. The old

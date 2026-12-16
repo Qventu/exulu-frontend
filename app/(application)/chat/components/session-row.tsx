@@ -129,7 +129,7 @@ export function SessionRow({
   const tCommon = useTranslations("common");
   const pathname = usePathname();
   const router = useRouter();
-  const { startNewChat } = useChatShell();
+  const { startNewChat, selectSession } = useChatShell();
   const pins = useChatPins();
   const { user } = React.useContext(UserContext);
 
@@ -207,7 +207,22 @@ export function SessionRow({
         <Link
           href={resolvedHref}
           aria-current={active ? "page" : undefined}
-          onClick={() => onNavigate?.()}
+          onClick={(event) => {
+            // A host without URLs (ChatShellContextValue.selectSession) opens
+            // the session itself; a modified click still opens the link.
+            if (
+              selectSession &&
+              !event.metaKey &&
+              !event.ctrlKey &&
+              !event.shiftKey &&
+              !event.altKey &&
+              event.button === 0
+            ) {
+              event.preventDefault();
+              selectSession(session.id);
+            }
+            onNavigate?.();
+          }}
           className="flex min-h-11 min-w-0 flex-1 flex-col justify-center gap-0.5 rounded-md px-2 py-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
         >
           <span className="truncate text-sm font-medium">{displayTitle}</span>
@@ -309,7 +324,7 @@ export function SessionRow({
           // ChatShellContextValue.startNewChat).
           if (active) {
             startNewChat();
-            router.push(newChatHref ?? `/chat/${agentId}/new`);
+            if (!selectSession) router.push(newChatHref ?? `/chat/${agentId}/new`);
           }
         }}
       />

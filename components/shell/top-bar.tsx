@@ -21,7 +21,7 @@
  * - The avatar (UserMenu) anchors the top-right, opening downward.
  */
 
-import { PanelLeft, Search } from "@/components/icons";
+import { PanelLeft, Search, Sparkles } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
@@ -31,6 +31,7 @@ import { openCommandPalette } from "@/components/shell/command-palette";
 import { ConfigContext } from "@/components/shell/config-context";
 import { TopBarBudget } from "@/components/shell/top-bar-budget";
 import { UserMenu, type UserMenuUser } from "@/components/shell/user-menu";
+import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import {
@@ -56,6 +57,39 @@ export interface TopBarProps {
   /** Opens the shared FeedbackDialog (owned by the AppShell composition). */
   onSendFeedback?: () => void;
   className?: string;
+}
+
+/**
+ * Opens and closes the Sidekick panel. Rendered only when the Sidekick is
+ * available to this user (see SidekickProvider's `available`).
+ */
+function SidekickToggle() {
+  const t = useTranslations("sidekick");
+  const { available, open, setOpen } = useSidekick();
+  if (!available) return null;
+  const label = open ? t("close") : t("open");
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-pressed={open}
+          aria-label={label}
+          onClick={() => setOpen(!open)}
+          className={cn(
+            "shrink-0 gap-1.5 text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
+            open && "bg-sidebar-accent text-sidebar-foreground",
+          )}
+        >
+          <Sparkles aria-hidden="true" className="size-4" />
+          {t("title")}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom">{label}</TooltipContent>
+    </Tooltip>
+  );
 }
 
 export function TopBar({ user, budget, onSendFeedback, className }: TopBarProps) {
@@ -109,6 +143,8 @@ export function TopBar({ user, budget, onSendFeedback, className }: TopBarProps)
       ) : null}
 
       <TopBarBudget budget={budget ?? null} />
+
+      <SidekickToggle />
 
       <button
         type="button"

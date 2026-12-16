@@ -85,7 +85,7 @@ const CHIP =
 export function ChatHeader({ controller, artifactAction }: ChatHeaderProps) {
   const t = useTranslations("chat");
   const router = useRouter();
-  const { toggleHistory, startNewChat, newChatPath, hostShowsAgentName } = useChatShell();
+  const { toggleHistory, startNewChat, newChatPath, hostShowsAgentName, selectSession } = useChatShell();
   const { user } = React.useContext(UserContext);
   const {
     agent,
@@ -465,7 +465,8 @@ export function ChatHeader({ controller, artifactAction }: ChatHeaderProps) {
                   // Push alone no-ops after a lazy session create (stale
                   // router tree — see ChatShellContextValue.startNewChat).
                   startNewChat();
-                  router.push(newChatHref);
+                  // A host without URLs resets in startNewChat alone.
+                  if (!selectSession) router.push(newChatHref);
                 }}
                 className="size-11 sm:hidden"
               >
@@ -540,7 +541,7 @@ export function ChatHeader({ controller, artifactAction }: ChatHeaderProps) {
             throw new Error("delete-failed");
           }
           startNewChat();
-          router.push(newChatHref);
+          if (!selectSession) router.push(newChatHref);
         }}
       />
     </TooltipProvider>

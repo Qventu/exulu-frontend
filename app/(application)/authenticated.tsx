@@ -30,6 +30,7 @@ import {
   MobileTopbarProvider,
 } from "@/components/shell/mobile-topbar";
 import { TopBar } from "@/components/shell/top-bar";
+import { SidekickPanel } from "@/components/sidekick/sidekick-panel";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { getToken } from "@/lib/api/client";
 import { type UserWithRole } from "@/types/models/user";
@@ -128,6 +129,10 @@ const AppShell = ({
                   {children}
                 </div>
               </div>
+              {/* Beside the workspace, inside Apollo and UserContext; its
+                  state lives in SidekickProvider (app layout), so it
+                  survives navigation. */}
+              <SidekickPanel />
               <CommandPalette
                 user={shellUser}
                 config={config ?? {}}

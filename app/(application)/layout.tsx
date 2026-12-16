@@ -19,6 +19,7 @@ import { isExternalUser } from "@/lib/rights";
 import { publicSurfaceElsewhere, readHostRoutingConfig } from "@/lib/host-routing";
 import { serverSideAuthCheck } from "@/lib/server-side-auth-check";
 import { ConfigContextProvider } from "@/components/shell/config-context";
+import { SidekickProvider } from "@/components/sidekick/sidekick-provider";
 import { mediaFeatureConfig } from "@/lib/config/media-features";
 import { configApi, BackendConfigType } from "@/lib/api/config";
 import { LanguageProvider } from "@/components/shell/language-provider";
@@ -198,6 +199,11 @@ export default async function RootLayout({
                             enableSystem={!demoMode}
                             forcedTheme={demoMode ? "dark" : undefined}
                             disableTransitionOnChange>
+                            {/* Mounted here, above the shell, so the
+                                Sidekick's open state and conversation survive
+                                navigation. State only; the panel renders in
+                                the app shell (authenticated.tsx). */}
+                            <SidekickProvider user={user}>
                             <div className="flex min-h-0 grow w-full flex-col md:flex-row">
                                 {/* Before <main> in DOM order, last in layout
                                     (tour-panel.tsx's `order-last`): Tab reaches
@@ -234,6 +240,7 @@ export default async function RootLayout({
                                     </div>
                                 </main>
                             </div>
+                            </SidekickProvider>
                             <SonnerToaster />
                         </ThemeProvider>
                     </LanguageProvider>
