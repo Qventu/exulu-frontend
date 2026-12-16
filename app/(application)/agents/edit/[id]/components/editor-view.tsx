@@ -11,12 +11,18 @@
  * - Sections rendered in ladder order within `max-w-3xl space-y-12`.
  * - SaveBar + useUnsavedChangesGuard (handles Back, hard nav, programmatic
  *   nav and the delete dialog has its own ConfirmDialog inside the header).
+ * - The Sidekick (use-sidekick-sync.ts): the page registers the agent and its
+ *   dirty flag, and reloads when the Sidekick changes this agent. The form is
+ *   seeded from the agent once, so a reload remounts the body (`version`)
+ *   with the fresh agent; with unsaved edits a notice offers the reload
+ *   instead of discarding them.
  */
 
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { PageShell } from "@/components/primitives/page-shell";
+import { Button } from "@/components/ui/button";
 import {
   SaveBar,
   useUnsavedChangesGuard,
@@ -32,6 +38,7 @@ import {
   useScrollSpy,
 } from "../hooks";
 import { AGENT_FIREWALL_SUPPORTED } from "../queries";
+import { useSidekickEditorSync } from "../use-sidekick-sync";
 import { AccessSection } from "../sections/access";
 import { GuestAccessSection } from "../sections/guest-access";
 import { AppearanceSection } from "../sections/appearance";
@@ -83,9 +90,26 @@ function sectionIdsFor(
 }
 
 export function EditorView({ agent }: { agent: Agent }) {
+  // The agent the body was last built from: the server's, then each reload's.
+  const [current, setCurrent] = React.useState({ agent, version: 0 });
+  const handleLoaded = React.useCallback((fresh: Agent) => {
+    setCurrent((prev) => ({ agent: fresh, version: prev.version + 1 }));
+  }, []);
+  return <EditorBody key={current.version} agent={current.agent} onLoaded={handleLoaded} />;
+}
+
+function EditorBody({ agent, onLoaded }: { agent: Agent; onLoaded: (agent: Agent) => void }) {
   const t = useTranslations("agents");
+  const tSidekick = useTranslations("sidekick");
 
   const editor = useAgentEditor(agent);
+  const sidekick = useSidekickEditorSync({
+    agent,
+    dirty: editor.dirty,
+    save: editor.save,
+    discard: editor.discard,
+    onLoaded,
+  });
   const refs = useEditorReferenceData(agent.id);
   const channelsEntitled =
     React.useContext(ConfigContext)?.entitlements?.channels === true;
@@ -126,6 +150,27 @@ export function EditorView({ agent }: { agent: Agent }) {
         confirmIfDirty={confirmIfDirty}
       />
       <Separator />
+
+      {sidekick.changedInBackground ? (
+        <div
+          role="status"
+          className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="min-w-0 space-y-0.5">
+            <p className="text-sm font-medium">{tSidekick("change.changedInBackground")}</p>
+            <p className="text-xs text-muted-foreground">{tSidekick("change.changedInBackgroundHint")}</p>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={sidekick.reloading}
+            onClick={() => void sidekick.reload()}
+          >
+            {tSidekick("change.reload")}
+          </Button>
+        </div>
+      ) : null}
 
       <div className="grid gap-8 lg:grid-cols-[200px_1fr]">
         <SectionNav

@@ -82,6 +82,7 @@ import {
 import { notifySessionActivityChanged } from "@/lib/session-activity-signal";
 import { useHistoryRefresh } from "./use-history-refresh";
 import { withApprovedTools } from "./approved-tools-body";
+import { withoutRevokedKeys } from "@/lib/sidekick/approval-keys";
 import { savedIdsFromMessages } from "./components/memory-panel-data";
 import { answerTextOf, collectSources, hasPendingToolApproval, parseClaimCheckTrigger } from "./components/claim-check-data";
 import type { ClaimCheckState } from "./components/claim-check";
@@ -1204,7 +1205,8 @@ export function useChatSession({
     const id = currentSessionRef.current?.id;
     if (!id) return;
     try {
-      const list = readPreApprovedList(id).filter((x) => x !== toolId);
+      // The Sidekick's update tool stores two keys; revoking either drops both.
+      const list = withoutRevokedKeys(readPreApprovedList(id), toolId);
       window.localStorage.setItem(
         `pre-approved-tool-calls-${id}`,
         JSON.stringify(list),

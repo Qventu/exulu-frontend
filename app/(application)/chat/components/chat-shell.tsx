@@ -103,6 +103,13 @@ export interface ChatShellContextValue {
    * the link is shown, as before.
    */
   hideShareLink?: boolean;
+  /**
+   * The host is the Sidekick panel: the message column renders the
+   * Sidekick's change cards (sidekick-change-card.tsx) and hides skill
+   * actions aimed at the hosting agent. Omitted everywhere else, where a
+   * Sidekick tool part (which should not appear) gets the generic rendering.
+   */
+  sidekickSurface?: boolean;
 }
 
 // Exported so an alternate provider (e.g. the public guest shell) can supply

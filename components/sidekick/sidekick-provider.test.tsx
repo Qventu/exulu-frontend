@@ -274,5 +274,39 @@ describe("SidekickProvider", () => {
     });
     expect(result.current.available).toBe(false);
     expect(result.current.open).toBe(false);
+    expect(result.current.getDirtyActions({ type: "agent", id: "a" })).toBeNull();
+  });
+
+  test("a dirty screen can register save and discard, and always the latest ones run", () => {
+    const first = vi.fn();
+    const latest = vi.fn();
+    const discard = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ save }: { save: () => void }) => {
+        useSidekickDirty({ type: "agent", id: "a" }, true, { save, discard });
+        return useSidekick();
+      },
+      { wrapper: Wrapper, initialProps: { save: first } },
+    );
+    rerender({ save: latest });
+    const actions = result.current.getDirtyActions({ type: "agent", id: "a" });
+    void actions?.save?.();
+    actions?.discard?.();
+    expect(first).not.toHaveBeenCalled();
+    expect(latest).toHaveBeenCalledTimes(1);
+    expect(discard).toHaveBeenCalledTimes(1);
+  });
+
+  test("a dirty entry without actions has none, and a clean screen has no entry", () => {
+    const { result, rerender } = renderHook(
+      ({ dirty }: { dirty: boolean }) => {
+        useSidekickDirty({ type: "agent", id: "a" }, dirty);
+        return useSidekick();
+      },
+      { wrapper: Wrapper, initialProps: { dirty: true } },
+    );
+    expect(result.current.getDirtyActions({ type: "agent", id: "a" })).toEqual({});
+    rerender({ dirty: false });
+    expect(result.current.getDirtyActions({ type: "agent", id: "a" })).toBeNull();
   });
 });

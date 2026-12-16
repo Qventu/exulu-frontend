@@ -393,6 +393,9 @@ function SidekickConversation({
       // A Sidekick session has no URL of its own: the address bar is the
       // host page's. Collaborators reach it through their own panel history.
       hideShareLink: true,
+      // Change cards, and no "enable this skill on the agent" (the agent
+      // here is the Sidekick itself).
+      sidekickSurface: true,
       beginLazyCreate,
       selectSession,
     }),

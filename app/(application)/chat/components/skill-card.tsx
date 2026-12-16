@@ -44,20 +44,25 @@ export interface SkillCardProps {
   agent: Agent;
   sessionId: string;
   addToolApprovalResponse: ChatAddToolApproveResponseFunction;
+  /**
+   * Hide "enable on this agent": the Sidekick panel sets it, because the
+   * agent hosting that chat is the Sidekick itself.
+   */
+  hideEnableOnAgent?: boolean;
 }
 
 type Edits = { name: string; description: string; label: string; rights_mode: RightsMode; users: RbacGrant[]; roles: RbacGrant[]; teams: RbacGrant[]; enableOnAgent: boolean };
 
 const formatBytes = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`);
 
-export function SkillCard({ part, agent, sessionId, addToolApprovalResponse }: SkillCardProps) {
+export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hideEnableOnAgent = false }: SkillCardProps) {
   const t = useTranslations("chat");
   const { user } = React.useContext(UserContext);
   const proposal = React.useMemo(() => skillProposalFromPart(part), [part]);
   const resolved = React.useMemo(() => skillResolvedState(part), [part]);
   const approvalId = (part as { approval?: { id?: string } }).approval?.id;
   const isUpdate = proposal?.kind === "update";
-  const canEdit = canEditAgent(agent as any, user);
+  const canEdit = !hideEnableOnAgent && canEditAgent(agent as any, user);
   const agentSkills = React.useMemo(() => agentSkillRefs(agent), [agent]);
 
   const [state, setState] = React.useState<Edits>(() => ({

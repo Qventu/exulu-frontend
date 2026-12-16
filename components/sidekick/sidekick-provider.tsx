@@ -15,7 +15,9 @@
  *   try/catch: without storage the panel still works, it just forgets.
  * - Screens say what they show with `useSidekickPage` and what has unsaved
  *   edits with `useSidekickDirty`; `getContext()` turns that into the
- *   `sidekickContext` the backend expects.
+ *   `sidekickContext` the backend expects. A dirty screen may also hand over
+ *   its own Save and Discard, so a change card in the panel can offer them
+ *   (`getDirtyActions`).
  * - `language` starts as the UI locale and is always in the context, so the
  *   first message already carries it; the start screen changes it with
  *   `setLanguage`.
@@ -40,6 +42,12 @@ export type { SidekickEntity } from "@/lib/sidekick/types";
 /** A resource reference as screens and change events name it. */
 export type SidekickRef = { type: string; id: string };
 
+/** What a screen with unsaved edits lets the panel do about them. */
+export type SidekickDirtyActions = {
+  save?: () => unknown;
+  discard?: () => void;
+};
+
 export interface SidekickApi {
   available: boolean;
   agentId: string | null;
@@ -49,6 +57,12 @@ export interface SidekickApi {
   setSessionId(id: string | null): void;
   entity: SidekickEntity | null;
   dirty: SidekickRef[];
+  /**
+   * The Save and Discard of the screen holding unsaved edits to `ref` (the
+   * most recent registration), `{}` when it registered none, null when
+   * nothing on screen has unsaved edits to it.
+   */
+  getDirtyActions(ref: SidekickRef): SidekickDirtyActions | null;
   getContext(): SidekickContext;
   language: string;
   setLanguage(language: string): void;
@@ -65,7 +79,7 @@ interface SidekickInternals {
   /** The panel host reports an agent query that came back empty. */
   setAgentMissing(missing: boolean): void;
   registerEntity(entity: SidekickEntity): () => void;
-  registerDirty(ref: SidekickRef): () => void;
+  registerDirty(ref: SidekickRef, actions?: SidekickDirtyActions): () => void;
 }
 
 type SidekickContextValue = SidekickApi & SidekickInternals;
@@ -118,6 +132,7 @@ const INERT: SidekickContextValue = {
   setSessionId: noop,
   entity: null,
   dirty: [],
+  getDirtyActions: () => null,
   getContext: () => ({ route: "" }),
   language: "",
   setLanguage: noop,
@@ -187,34 +202,41 @@ export function SidekickProvider({
     };
   }, []);
 
-  // Counted per resource, so two editors of the same thing do not clear each
-  // other's flag.
-  const dirtyCounts = React.useRef(new Map<string, SidekickRef & { count: number }>());
+  // One record per registration, grouped per resource, so two editors of the
+  // same thing do not clear each other's flag.
+  const dirtyEntries = React.useRef(
+    new Map<string, SidekickRef & { records: Array<{ actions: SidekickDirtyActions }> }>(),
+  );
   const [dirty, setDirty] = React.useState<SidekickRef[]>([]);
   const publishDirty = React.useCallback(() => {
     setDirty(
-      [...dirtyCounts.current.values()].map(({ type, id }) => ({ type, id })),
+      [...dirtyEntries.current.values()].map(({ type, id }) => ({ type, id })),
     );
   }, []);
   const registerDirty = React.useCallback(
-    (ref: SidekickRef) => {
+    (ref: SidekickRef, actions: SidekickDirtyActions = {}) => {
       const key = `${ref.type}:${ref.id}`;
-      const existing = dirtyCounts.current.get(key);
-      dirtyCounts.current.set(key, {
-        type: ref.type,
-        id: ref.id,
-        count: (existing?.count ?? 0) + 1,
-      });
+      const record = { actions };
+      const existing = dirtyEntries.current.get(key);
+      if (existing) existing.records.push(record);
+      else dirtyEntries.current.set(key, { type: ref.type, id: ref.id, records: [record] });
       publishDirty();
       return () => {
-        const current = dirtyCounts.current.get(key);
+        const current = dirtyEntries.current.get(key);
         if (!current) return;
-        if (current.count <= 1) dirtyCounts.current.delete(key);
-        else current.count -= 1;
+        current.records = current.records.filter((r) => r !== record);
+        if (current.records.length === 0) dirtyEntries.current.delete(key);
         publishDirty();
       };
     },
     [publishDirty],
+  );
+  // Reads the registry, so it answers for the current moment; `dirty`
+  // (state) is what re-renders a caller when that changes.
+  const getDirtyActions = React.useCallback(
+    (ref: SidekickRef): SidekickDirtyActions | null =>
+      dirtyEntries.current.get(`${ref.type}:${ref.id}`)?.records.at(-1)?.actions ?? null,
+    [],
   );
 
   // --- language -------------------------------------------------------------
@@ -260,6 +282,7 @@ export function SidekickProvider({
       setSessionId,
       entity,
       dirty,
+      getDirtyActions,
       getContext,
       language,
       setLanguage,
@@ -280,6 +303,7 @@ export function SidekickProvider({
       setSessionId,
       entity,
       dirty,
+      getDirtyActions,
       getContext,
       language,
       onChanged,
@@ -319,12 +343,33 @@ export function useSidekickPage(entity: SidekickEntity | null): void {
   }, [registerEntity, type, id, label]);
 }
 
-/** A screen reports unsaved edits to a resource while `isDirty` holds. */
-export function useSidekickDirty(ref: SidekickRef, isDirty: boolean): void {
+/**
+ * A screen reports unsaved edits to a resource while `isDirty` holds, and may
+ * hand over its own Save and Discard for the panel's change card to call.
+ * The latest callbacks always run, so the screen may pass new functions on
+ * every render.
+ */
+export function useSidekickDirty(
+  ref: SidekickRef,
+  isDirty: boolean,
+  actions?: SidekickDirtyActions,
+): void {
   const { registerDirty } = React.useContext(SidekickReactContext);
   const { type, id } = ref;
+  const actionsRef = React.useRef(actions);
+  React.useEffect(() => {
+    actionsRef.current = actions;
+  });
+  const hasSave = !!actions?.save;
+  const hasDiscard = !!actions?.discard;
   React.useEffect(() => {
     if (!isDirty) return;
-    return registerDirty({ type, id });
-  }, [registerDirty, type, id, isDirty]);
+    return registerDirty(
+      { type, id },
+      {
+        ...(hasSave ? { save: () => actionsRef.current?.save?.() } : {}),
+        ...(hasDiscard ? { discard: () => actionsRef.current?.discard?.() } : {}),
+      },
+    );
+  }, [registerDirty, type, id, isDirty, hasSave, hasDiscard]);
 }

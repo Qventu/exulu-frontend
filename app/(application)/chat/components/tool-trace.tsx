@@ -26,6 +26,7 @@ import { useTranslations } from "next-intl";
 import { Tool, ToolContent, ToolHeader } from "@/components/ai-elements/tool";
 import { isDemoMode } from "@/lib/demo/flag";
 import { toolLabel } from "@/lib/demo/overlays";
+import { sidekickToolLabelKey } from "@/lib/sidekick/tool-labels";
 import { cn } from "@/lib/utils";
 
 import { getInputSummary } from "./tool-call-group-data";
@@ -38,9 +39,17 @@ import {
 
 const RUNNING = new Set<string>(["input-streaming", "input-available"]);
 
-/** Product: "Hubspot read"; demo: the German label for the raw tool name. */
-const displayName = (name: string, raw: string): string =>
-  isDemoMode() ? toolLabel(raw) : name;
+/** Product: "Hubspot read"; demo: the German label for the raw tool name;
+ *  the Sidekick's read-only tools: what they do (lib/sidekick/tool-labels). */
+const displayName = (
+  name: string,
+  raw: string,
+  tSidekick: (key: string) => string,
+): string => {
+  const sidekickKey = sidekickToolLabelKey(raw);
+  if (sidekickKey) return tSidekick(sidekickKey);
+  return isDemoMode() ? toolLabel(raw) : name;
+};
 
 export interface ToolTraceProps {
   /** The run's calls, in order (step-start parts already dropped). */
@@ -49,6 +58,7 @@ export interface ToolTraceProps {
 
 export const ToolTrace = ({ parts }: ToolTraceProps) => {
   const t = useTranslations("chat");
+  const tSidekick = useTranslations("sidekick") as (key: string) => string;
   const summary = summarizeToolTrace(parts);
 
   return (
@@ -88,7 +98,7 @@ export const ToolTrace = ({ parts }: ToolTraceProps) => {
                 {failed ? (
                   <XCircle aria-hidden="true" className="size-3" />
                 ) : null}
-                {displayName(step.name, step.raw)}
+                {displayName(step.name, step.raw, tSidekick)}
                 {step.count > 1 ? ` ×${step.count}` : ""}
               </span>
             </li>
@@ -103,7 +113,7 @@ export const ToolTrace = ({ parts }: ToolTraceProps) => {
         ) : null}
         <div>
           {parts.map((part, index) => {
-            const name = displayName(formatToolName(part), rawToolName(part));
+            const name = displayName(formatToolName(part), rawToolName(part), tSidekick);
             const preview = getInputSummary(part.input);
             return (
               <ToolCallRow

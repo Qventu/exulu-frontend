@@ -23,6 +23,7 @@ import { readToolProgress } from "@/components/tool-progress";
 import { ToolProgressBar } from "@/components/ai-elements/tool-progress";
 import { isDemoMode } from "@/lib/demo/flag";
 import { toolLabel } from "@/lib/demo/overlays";
+import { sidekickToolLabelKey } from "@/lib/sidekick/tool-labels";
 import type {
   ChatAddToolApproveResponseFunction,
   DynamicToolUIPart,
@@ -58,7 +59,7 @@ import { resolveWelcomeMessage } from "@/lib/welcome-message";
 import type { Agent } from "@/types/models/agent";
 
 import type { ChatSessionController } from "../hooks";
-import { CHAT_COLUMN } from "./chat-shell";
+import { CHAT_COLUMN, ChatShellContext } from "./chat-shell";
 import { CatchingUpNotice } from "./catching-up-notice";
 import {
   CredentialGuestNotice,
@@ -79,6 +80,8 @@ import { collectSources, parseClaimCheckTrigger } from "./claim-check-data";
 import { MemoryCard } from "./memory-card";
 import { isMemoryToolPart } from "./memory-card-data";
 import { MemoryStack } from "./memory-stack";
+import { SidekickChangeCard } from "./sidekick-change-card";
+import { isSidekickChangePart } from "./sidekick-change-card-data";
 import { SkillCard } from "./skill-card";
 import { isSkillToolPart } from "./skill-card-data";
 import { RecalledMemories } from "./recalled-memories";
@@ -120,6 +123,7 @@ function makeUntypedToolPart(
   onCredentialResume: (provider: string, kind?: "credentials" | "oauth") => void,
   guestMode: boolean,
   sessionId: string,
+  sidekickSurface: boolean,
 ) {
   const UntypedToolPart = ({
     agent: _agent,
@@ -134,6 +138,7 @@ function makeUntypedToolPart(
     addToContext: (item: string) => void;
     addToolApprovalResponse: ChatAddToolApproveResponseFunction;
   }) => {
+    const tSidekick = useTranslations("sidekick");
     const output = untypedToolPart.output as any;
     // Replace - and _, replace 'tool-' prefix
     let styleToolName = untypedToolPart.type?.replace(/ /g, "-");
@@ -144,7 +149,27 @@ function makeUntypedToolPart(
     // The demo names the tool in German ("Wissenssuche", "Gedächtnis-Eintrag
     // gespeichert"); the product shows the raw name with underscores spaced.
     const rawToolName = (untypedToolPart.type ?? "").replace(/^tool-/, "");
-    const toolTitle = isDemoMode() ? toolLabel(rawToolName) : styleToolName;
+    // The Sidekick's read-only tools say what they do, not their name.
+    const sidekickLabelKey = sidekickToolLabelKey(rawToolName);
+    const toolTitle = sidekickLabelKey
+      ? tSidekick(sidekickLabelKey)
+      : isDemoMode()
+        ? toolLabel(rawToolName)
+        : styleToolName;
+
+    // The Sidekick's change cards (create / update an agent) replace the
+    // generic approval, in the Sidekick panel only: everywhere else such a
+    // part (which should not appear) keeps the generic rendering below.
+    if (sidekickSurface && isSidekickChangePart(untypedToolPart)) {
+      return (
+        <SidekickChangeCard
+          key={callId}
+          part={untypedToolPart}
+          addToolApprovalResponse={addToolApprovalResponse}
+          onApproveForChat={onApproveForChat}
+        />
+      );
+    }
 
     // Memory cards (spec §4.1) replace the generic approval card for
     // tool-memory_* parts. No "Allow for this chat" — the card is the
@@ -153,7 +178,7 @@ function makeUntypedToolPart(
     // the consent, and it carries the visibility choice back to the tool.
     if (isSkillToolPart(untypedToolPart)) {
       if (guestMode) return null;
-      return <SkillCard key={callId} part={untypedToolPart} agent={_agent} sessionId={sessionId} addToolApprovalResponse={addToolApprovalResponse} />;
+      return <SkillCard key={callId} part={untypedToolPart} agent={_agent} sessionId={sessionId} addToolApprovalResponse={addToolApprovalResponse} hideEnableOnAgent={sidekickSurface} />;
     }
 
     if (isMemoryToolPart(untypedToolPart)) {
@@ -217,7 +242,7 @@ function makeUntypedToolPart(
             title={toolTitle}
             // The product title-cases a tool name ("Context Search"); a German
             // label is a phrase and must keep its own casing.
-            className={isDemoMode() ? undefined : "capitalize"}
+            className={isDemoMode() || sidekickLabelKey ? undefined : "capitalize"}
             type={styleToolName as `tool-${string}`}
             state={progress ? "input-available" : untypedToolPart.state}
           />
@@ -392,6 +417,8 @@ export function makeClaimCheck(claimChecks: Record<string, ClaimCheckState>, gue
 export function MessageColumn({ controller, guestMode = false }: MessageColumnProps) {
   const t = useTranslations("chat");
   const { user } = useContext(UserContext);
+  // Not useChatShell: guest and test hosts render the column without a shell.
+  const sidekickSurface = useContext(ChatShellContext)?.sidekickSurface === true;
   const { agent, messages, status, catchingUp } = controller;
   // The welcome message can have a version per language (lib/welcome-message.ts);
   // the reader gets theirs, or the default.
@@ -445,8 +472,9 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
         handleCredentialResume,
         guestMode,
         controller.session?.id ?? "",
+        sidekickSurface,
       ),
-    [controller.approveToolForChat, handleCredentialResume, guestMode, controller.session?.id],
+    [controller.approveToolForChat, handleCredentialResume, guestMode, controller.session?.id, sidekickSurface],
   );
   const GroupedToolPartComponent = useMemo(
     () =>

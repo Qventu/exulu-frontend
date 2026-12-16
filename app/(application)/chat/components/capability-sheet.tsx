@@ -36,6 +36,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { hiddenApprovalRow } from "@/lib/sidekick/approval-keys";
 import { cn } from "@/lib/utils";
 
 import type { ChatSessionController } from "../hooks";
@@ -166,7 +167,10 @@ function ApprovedSection({ controller }: { controller: ChatSessionController }) 
         </p>
       </div>
       <div className="py-1">
-        {controller.preApprovedTools.map((toolId) => (
+        {controller.preApprovedTools
+          // The Sidekick's per-agent key is covered by its tool's row.
+          .filter((toolId) => !hiddenApprovalRow(toolId, controller.preApprovedTools))
+          .map((toolId) => (
           <div
             key={toolId}
             className="flex min-h-[44px] items-center justify-between gap-2 px-3 py-1.5 md:min-h-0"

@@ -7079,6 +7079,51 @@
     "languages": {
       "en": "English",
       "de": "German"
+    },
+    "change": {
+      "createTitle": "Create the agent “{name}”?",
+      "updateTitle": "Change “{name}”?",
+      "thisAgent": "this agent",
+      "newAgent": "a new agent",
+      "description": "The Sidekick wants to make these changes. Nothing changes until you allow it.",
+      "accessHint": "Changes to access are always asked for again.",
+      "before": "Before",
+      "after": "After",
+      "loadingCurrent": "Loading the current value…",
+      "empty": "(empty)",
+      "on": "On",
+      "off": "Off",
+      "onWithMode": "On, {mode}",
+      "toolsOn": "Tools switched on",
+      "toolsOff": "Tools switched off",
+      "skillsAttach": "Skills added",
+      "skillsDetach": "Skills removed",
+      "glossary": "{count, plural, one {# term} other {# terms}}: {terms}",
+      "glossaryEmpty": "No terms",
+      "searchSettings": "Knowledge search settings",
+      "memoryWithSettings": "{memory}, with new settings",
+      "sharedWithUsers": "Shared with selected users.",
+      "sharedWithRoles": "Shared with selected roles.",
+      "unsavedTitle": "You have unsaved changes on this agent",
+      "unsavedDescription": "Save or discard them first, then allow the change.",
+      "save": "Save",
+      "discard": "Discard",
+      "preparing": "Preparing a change…",
+      "applying": "Applying the change…",
+      "denied": "Not changed: you denied it.",
+      "failed": "The change failed: {message}",
+      "created": "Created “{name}”",
+      "updated": "Updated “{name}”",
+      "unchanged": "“{name}” already had these values. Nothing was changed.",
+      "changedList": "Changed: {list}",
+      "openAgent": "Open agent",
+      "changedInBackground": "The Sidekick changed this agent while you had unsaved edits.",
+      "changedInBackgroundHint": "Reload to see its changes. Your unsaved edits will be lost.",
+      "reload": "Reload"
+    },
+    "tools": {
+      "read": "Looking something up",
+      "playbook": "Reading the method"
     }
   }
 }

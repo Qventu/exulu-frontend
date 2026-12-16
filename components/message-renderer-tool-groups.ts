@@ -42,6 +42,10 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   "tool-memory_forget",
   // The project link in its result must stay visible, not fold into a trace.
   "tool-create_project",
+  // The Sidekick's change cards: each call is its own consent (no batch
+  // approval) and its result carries a jump button that must stay visible.
+  "tool-sidekick_agent_create",
+  "tool-sidekick_agent_update",
 ] as const;
 
 const EXCLUDED = new Set<string>(GROUPING_EXCLUDED_TOOL_TYPES);
