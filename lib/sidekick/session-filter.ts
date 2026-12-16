@@ -22,18 +22,12 @@ export type SidekickConfigSlice =
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** The Sidekick's agent id when it is on and the id is a UUID, else null. */
-export function sidekickSessionAgentId(config: SidekickConfigSlice): string | null {
-  const sidekick = config?.sidekick;
-  if (sidekick?.enabled !== true) return null;
-  const id = sidekick.agentId;
-  return typeof id === "string" && UUID.test(id) ? id : null;
-}
-
 /** The filter entry that leaves the Sidekick's sessions out, or null for none. */
 export function excludeSidekickSessions(
   config: SidekickConfigSlice,
 ): { agent: { ne: string } } | null {
-  const id = sidekickSessionAgentId(config);
-  return id ? { agent: { ne: id } } : null;
+  const sidekick = config?.sidekick;
+  if (sidekick?.enabled !== true) return null;
+  const id = sidekick.agentId;
+  return typeof id === "string" && UUID.test(id) ? { agent: { ne: id } } : null;
 }

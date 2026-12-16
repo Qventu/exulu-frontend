@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 
-import { excludeSidekickSessions, sidekickSessionAgentId } from "./session-filter";
+import { excludeSidekickSessions } from "./session-filter";
 
 const ID = "51dec1c0-0000-4000-8000-000000000001";
 const on = (agentId: unknown) => ({ sidekick: { enabled: true, agentId } }) as never;
@@ -38,13 +38,5 @@ describe("excludeSidekickSessions", () => {
     ["a UUID without dashes", ID.replace(/-/g, "")],
   ])("a %s agent id adds no filter", (_label, agentId) => {
     expect(excludeSidekickSessions(on(agentId))).toBeNull();
-  });
-});
-
-describe("sidekickSessionAgentId", () => {
-  test("is the agent id only when the Sidekick is on and the id is a UUID", () => {
-    expect(sidekickSessionAgentId(on(ID))).toBe(ID);
-    expect(sidekickSessionAgentId(on("sidekick"))).toBeNull();
-    expect(sidekickSessionAgentId({ sidekick: { enabled: false, agentId: ID } } as never)).toBeNull();
   });
 });

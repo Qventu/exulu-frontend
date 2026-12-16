@@ -10,7 +10,9 @@
  * capability sheet shows the scoped keys under their tool's row.
  */
 
-export const SIDEKICK_UPDATE_TOOL = "tool-sidekick_agent_update";
+import { SIDEKICK_AGENT_UPDATE_PART } from "./tool-names";
+
+export const SIDEKICK_UPDATE_TOOL = SIDEKICK_AGENT_UPDATE_PART;
 
 const SCOPED_PREFIX = `${SIDEKICK_UPDATE_TOOL}:`;
 
