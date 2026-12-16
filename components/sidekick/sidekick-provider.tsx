@@ -20,7 +20,8 @@
  *   (`getDirtyActions`).
  * - `language` starts as the UI locale and is always in the context, so the
  *   first message already carries it; the start screen changes it with
- *   `setLanguage`.
+ *   `setLanguage`, and the choice is remembered per user (try/catch storage,
+ *   like `open` and the session).
  * - `onChanged` / `emitChanged`: a plain event bus for "the Sidekick changed
  *   this resource", so an open editor can reload.
  */
@@ -90,7 +91,11 @@ const openKey = (userKey: string) => `exulu.sidekick.open.${userKey}`;
 const sessionKey = (userKey: string) => `exulu.sidekick.session.${userKey}`;
 /** The user's last model choice for the Sidekick (sidekick-start.tsx). */
 export const modelKey = (userKey: string) => `exulu.sidekick.model.${userKey}`;
+/** The user's reply-language choice for the Sidekick (sidekick-start.tsx). */
+const languageKey = (userKey: string) => `exulu.sidekick.language.${userKey}`;
+/** The backend's caps on the context strings (ee/sidekick/context.ts). */
 const MAX_ROUTE = 500;
+const MAX_LABEL = 200;
 
 const ENTITY_TYPES: readonly string[] = [
   "agent",
@@ -240,7 +245,19 @@ export function SidekickProvider({
   );
 
   // --- language -------------------------------------------------------------
-  const [chosenLanguage, setLanguage] = React.useState<string | null>(null);
+  // Remembered per user like `open` and the session; without a choice it is
+  // the UI locale.
+  const [chosenLanguage, setChosenLanguage] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    setChosenLanguage(readStorage(languageKey(userKey)) || null);
+  }, [userKey]);
+  const setLanguage = React.useCallback(
+    (next: string) => {
+      setChosenLanguage(next);
+      writeStorage(languageKey(userKey), next || null);
+    },
+    [userKey],
+  );
   const language = chosenLanguage ?? locale;
 
   // --- the context sent with each message ----------------------------------
@@ -252,9 +269,14 @@ export function SidekickProvider({
       (ref): ref is { type: SidekickEntityType; id: string } =>
         isEntityType(ref.type),
     );
+    // The backend refuses a context whose strings exceed its caps, which
+    // would drop the whole screen context for one long agent name.
+    const shown = entity
+      ? { ...entity, ...(entity.label ? { label: entity.label.slice(0, MAX_LABEL) } : {}) }
+      : null;
     return {
       route: pathname.slice(0, MAX_ROUTE),
-      ...(entity ? { entity } : {}),
+      ...(shown ? { entity: shown } : {}),
       ...(known.length > 0 ? { dirty: known } : {}),
       language,
     };
@@ -306,6 +328,7 @@ export function SidekickProvider({
       getDirtyActions,
       getContext,
       language,
+      setLanguage,
       onChanged,
       emitChanged,
       eligible,

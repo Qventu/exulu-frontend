@@ -30,21 +30,22 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/agents/agent-7",
 }));
 
+const catalog = vi.hoisted(() => ({ loaded: true }));
 vi.mock("@apollo/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@apollo/client")>();
+  const data = {
+    litellmCatalog: [
+      { model_name: "claude-x", upstream_model: "anthropic/claude-x", tags: [] },
+      { model_name: "gemini-y", upstream_model: "vertex/gemini-y", tags: [] },
+    ],
+  };
   return {
     ...actual,
     useQuery: (query: unknown) =>
       query === GET_AGENT_LITELLM_CATALOG
-        ? {
-            data: {
-              litellmCatalog: [
-                { model_name: "claude-x", upstream_model: "anthropic/claude-x", tags: [] },
-                { model_name: "gemini-y", upstream_model: "vertex/gemini-y", tags: [] },
-              ],
-            },
-            loading: false,
-          }
+        ? catalog.loaded
+          ? { data, loading: false }
+          : { data: undefined, loading: true }
         : { data: undefined, loading: false },
   };
 });
@@ -116,6 +117,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  catalog.loaded = true;
 });
 
 describe("SidekickStart", () => {
@@ -160,6 +162,36 @@ describe("SidekickStart", () => {
     expect(live.current!.modelOverride).toBe("gemini-y");
     expect(live.current!.modelMissing).toBe(false);
     expect(modelTrigger().textContent).toContain("gemini-y");
+  });
+
+  test("a remembered model no longer in the list is dropped once the list loads", () => {
+    window.localStorage.setItem(MODEL_KEY, "retired-model");
+    catalog.loaded = false;
+    const view = show({ recommendedModel: "claude-x" });
+    // Before the list is there, the remembered choice stands.
+    expect(live.current!.modelOverride).toBe("retired-model");
+
+    catalog.loaded = true;
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <ConfigContext.Provider value={configWith("claude-x")}>
+          <SidekickProvider user={ADMIN}>
+            <Host modelRequired={false} messages={0} />
+          </SidekickProvider>
+        </ConfigContext.Provider>
+      </NextIntlClientProvider>,
+    );
+    expect(live.current!.modelOverride).toBeNull();
+    expect(window.localStorage.getItem(MODEL_KEY)).toBeNull();
+    expect(modelTrigger().textContent).toContain("claude-x");
+    expect(modelTrigger().textContent).toContain("Recommended");
+  });
+
+  test("a remembered model still in the list is kept once the list loads", () => {
+    window.localStorage.setItem(MODEL_KEY, "gemini-y");
+    show({ recommendedModel: "claude-x" });
+    expect(live.current!.modelOverride).toBe("gemini-y");
+    expect(window.localStorage.getItem(MODEL_KEY)).toBe("gemini-y");
   });
 
   test("a cleared choice is forgotten", () => {

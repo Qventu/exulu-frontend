@@ -18,15 +18,19 @@
  *   sending until a model is chosen.
  * - The user's last choice is remembered per user (localStorage, inside
  *   try/catch like the provider's other keys) and applied to every fresh
- *   controller, so a returning user is not asked again.
+ *   controller, so a returning user is not asked again. Once the model list
+ *   has loaded, a remembered model that is no longer in it is dropped and
+ *   forgotten, so it cannot keep overriding the recommended one.
  * - The language goes through the provider's `setLanguage`; it starts as the
  *   UI locale and is sent with every message either way.
  */
 
+import { useQuery } from "@apollo/client";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { AgentModelSelector } from "@/app/(application)/agents/components/agent-model-selector";
+import { GET_AGENT_LITELLM_CATALOG } from "@/app/(application)/agents/queries";
 import { CHAT_COLUMN } from "@/app/(application)/chat/components/chat-shell";
 import type { ChatSessionController } from "@/app/(application)/chat/hooks";
 import { ConfigContext } from "@/components/shell/config-context";
@@ -67,17 +71,41 @@ export function SidekickStart({
   // does not overwrite the stored choice with the fresh controller's null.
   const key = modelKey(userKey);
   const previousRef = React.useRef<string | null | undefined>(undefined);
+  // The remembered model applied to this controller, until the model list
+  // has confirmed it.
+  const unconfirmedRef = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (previousRef.current === undefined) {
       previousRef.current = modelOverride;
       const stored = readStorage(key);
-      if (stored && !modelOverride) setModelOverride(stored);
+      if (stored && !modelOverride) {
+        unconfirmedRef.current = stored;
+        setModelOverride(stored);
+      }
       return;
     }
     if (previousRef.current === modelOverride) return;
     previousRef.current = modelOverride;
     writeStorage(key, modelOverride);
   }, [key, modelOverride, setModelOverride]);
+
+  // The same list (and Apollo cache entry) the picker below shows.
+  const catalog = useQuery(GET_AGENT_LITELLM_CATALOG, {
+    fetchPolicy: "cache-and-network",
+  });
+  const catalogItems = catalog.data?.litellmCatalog as
+    | Array<{ model_name?: string | null }>
+    | undefined;
+  React.useEffect(() => {
+    const remembered = unconfirmedRef.current;
+    // Not applied to the controller yet (it lands on the next render).
+    if (!remembered || !Array.isArray(catalogItems) || !modelOverride) return;
+    unconfirmedRef.current = null;
+    if (modelOverride !== remembered) return; // already changed by the user
+    if (catalogItems.some((m) => m?.model_name === remembered)) return;
+    writeStorage(key, null);
+    setModelOverride(null);
+  }, [catalogItems, key, modelOverride, setModelOverride]);
 
   const modelId = React.useId();
   const languageId = React.useId();

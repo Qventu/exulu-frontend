@@ -18,8 +18,9 @@ import {
   useSidekickPage,
 } from "./sidekick-provider";
 
+const nav = vi.hoisted(() => ({ pathname: "/agents/agent-7" }));
 vi.mock("next/navigation", () => ({
-  usePathname: () => "/agents/agent-7",
+  usePathname: () => nav.pathname,
 }));
 
 const CONFIG = {
@@ -49,6 +50,7 @@ function Wrapper({
 
 afterEach(() => {
   cleanup();
+  nav.pathname = "/agents/agent-7";
   vi.restoreAllMocks();
   try {
     window.localStorage.clear();
@@ -89,6 +91,29 @@ describe("SidekickProvider", () => {
       route: "/agents/agent-7",
       language: "en",
     });
+  });
+
+  test("getContext() keeps the route and the label within the backend's caps", () => {
+    // Over the caps the backend drops the whole context, not just the field.
+    nav.pathname = `/agents/${"r".repeat(600)}`;
+    const label = "L".repeat(260);
+    function Page() {
+      useSidekickPage({ type: "agent", id: "agent-7", label });
+      return null;
+    }
+    const { result } = renderHook(() => useSidekick(), {
+      wrapper: ({ children }) => (
+        <Wrapper>
+          <Page />
+          {children}
+        </Wrapper>
+      ),
+    });
+    const context = result.current.getContext();
+    expect(context.route).toHaveLength(500);
+    expect(context.entity).toEqual({ type: "agent", id: "agent-7", label: "L".repeat(200) });
+    // The registered entity itself is untouched.
+    expect(result.current.entity?.label).toBe(label);
   });
 
   test("useSidekickPage sets the entity and clears it on unmount", () => {
@@ -203,6 +228,32 @@ describe("SidekickProvider", () => {
       route: "/agents/agent-7",
       language: "de",
     });
+  });
+
+  test("the language choice is remembered per user, and a blocked storage still lets it change", () => {
+    const first = renderHook(() => useSidekick(), { wrapper: Wrapper });
+    act(() => first.result.current.setLanguage("de"));
+    first.unmount();
+    expect(window.localStorage.getItem("exulu.sidekick.language.1")).toBe("de");
+
+    const again = renderHook(() => useSidekick(), { wrapper: Wrapper });
+    expect(again.result.current.language).toBe("de");
+    again.unmount();
+
+    const otherUser = { ...ADMIN, id: 2 };
+    const other = renderHook(() => useSidekick(), {
+      wrapper: ({ children }) => <Wrapper user={otherUser}>{children}</Wrapper>,
+    });
+    expect(other.result.current.language).toBe("en");
+    other.unmount();
+
+    vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
+      throw new Error("blocked");
+    });
+    const blocked = renderHook(() => useSidekick(), { wrapper: Wrapper });
+    expect(blocked.result.current.language).toBe("en");
+    act(() => blocked.result.current.setLanguage("fr"));
+    expect(blocked.result.current.language).toBe("fr");
   });
 
   test("emitChanged reaches an onChanged subscriber until it unsubscribes", () => {
