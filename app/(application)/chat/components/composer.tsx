@@ -111,6 +111,9 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
     catchingUp,
   } = controller;
   const contextBlocked = contextState === "blocked";
+  // The host requires a model (the Sidekick without a recommended one) and
+  // none is chosen yet: the three send gates below all refuse.
+  const modelMissing = !!controller.modelMissing;
   // One definition for "a turn is already running", consulted by all three
   // send gates below. `status` alone is not enough: while catching up on a
   // turn running elsewhere it reads "ready".
@@ -428,6 +431,12 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
       });
       return;
     }
+    if (modelMissing) {
+      toast.error(t("composer.modelMissingToastTitle"), {
+        description: t("composer.modelMissingToastDescription"),
+      });
+      return;
+    }
     // A second turn on a session that is already answering would interleave
     // with the first. Every send path funnels through here, so this is the
     // guarantee; the Enter key and the button below merely stop offering it.
@@ -469,7 +478,7 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
     if (autocomplete.onKeyDown(e)) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (!turnInFlight({ status, catchingUp }) && input?.trim()) {
+      if (!turnInFlight({ status, catchingUp }) && !modelMissing && input?.trim()) {
         void submit();
       }
     }
@@ -809,7 +818,8 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
                   !input?.trim() ||
                   recordingState !== "idle" ||
                   budgetExceeded ||
-                  contextBlocked
+                  contextBlocked ||
+                  modelMissing
                 }
                 aria-label={t("composer.send")}
               >

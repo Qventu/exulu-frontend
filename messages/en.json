@@ -1807,7 +1807,9 @@
       "suggestionsLabel": "Suggested follow-ups",
       "transcribing": "Transcribing",
       "transcriptionFailedDescription": "Please try again.",
-      "transcriptionFailedTitle": "Transcription failed"
+      "transcriptionFailedTitle": "Transcription failed",
+      "modelMissingToastTitle": "Choose a model first",
+      "modelMissingToastDescription": "Pick the model that should answer, then send your message."
     },
     "empty": {
       "greeting": "How can I help you today?"
@@ -7067,6 +7069,16 @@
     "loadFailedTitle": "The Sidekick couldn't be loaded",
     "loadFailedDescription": "Something went wrong while loading it. Please try again.",
     "retry": "Try again",
-    "newChat": "New chat"
+    "newChat": "New chat",
+    "startTitle": "Before you start",
+    "startDescription": "Choose the model that answers and the language the Sidekick replies in. You can change both at any time.",
+    "modelLabel": "Model",
+    "languageLabel": "Language",
+    "recommended": "Recommended",
+    "modelMissingHint": "Choose a model to start.",
+    "languages": {
+      "en": "English",
+      "de": "German"
+    }
   }
 }

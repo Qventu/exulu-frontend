@@ -69,10 +69,12 @@ import { EmptyState } from "@/components/primitives/empty-state";
 import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/primitives/loading";
 import { LG_QUERY, SidePanel } from "@/components/primitives/side-panel";
+import { ConfigContext } from "@/components/shell/config-context";
 import type { Agent } from "@/types/models/agent";
 import type { AgentSession } from "@/types/models/agent-session";
 
 import { useSidekickInternals } from "./sidekick-provider";
+import { renderSidekickStart } from "./sidekick-start";
 
 /** Stable identity: SessionScreenInner is memoized on its props. */
 const NO_MESSAGES: UIMessage[] = [];
@@ -244,7 +246,25 @@ function SidekickConversation({
 }) {
   const t = useTranslations("sidekick");
   const client = useApolloClient();
-  const { sessionId, setSessionId } = useSidekickInternals();
+  const { sessionId, setSessionId, getContext } = useSidekickInternals();
+  const config = React.useContext(ConfigContext);
+  // Without a recommended model the backend refuses a turn that names none
+  // (400 "Choose a model for the Sidekick."), so the composer waits for one.
+  const modelRequired = !config?.sidekick?.recommendedModel;
+
+  // --- the screen context sent with every message ------------------------------
+  // A stable function (SessionScreen is memoized, and a new one on every
+  // navigation would re-render the whole conversation) that reads the
+  // provider's latest getContext when the controller sends, never the one
+  // from when the panel mounted.
+  const getContextRef = React.useRef(getContext);
+  React.useEffect(() => {
+    getContextRef.current = getContext;
+  }, [getContext]);
+  const extraBody = React.useCallback(
+    () => ({ sidekickContext: getContextRef.current() }),
+    [],
+  );
 
   const [screen, setScreen] = React.useState<Screen>(PRISTINE);
   const shownId = screen.session?.id ?? screen.adoptedId;
@@ -433,6 +453,9 @@ function SidekickConversation({
             sessionPath={currentUrl}
             onController={handleController}
             compact
+            extraBody={extraBody}
+            modelRequired={modelRequired}
+            aboveComposer={renderSidekickStart}
           />
           {loadingId !== null ? (
             <div className="absolute inset-0 flex items-center justify-center bg-background/80">

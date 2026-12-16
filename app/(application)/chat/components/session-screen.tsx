@@ -108,6 +108,18 @@ export interface SessionScreenProps {
    *  initialSession is set. Forwarded to useChatSession (see its doc
    *  comment); the artifact panel is the only caller today. */
   project?: string | null;
+  /** Forwarded to useChatSession (see its doc comment): extra request body
+   *  fields, read at send time. Only the Sidekick panel passes it. */
+  extraBody?: () => Record<string, unknown>;
+  /** Forwarded to useChatSession (see its doc comment). */
+  modelRequired?: boolean;
+  /**
+   * Rendered in the column just above the composer, with this screen's
+   * controller (the one instance, single-instance rule). The Sidekick panel
+   * puts its model and language choice here. Pass a stable function: this
+   * component is memoized on its props.
+   */
+  aboveComposer?: (controller: ChatSessionController) => React.ReactNode;
 }
 
 export function SessionScreen(props: SessionScreenProps) {
@@ -142,6 +154,9 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
   onProgress,
   compact = false,
   project,
+  extraBody,
+  modelRequired,
+  aboveComposer,
 }: SessionScreenProps & { beginLazyCreate: () => () => void }) {
   const t = useTranslations("chat");
   const controller = useChatSession({
@@ -153,6 +168,8 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
     // See `compact` on SessionScreenProps.
     restoreFilesPanel: !compact,
     project,
+    extraBody,
+    modelRequired,
   });
 
   // Hands this instance to the host — see the doc comment on
@@ -237,6 +254,7 @@ const SessionScreenInner = React.memo(function SessionScreenInner({
             with the safe-area inset (V3) in BOTH its read-only-bar and
             editable modes, so this wrapper must not add it again (devices
             with a non-zero bottom inset would get it twice). */}
+        {aboveComposer?.(controller)}
         <div className="shrink-0">
           <Composer controller={controller} />
         </div>

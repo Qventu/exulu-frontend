@@ -1807,7 +1807,9 @@
       "suggestionsLabel": "Vorgeschlagene Anschlussfragen",
       "transcribing": "Wird transkribiert",
       "transcriptionFailedDescription": "Bitte versuche es erneut.",
-      "transcriptionFailedTitle": "Transkription fehlgeschlagen"
+      "transcriptionFailedTitle": "Transkription fehlgeschlagen",
+      "modelMissingToastTitle": "Wähle zuerst ein Modell",
+      "modelMissingToastDescription": "Wähle das Modell, das antworten soll, und sende dann deine Nachricht."
     },
     "empty": {
       "greeting": "Wie kann ich Ihnen heute helfen?"
@@ -7067,6 +7069,16 @@
     "loadFailedTitle": "Der Sidekick konnte nicht geladen werden",
     "loadFailedDescription": "Beim Laden ist etwas schiefgelaufen. Bitte versuchen Sie es erneut.",
     "retry": "Erneut versuchen",
-    "newChat": "Neuer Chat"
+    "newChat": "Neuer Chat",
+    "startTitle": "Bevor Sie beginnen",
+    "startDescription": "Wählen Sie das Modell, das antwortet, und die Sprache, in der der Sidekick antwortet. Beides können Sie jederzeit ändern.",
+    "modelLabel": "Modell",
+    "languageLabel": "Sprache",
+    "recommended": "Empfohlen",
+    "modelMissingHint": "Wählen Sie ein Modell, um zu beginnen.",
+    "languages": {
+      "en": "Englisch",
+      "de": "Deutsch"
+    }
   }
 }

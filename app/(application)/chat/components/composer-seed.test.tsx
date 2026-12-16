@@ -322,3 +322,36 @@ describe("Composer — session files for guests", () => {
     expect(screen.queryByLabelText(de.chat.attach.open)).toBeNull();
   });
 });
+
+// Lives here because this file owns the only Composer mount harness.
+describe("Composer — a required model (the Sidekick without a recommendation)", () => {
+  const sendButton = () => screen.getByRole("button", { name: de.chat.composer.send });
+  const type = (text: string) =>
+    fireEvent.change(screen.getByLabelText(inputAriaLabel), { target: { value: text } });
+
+  test("the send control stays disabled while the model is missing", () => {
+    const controller = baseController({ modelMissing: true });
+    show(controller);
+    type("Build me a support agent");
+    expect((sendButton() as HTMLButtonElement).disabled).toBe(true);
+
+    // Enter does not send either.
+    fireEvent.keyDown(screen.getByLabelText(inputAriaLabel), { key: "Enter" });
+    expect(controller.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  test("once a model is chosen the same text can be sent", () => {
+    const missing = baseController({ modelMissing: true });
+    const { rerender } = show(missing);
+    type("Build me a support agent");
+    expect((sendButton() as HTMLButtonElement).disabled).toBe(true);
+
+    const chosen = baseController({ modelMissing: false, modelOverride: "claude-x" });
+    rerender(
+      <Wrapper>
+        <Composer controller={chosen} guestMode />
+      </Wrapper>,
+    );
+    expect((sendButton() as HTMLButtonElement).disabled).toBe(false);
+  });
+});

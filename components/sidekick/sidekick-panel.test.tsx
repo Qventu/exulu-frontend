@@ -33,7 +33,8 @@ import { SidebarProvider } from "@/components/ui/sidebar";
 import enMessages from "@/messages/en.json";
 
 import { SidekickPanel } from "./sidekick-panel";
-import { SidekickProvider, useSidekick } from "./sidekick-provider";
+import { SidekickProvider, useSidekick, useSidekickPage } from "./sidekick-provider";
+import type { SidekickEntity } from "@/lib/sidekick/types";
 
 vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 // The rail's agent switcher pulls in the Lottie player, which throws under jsdom.
@@ -128,6 +129,11 @@ type StubMount = {
   messages: number;
   sessionPath: string;
   compact: boolean;
+  /** The latest props, as the screen received them. */
+  props: {
+    extraBody?: () => Record<string, unknown>;
+    modelRequired?: boolean;
+  };
   /** Stand-in for the lazy create: give the controller a session. */
   create: (id: string) => void;
 };
@@ -143,16 +149,29 @@ vi.mock("@/app/(application)/chat/components/session-screen", async () => {
     sessionPath?: (id: string) => string;
     onController?: (controller: unknown) => void;
     compact?: boolean;
+    extraBody?: () => Record<string, unknown>;
+    modelRequired?: boolean;
+    aboveComposer?: (controller: never) => React.ReactNode;
   };
   const Inner = (props: Props) => {
     const [, rerender] = React.useState(0);
+    const propsRef = React.useRef(props);
     const [state] = React.useState(() => {
-      const controller = { session: props.initialSession, status: "ready" };
+      const controller = {
+        session: props.initialSession,
+        status: "ready",
+        messages: [],
+        modelOverride: null,
+        setModelOverride: () => {},
+      };
       const record: StubMount = {
         initialSessionId: props.initialSession?.id ?? null,
         messages: props.initialMessages.length,
         sessionPath: props.sessionPath?.("created-1") ?? "(none)",
         compact: !!props.compact,
+        get props() {
+          return propsRef.current;
+        },
         create: (id: string) => {
           controller.session = { id };
           rerender((n) => n + 1);
@@ -162,13 +181,16 @@ vi.mock("@/app/(application)/chat/components/session-screen", async () => {
       return { controller, record };
     });
     React.useEffect(() => {
+      propsRef.current = props;
       props.onController?.(state.controller);
     });
     return (
       <div
         data-testid="session-screen"
         data-initial-session={props.initialSession?.id ?? "(none)"}
-      />
+      >
+        {props.aboveComposer?.(state.controller as never)}
+      </div>
     );
   };
   return {
@@ -201,7 +223,13 @@ function Probe() {
   return null;
 }
 
-function App({ config = CONFIG }: { config?: ConfigContextType }) {
+function App({
+  config = CONFIG,
+  children,
+}: {
+  config?: ConfigContextType;
+  children?: React.ReactNode;
+}) {
   return (
     <LanguageProvider initialLocale="en" initialMessages={enMessages}>
       <ConfigContext.Provider value={config}>
@@ -211,6 +239,7 @@ function App({ config = CONFIG }: { config?: ConfigContextType }) {
               <TopBar user={ADMIN} />
               <SidekickPanel />
               <Probe />
+              {children}
             </SidebarProvider>
           </SidekickProvider>
         </UserContext.Provider>
@@ -446,5 +475,61 @@ describe("Sidekick panel", () => {
     expect(router.push).not.toHaveBeenCalled();
     expect(probe.current!.sessionId).toBeNull();
     expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("(none)");
+  });
+});
+
+describe("Sidekick panel — start and screen context", () => {
+  test("shows the model and language choice in the conversation", () => {
+    render(<App />);
+    fireEvent.click(sidekickButton()!);
+    expect(screen.getByRole("heading", { name: "Before you start" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Model" })).toBeTruthy();
+    expect(screen.getByRole("combobox", { name: "Language" })).toBeTruthy();
+  });
+
+  test("requires a model only when the instance recommends none", () => {
+    const { unmount } = render(<App />);
+    fireEvent.click(sidekickButton()!);
+    expect(mounts.list.at(-1)!.props.modelRequired).toBe(true);
+    unmount();
+
+    const recommended = {
+      ...CONFIG,
+      sidekick: { enabled: true, recommendedModel: "claude-x", agentId: SIDEKICK_ID },
+    } as unknown as ConfigContextType;
+    render(<App config={recommended} />);
+    expect(mounts.list.at(-1)!.props.modelRequired).toBe(false);
+  });
+
+  test("extraBody sends the screen as it is at send time, not as it was at mount", () => {
+    function Page({ entity }: { entity: SidekickEntity }) {
+      useSidekickPage(entity);
+      return null;
+    }
+    const first: SidekickEntity = { type: "agent", id: "agent-7", label: "Support" };
+    const second: SidekickEntity = { type: "skill", id: "skill-3", label: "Invoices" };
+    const view = render(
+      <App>
+        <Page entity={first} />
+      </App>,
+    );
+    fireEvent.click(sidekickButton()!);
+    const screenProps = () => mounts.list.at(-1)!.props;
+    const extraBody = screenProps().extraBody!;
+    expect(extraBody()).toEqual({
+      sidekickContext: { route: "/agents/agent-7", entity: first, language: "en" },
+    });
+
+    view.rerender(
+      <App>
+        <Page entity={second} />
+      </App>,
+    );
+    // The same function the screen got at mount (stable: SessionScreen is
+    // memoized), now reporting the new screen.
+    expect(screenProps().extraBody).toBe(extraBody);
+    expect(extraBody()).toEqual({
+      sidekickContext: { route: "/agents/agent-7", entity: second, language: "en" },
+    });
   });
 });

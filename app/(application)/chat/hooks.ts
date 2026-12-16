@@ -150,6 +150,20 @@ export interface UseChatSessionArgs {
    * trusts the id it is given, as the project page's new-session dialog does.
    */
   project?: string | null;
+  /**
+   * Extra fields for the body of every request this controller sends. Read
+   * at send time (through a ref), never captured at mount, so a host whose
+   * fields change while the screen stays mounted always sends the current
+   * ones. The Sidekick panel passes `() => ({ sidekickContext })`; every
+   * other host leaves it out and sends exactly what it sent before.
+   */
+  extraBody?: () => Record<string, unknown>;
+  /**
+   * The backend has no model of its own to fall back on for this agent (the
+   * Sidekick without a recommended model): until a model override is chosen
+   * the controller reports `modelMissing` and the composer does not send.
+   */
+  modelRequired?: boolean;
 }
 
 /**
@@ -189,6 +203,9 @@ export interface ChatSessionController {
   // per-request model override (item 26)
   modelOverride: string | null;
   setModelOverride: (modelId: string | null) => void;
+  /** `modelRequired` was given and no override is chosen yet: sending waits.
+   *  Optional so hosts that build their own controller can leave it out. */
+  modelMissing?: boolean;
   // capability toggles (items 69–71)
   disabledTools: string[];
   toggleTool: (id: string) => void;
@@ -391,6 +408,8 @@ export function useChatSession({
   sessionPath = (id: string) => `/chat/${agent.id}/${id}`,
   restoreFilesPanel = true,
   project = null,
+  extraBody,
+  modelRequired = false,
 }: UseChatSessionArgs): ChatSessionController {
   const t = useTranslations("chat");
   const configContext = React.useContext(ConfigContext);
@@ -439,6 +458,15 @@ export function useChatSession({
     },
     [agent.model],
   );
+  const modelMissing = modelRequired && !modelOverride;
+
+  // --- host-supplied body fields ----------------------------------------------
+  // The transport below is built once, on the first render, so it reaches the
+  // host's latest function through this ref.
+  const extraBodyRef = React.useRef(extraBody);
+  React.useEffect(() => {
+    extraBodyRef.current = extraBody;
+  }, [extraBody]);
 
   // --- capability toggles (items 69–71) --------------------------------------
   const [disabledTools, setDisabledTools] = React.useState<string[]>([]);
@@ -584,8 +612,16 @@ export function useChatSession({
       }
       setErrorRaw(err?.message || null);
       try {
-        const { message } = JSON.parse(err?.message);
-        setError(message);
+        // A JSON error body names its text `message`, or `detail` for a
+        // route refusal (403/400) — e.g. the Sidekick's "Choose a model".
+        const parsed = JSON.parse(err?.message);
+        const text =
+          typeof parsed?.message === "string"
+            ? parsed.message
+            : typeof parsed?.detail === "string"
+              ? parsed.detail
+              : null;
+        setError(text || err?.message || t("errors.unexpected"));
       } catch {
         setError(err?.message || t("errors.unexpected"));
       }
@@ -614,6 +650,13 @@ export function useChatSession({
             const override = modelOverrideRef.current;
             return {
               body: {
+                // The host's fields first, so they can never replace the
+                // ones below. Merged here and only here: this callback runs
+                // for every request (sendUserMessage, sendQuestionAnswer,
+                // regenerate and the automatic resend after an approval
+                // answer), and calling the host's function now is what makes
+                // it current at send time.
+                ...(extraBodyRef.current?.() ?? {}),
                 // Every request the transport makes passes through here —
                 // including the automatic re-submit after an approval answer,
                 // which carries no body of its own. Reading the pre-approval
@@ -1563,6 +1606,7 @@ export function useChatSession({
     maxInputLength,
     modelOverride,
     setModelOverride,
+    modelMissing,
     disabledTools,
     toggleTool,
     enableAll,

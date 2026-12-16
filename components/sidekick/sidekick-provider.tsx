@@ -16,8 +16,9 @@
  * - Screens say what they show with `useSidekickPage` and what has unsaved
  *   edits with `useSidekickDirty`; `getContext()` turns that into the
  *   `sidekickContext` the backend expects.
- * - `language` defaults to the UI locale but only goes into the context once
- *   it was chosen with `setLanguage` (the start screen does that).
+ * - `language` starts as the UI locale and is always in the context, so the
+ *   first message already carries it; the start screen changes it with
+ *   `setLanguage`.
  * - `onChanged` / `emitChanged`: a plain event bus for "the Sidekick changed
  *   this resource", so an open editor can reload.
  */
@@ -59,6 +60,8 @@ export interface SidekickApi {
 interface SidekickInternals {
   /** Eligible before the agent lookup: licence, user, agent id. */
   eligible: boolean;
+  /** Scopes per-user storage keys ("anonymous" without a user). */
+  userKey: string;
   /** The panel host reports an agent query that came back empty. */
   setAgentMissing(missing: boolean): void;
   registerEntity(entity: SidekickEntity): () => void;
@@ -71,6 +74,8 @@ type SidekickContextValue = SidekickApi & SidekickInternals;
 // conversation for the next person who signs in.
 const openKey = (userKey: string) => `exulu.sidekick.open.${userKey}`;
 const sessionKey = (userKey: string) => `exulu.sidekick.session.${userKey}`;
+/** The user's last model choice for the Sidekick (sidekick-start.tsx). */
+export const modelKey = (userKey: string) => `exulu.sidekick.model.${userKey}`;
 const MAX_ROUTE = 500;
 
 const ENTITY_TYPES: readonly string[] = [
@@ -84,7 +89,7 @@ const ENTITY_TYPES: readonly string[] = [
 const isEntityType = (type: string): type is SidekickEntityType =>
   ENTITY_TYPES.includes(type);
 
-function readStorage(key: string): string | null {
+export function readStorage(key: string): string | null {
   try {
     return window.localStorage.getItem(key);
   } catch {
@@ -92,7 +97,7 @@ function readStorage(key: string): string | null {
   }
 }
 
-function writeStorage(key: string, value: string | null) {
+export function writeStorage(key: string, value: string | null) {
   try {
     if (value === null) window.localStorage.removeItem(key);
     else window.localStorage.setItem(key, value);
@@ -119,6 +124,7 @@ const INERT: SidekickContextValue = {
   onChanged: () => noop,
   emitChanged: noop,
   eligible: false,
+  userKey: "anonymous",
   setAgentMissing: noop,
   registerEntity: () => noop,
   registerDirty: () => noop,
@@ -228,9 +234,9 @@ export function SidekickProvider({
       route: pathname.slice(0, MAX_ROUTE),
       ...(entity ? { entity } : {}),
       ...(known.length > 0 ? { dirty: known } : {}),
-      ...(chosenLanguage ? { language: chosenLanguage } : {}),
+      language,
     };
-  }, [pathname, entity, dirty, chosenLanguage]);
+  }, [pathname, entity, dirty, language]);
 
   // --- change events ----------------------------------------------------------
   const listeners = React.useRef(new Set<(ref: SidekickRef) => void>());
@@ -260,6 +266,7 @@ export function SidekickProvider({
       onChanged,
       emitChanged,
       eligible,
+      userKey,
       setAgentMissing,
       registerEntity,
       registerDirty,
@@ -278,6 +285,7 @@ export function SidekickProvider({
       onChanged,
       emitChanged,
       eligible,
+      userKey,
       registerEntity,
       registerDirty,
     ],

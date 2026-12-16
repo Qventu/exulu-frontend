@@ -55,6 +55,13 @@ export interface AgentModelSelectorProps {
   triggerId?: string;
   /** Not operable (mouse or keyboard); the value is still shown. */
   disabled?: boolean;
+  /**
+   * One entry to mark with `recommendedLabel`, in the list and in the
+   * trigger while it is the value (the Sidekick's instance recommendation).
+   * Marking only: it does not select anything.
+   */
+  recommendedId?: string | null;
+  recommendedLabel?: string;
 }
 
 // Radix Select cannot carry "" as an item value, so "none" travels as this.
@@ -69,6 +76,8 @@ export function AgentModelSelector({
   staleTone = "destructive",
   triggerId,
   disabled = false,
+  recommendedId,
+  recommendedLabel,
 }: AgentModelSelectorProps) {
   const staleText = staleTone === "warning" ? "text-warning" : "text-destructive";
 
@@ -146,6 +155,12 @@ export function AgentModelSelector({
         : t("staleLabel", { value: m.id })
       : m.label;
   const selected = optionsWithStale.find((m) => m.id === value);
+  const recommendedTag = (m: ModelOption) =>
+    recommendedLabel && recommendedId && m.id === recommendedId && !m.stale ? (
+      <span className="shrink-0 text-xs text-muted-foreground">
+        {recommendedLabel}
+      </span>
+    ) : null;
   const showNone = noneLabel !== undefined && !value;
 
   const filtered = optionsWithStale.filter((m) =>
@@ -185,6 +200,7 @@ export function AgentModelSelector({
               <span className={selected.stale ? staleText : undefined}>
                 {labelOf(selected)}
               </span>
+              {recommendedTag(selected)}
             </span>
           ) : null}
         </SelectValue>
@@ -223,6 +239,7 @@ export function AgentModelSelector({
                 <span className={m.stale ? staleText : "uppercase"}>
                   {labelOf(m)}
                 </span>
+                {recommendedTag(m)}
                 {/* Show a badge for each tag */}
                 {m.tags?.map((tag) => (
                   <Badge key={tag} variant="secondary">

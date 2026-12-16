@@ -82,9 +82,13 @@ describe("SidekickProvider", () => {
     expect(b.current.available).toBe(false);
   });
 
-  test("getContext() is the route alone when nothing is registered", () => {
+  test("getContext() is the route and the UI language when nothing is registered", () => {
     const { result } = renderHook(() => useSidekick(), { wrapper: Wrapper });
-    expect(result.current.getContext()).toEqual({ route: "/agents/agent-7" });
+    // The language is there from the start, so the first message carries it.
+    expect(result.current.getContext()).toEqual({
+      route: "/agents/agent-7",
+      language: "en",
+    });
   });
 
   test("useSidekickPage sets the entity and clears it on unmount", () => {
@@ -121,6 +125,7 @@ describe("SidekickProvider", () => {
     expect(JSON.parse(screen.getByTestId("context").textContent!)).toEqual({
       route: "/agents/agent-7",
       entity,
+      language: "en",
     });
 
     view.rerender(
@@ -165,6 +170,7 @@ describe("SidekickProvider", () => {
     expect(JSON.parse(screen.getByTestId("context").textContent!)).toEqual({
       route: "/agents/agent-7",
       dirty: [{ type: "agent", id: "agent-7" }],
+      language: "en",
     });
 
     view.rerender(
@@ -188,9 +194,8 @@ describe("SidekickProvider", () => {
     expect(dirty()).toEqual([]);
   });
 
-  test("a language set on purpose goes into the context", () => {
+  test("a language chosen with setLanguage replaces the UI locale in the context", () => {
     const { result } = renderHook(() => useSidekick(), { wrapper: Wrapper });
-    // Defaults to the UI locale, but is not sent until chosen.
     expect(result.current.language).toBe("en");
     act(() => result.current.setLanguage("de"));
     expect(result.current.language).toBe("de");
