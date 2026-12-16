@@ -41,6 +41,7 @@
   --route-green: #75d2b2;
   --trail-wash: #2a4141;
 }
+.imp-journey a.primary,
 .imp-journey button,
 .imp-journey select {
   font-weight: 500;
@@ -69,13 +70,13 @@
   outline: 2px solid var(--brand);
   outline-offset: 3px;
 }
-.imp-journey button.primary {
+.imp-journey .primary {
   color: var(--reverse);
   background: var(--action);
   border-color: transparent;
   padding-inline: 16px;
 }
-.imp-journey button.primary:hover {
+.imp-journey .primary:hover {
   background: color-mix(in srgb, var(--action), var(--ink) 15%);
 }
 .imp-journey .text {
@@ -162,6 +163,18 @@
 }
 .imp-journey .journey-controls {
   gap: 24px;
+}
+.imp-journey .journey-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--muted);
+  margin-top: 5px;
+}
+.imp-journey .journey-progress span:first-child {
+  color: var(--brand);
+  font-weight: 600;
 }
 .imp-journey .step-controls {
   gap: 12px;
@@ -339,7 +352,7 @@
   line-height: 1.18;
   letter-spacing: -0.047em;
 }
-.imp-journey .stop[aria-pressed="true"] .pin {
+.imp-journey .stop[aria-current="step"] .pin {
   background: #143341;
   border-color: #ffd14e;
   box-shadow: 0 0 0 5px #fff4b644;
