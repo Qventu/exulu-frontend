@@ -43,7 +43,6 @@ import { useApolloClient, useQuery, type ApolloClient } from "@apollo/client";
 import type { UIMessage } from "ai";
 import { useTranslations } from "next-intl";
 import * as React from "react";
-import { toast } from "sonner";
 
 // Reaching into the chat feature on purpose, as agent-panel.tsx does: the
 // chat surface itself (shell context, history rail, session screen) and its
@@ -67,6 +66,7 @@ import {
   GET_AGENT_SESSION_BY_ID,
 } from "@/app/(application)/chat/queries";
 import { EmptyState } from "@/components/primitives/empty-state";
+import { Button } from "@/components/ui/button";
 import { Loading } from "@/components/primitives/loading";
 import { LG_QUERY, SidePanel } from "@/components/primitives/side-panel";
 import type { Agent } from "@/types/models/agent";
@@ -111,7 +111,10 @@ const currentUrl = () =>
 /**
  * The session row and its first 50 messages — the same queries and the same
  * shape as chat/[agent]/[session]/page.tsx, client-side. Null when the row is
- * not there for this user (deleted, or not theirs).
+ * not there for this user (deleted, or not theirs). Throws on a failed load:
+ * the client runs with `errorPolicy: "all"`, so a GraphQL error arrives as
+ * `errors` beside null data, and reading that as "no messages" would open the
+ * conversation empty with no notice.
  */
 async function loadSession(
   client: ApolloClient<object>,
@@ -129,6 +132,11 @@ async function loadSession(
       },
     }),
   ]);
+  for (const result of [sessionResult, messagesResult]) {
+    if (result.error || (result.errors && result.errors.length > 0)) {
+      throw result.error ?? new Error(result.errors![0].message);
+    }
+  }
   const session = (sessionResult.data?.agent_sessionById ?? null) as
     | AgentSession
     | null;
@@ -151,7 +159,10 @@ export function SidekickPanel() {
   });
   const agent = (agentQuery.data?.agentById ?? null) as Agent | null;
   const settled = eligible && !agentQuery.loading && agentQuery.called;
-  const missing = settled && !agent;
+  // An error is not an answer: a transient failure keeps the button, and the
+  // next open retries (AgentLookupFailed). Only an empty result hides it.
+  const failed = settled && !agent && !!agentQuery.error;
+  const missing = settled && !agent && !agentQuery.error;
 
   React.useEffect(() => {
     setAgentMissing(missing);
@@ -183,7 +194,9 @@ export function SidekickPanel() {
           maxWidth={PANEL_MAX}
           mobileSize="full"
         >
-          {missing ? (
+          {failed ? (
+            <AgentLookupFailed retry={() => void agentQuery.refetch()} />
+          ) : missing ? (
             <div className="flex h-full items-center justify-center p-4">
               <EmptyState
                 variant="quiet"
@@ -198,6 +211,26 @@ export function SidekickPanel() {
           )}
         </SidePanel>
       )}
+    </div>
+  );
+}
+
+/** Mounted on each open while the agent lookup has failed: retries once on
+ *  mount, and offers a manual retry. */
+function AgentLookupFailed({ retry }: { retry: () => void }) {
+  const t = useTranslations("sidekick");
+  const retryRef = React.useRef(retry);
+  React.useEffect(() => {
+    retryRef.current();
+  }, []);
+  return (
+    <div className="flex h-full items-center justify-center p-4">
+      <EmptyState
+        variant="error"
+        title={t("loadFailedTitle")}
+        description={t("loadFailedDescription")}
+        action={{ label: t("retry"), onClick: retry }}
+      />
     </div>
   );
 }
@@ -250,8 +283,13 @@ function SidekickConversation({
   // --- following the provider's sessionId ----------------------------------
   const requestRef = React.useRef(0);
   const [loadingId, setLoadingId] = React.useState<string | null>(null);
+  // The id whose load failed. The effect leaves it alone until the user
+  // retries, and the stored id is kept: a network blip must not forget the
+  // conversation.
+  const [failedId, setFailedId] = React.useState<string | null>(null);
   React.useEffect(() => {
     if (sessionId === shownId) return;
+    if (sessionId !== null && sessionId === failedId) return;
     const request = ++requestRef.current;
     if (sessionId === null) {
       // Cleared from outside the panel's own New chat (which resets the
@@ -282,12 +320,10 @@ function SidekickConversation({
         if (request !== requestRef.current) return;
         setLoadingId(null);
         console.error("[sidekick] session load failed", error);
-        toast.error(t("sessionLoadFailed"));
-        // Back to what is on screen; the stored id is not thrown away for a
-        // network blip.
-        setSessionId(shownId);
+        setFailedId(sessionId);
       });
-  }, [sessionId, shownId, client, agent.id, setSessionId, t]);
+  }, [sessionId, shownId, failedId, client, agent.id, setSessionId]);
+  const loadFailed = sessionId !== null && sessionId === failedId;
 
   // --- the alternate ChatShellContext --------------------------------------
   const [historySheetOpen, setHistorySheetOpen] = React.useState(false);
@@ -306,6 +342,7 @@ function SidekickConversation({
     setHistorySheetOpen(false);
     requestRef.current += 1;
     setLoadingId(null);
+    setFailedId(null);
     setScreen((current) => ({ ...PRISTINE, nonce: current.nonce + 1 }));
     setSessionId(null);
   }, [setSessionId]);
@@ -333,6 +370,9 @@ function SidekickConversation({
       newChatNonce: screen.nonce,
       startNewChat,
       hostShowsAgentName: true,
+      // A Sidekick session has no URL of its own: the address bar is the
+      // host page's. Collaborators reach it through their own panel history.
+      hideShareLink: true,
       beginLazyCreate,
       selectSession,
     }),
@@ -397,6 +437,23 @@ function SidekickConversation({
           {loadingId !== null ? (
             <div className="absolute inset-0 flex items-center justify-center bg-background/80">
               <Loading className="size-5" />
+            </div>
+          ) : loadFailed ? (
+            <div
+              role="alert"
+              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/95 p-4 text-center"
+            >
+              <p className="text-sm text-muted-foreground">
+                {t("sessionLoadFailed")}
+              </p>
+              <div className="flex gap-2">
+                <Button type="button" size="sm" onClick={() => setFailedId(null)}>
+                  {t("retry")}
+                </Button>
+                <Button type="button" size="sm" variant="outline" onClick={startNewChat}>
+                  {t("newChat")}
+                </Button>
+              </div>
             </div>
           ) : null}
         </div>

@@ -7063,6 +7063,10 @@
     "close": "Sidekick schließen",
     "unavailableTitle": "Der Sidekick ist nicht verfügbar",
     "unavailableDescription": "Er konnte für Ihr Konto nicht geladen werden. Bitte versuchen Sie es später erneut oder wenden Sie sich an Ihre Administration.",
-    "sessionLoadFailed": "Diese Sidekick-Unterhaltung konnte nicht geöffnet werden."
+    "sessionLoadFailed": "Diese Sidekick-Unterhaltung konnte nicht geöffnet werden.",
+    "loadFailedTitle": "Der Sidekick konnte nicht geladen werden",
+    "loadFailedDescription": "Beim Laden ist etwas schiefgelaufen. Bitte versuchen Sie es erneut.",
+    "retry": "Erneut versuchen",
+    "newChat": "Neuer Chat"
   }
 }

@@ -228,6 +228,25 @@ describe("SidekickProvider", () => {
     expect(second.result.current.sessionId).toBe("session-1");
   });
 
+  test("the stored state belongs to one user, not the browser", () => {
+    const first = renderHook(() => useSidekick(), { wrapper: Wrapper });
+    act(() => {
+      first.result.current.setOpen(true);
+      first.result.current.setSessionId("session-of-user-1");
+    });
+    first.unmount();
+    expect(window.localStorage.getItem("exulu.sidekick.session.1")).toBe(
+      "session-of-user-1",
+    );
+
+    const otherUser = { ...ADMIN, id: 2 };
+    const second = renderHook(() => useSidekick(), {
+      wrapper: ({ children }) => <Wrapper user={otherUser}>{children}</Wrapper>,
+    });
+    expect(second.result.current.open).toBe(false);
+    expect(second.result.current.sessionId).toBeNull();
+  });
+
   test("a throwing localStorage does not break render", () => {
     vi.spyOn(window, "localStorage", "get").mockImplementation(() => {
       throw new Error("blocked");

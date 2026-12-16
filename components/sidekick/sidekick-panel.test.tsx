@@ -62,6 +62,9 @@ const sessionRow = (id: string, title: string, agent = SIDEKICK_ID) => ({
 const backend = vi.hoisted(() => ({
   /** What `agentById` returns; null = the agent query comes back empty. */
   agent: null as unknown,
+  /** Set = the agent lookup failed (network/GraphQL), rather than came back empty. */
+  agentError: null as null | Error,
+  refetch: vi.fn(),
   sessions: {} as Record<string, unknown>,
   query: vi.fn(),
 }));
@@ -73,7 +76,21 @@ vi.mock("@apollo/client", async (importOriginal) => {
     useQuery: (query: unknown, options?: { skip?: boolean }) => {
       if (query === GET_AGENT_BY_ID) {
         if (options?.skip) return { data: undefined, loading: false, called: false };
-        return { data: { agentById: backend.agent }, loading: false, called: true };
+        if (backend.agentError) {
+          return {
+            data: undefined,
+            loading: false,
+            called: true,
+            error: backend.agentError,
+            refetch: backend.refetch,
+          };
+        }
+        return {
+          data: { agentById: backend.agent },
+          loading: false,
+          called: true,
+          refetch: backend.refetch,
+        };
       }
       return { data: undefined, loading: false, called: true, refetch: vi.fn() };
     },
@@ -207,6 +224,8 @@ const sidekickButton = () =>
 
 beforeEach(() => {
   backend.agent = AGENT;
+  backend.agentError = null;
+  backend.refetch.mockReset();
   backend.sessions = {};
   backend.query.mockReset();
   backend.query.mockImplementation(
@@ -246,6 +265,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   window.localStorage.clear();
+  vi.restoreAllMocks();
 });
 
 describe("Sidekick button", () => {
@@ -262,6 +282,27 @@ describe("Sidekick button", () => {
     backend.agent = null;
     render(<App />);
     expect(sidekickButton()).toBeNull();
+  });
+
+  test("stays after a failed agent lookup, and the next open retries it", () => {
+    backend.agentError = new Error("Failed to fetch");
+    render(<App />);
+    const button = sidekickButton();
+    expect(button).not.toBeNull();
+    expect(backend.refetch).not.toHaveBeenCalled();
+
+    fireEvent.click(button!);
+    expect(backend.refetch).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("The Sidekick couldn't be loaded")).toBeTruthy();
+    expect(screen.queryByText("The Sidekick isn't available")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(backend.refetch).toHaveBeenCalledTimes(2);
+
+    // Closed and opened again: one more automatic retry.
+    fireEvent.click(sidekickButton()!);
+    fireEvent.click(sidekickButton()!);
+    expect(backend.refetch).toHaveBeenCalledTimes(3);
   });
 
   test("is present when available, and opens and closes the panel", () => {
@@ -294,7 +335,7 @@ describe("Sidekick panel", () => {
 
   test("a restored open panel with no agent says it is not available", () => {
     backend.agent = null;
-    window.localStorage.setItem("exulu.sidekick.open", "true");
+    window.localStorage.setItem("exulu.sidekick.open.1", "true");
     render(<App />);
     expect(screen.getByText("The Sidekick isn't available")).toBeTruthy();
     expect(screen.queryByTestId("session-screen")).toBeNull();
@@ -334,23 +375,66 @@ describe("Sidekick panel", () => {
     expect(backend.query).not.toHaveBeenCalled();
     // Same screen: no remount mid-stream.
     expect(mounts.list).toHaveLength(1);
-    expect(window.localStorage.getItem("exulu.sidekick.session")).toBe("created-1");
+    expect(window.localStorage.getItem("exulu.sidekick.session.1")).toBe("created-1");
   });
 
   test("a stored session that is gone, or not the Sidekick's, starts fresh", async () => {
     backend.sessions["other"] = sessionRow("other", "Someone else's agent", "agent-x");
-    window.localStorage.setItem("exulu.sidekick.open", "true");
-    window.localStorage.setItem("exulu.sidekick.session", "other");
+    window.localStorage.setItem("exulu.sidekick.open.1", "true");
+    window.localStorage.setItem("exulu.sidekick.session.1", "other");
     render(<App />);
     await waitFor(() => expect(probe.current!.sessionId).toBeNull());
     expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("(none)");
   });
 
+  test("a failed load keeps the stored session and offers a retry", async () => {
+    backend.sessions["s-2"] = sessionRow("s-2", "Build a support agent");
+    const realQuery = backend.query.getMockImplementation()!;
+    backend.query.mockImplementation(async () => {
+      throw new Error("Failed to fetch");
+    });
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    window.localStorage.setItem("exulu.sidekick.open.1", "true");
+    window.localStorage.setItem("exulu.sidekick.session.1", "s-2");
+    render(<App />);
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByText("This Sidekick conversation couldn't be opened.")).toBeTruthy();
+    expect(probe.current!.sessionId).toBe("s-2");
+    expect(window.localStorage.getItem("exulu.sidekick.session.1")).toBe("s-2");
+    expect(consoleError).toHaveBeenCalled();
+
+    backend.query.mockImplementation(realQuery);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("s-2"),
+    );
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  test("a GraphQL error on the messages is a failed load, not an empty conversation", async () => {
+    backend.sessions["s-2"] = sessionRow("s-2", "Build a support agent");
+    backend.query.mockImplementation(
+      async ({ variables }: { variables: { id?: string } }) =>
+        variables.id !== undefined
+          ? { data: { agent_sessionById: backend.sessions[variables.id] } }
+          : { data: null, errors: [{ message: "messages resolver failed" }] },
+    );
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    window.localStorage.setItem("exulu.sidekick.open.1", "true");
+    window.localStorage.setItem("exulu.sidekick.session.1", "s-2");
+    render(<App />);
+
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("(none)");
+    expect(probe.current!.sessionId).toBe("s-2");
+  });
+
   test("New chat resets the panel without navigating", async () => {
     RAIL_SESSIONS.list = [sessionRow("s-2", "Build a support agent")];
     backend.sessions["s-2"] = sessionRow("s-2", "Build a support agent");
-    window.localStorage.setItem("exulu.sidekick.open", "true");
-    window.localStorage.setItem("exulu.sidekick.session", "s-2");
+    window.localStorage.setItem("exulu.sidekick.open.1", "true");
+    window.localStorage.setItem("exulu.sidekick.session.1", "s-2");
     render(<App />);
     await waitFor(() =>
       expect(screen.getByTestId("session-screen").getAttribute("data-initial-session")).toBe("s-2"),

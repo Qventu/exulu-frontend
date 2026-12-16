@@ -96,6 +96,13 @@ export interface ChatShellContextValue {
    * every URL-driven host, whose behaviour is unchanged.
    */
   selectSession?: (sessionId: string) => void;
+  /**
+   * The host's sessions have no URL of their own (the Sidekick panel: the
+   * address bar shows whatever page the user is on), so SharePopover drops
+   * its copy-link control and keeps only the access-rights editor. Omitted =
+   * the link is shown, as before.
+   */
+  hideShareLink?: boolean;
 }
 
 // Exported so an alternate provider (e.g. the public guest shell) can supply

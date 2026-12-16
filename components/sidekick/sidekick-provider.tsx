@@ -67,8 +67,10 @@ interface SidekickInternals {
 
 type SidekickContextValue = SidekickApi & SidekickInternals;
 
-const OPEN_KEY = "exulu.sidekick.open";
-const SESSION_KEY = "exulu.sidekick.session";
+// Scoped by user id: a shared browser must not reopen one user's Sidekick
+// conversation for the next person who signs in.
+const openKey = (userKey: string) => `exulu.sidekick.open.${userKey}`;
+const sessionKey = (userKey: string) => `exulu.sidekick.session.${userKey}`;
 const MAX_ROUTE = 500;
 
 const ENTITY_TYPES: readonly string[] = [
@@ -140,23 +142,29 @@ export function SidekickProvider({
   const [agentMissing, setAgentMissing] = React.useState(false);
   const available = eligible && !agentMissing;
 
-  // --- open + session, mirrored to storage ---------------------------------
+  // --- open + session, mirrored to storage (per user) -----------------------
+  const userKey = user?.id != null ? String(user.id) : "anonymous";
   const [open, setOpenState] = React.useState(false);
   const [sessionId, setSessionIdState] = React.useState<string | null>(null);
   // Read after mount so the server render and the first client render agree.
   React.useEffect(() => {
-    if (readStorage(OPEN_KEY) === "true") setOpenState(true);
-    const stored = readStorage(SESSION_KEY);
-    if (stored) setSessionIdState(stored);
-  }, []);
-  const setOpen = React.useCallback((next: boolean) => {
-    setOpenState(next);
-    writeStorage(OPEN_KEY, next ? "true" : null);
-  }, []);
-  const setSessionId = React.useCallback((id: string | null) => {
-    setSessionIdState(id);
-    writeStorage(SESSION_KEY, id);
-  }, []);
+    setOpenState(readStorage(openKey(userKey)) === "true");
+    setSessionIdState(readStorage(sessionKey(userKey)) || null);
+  }, [userKey]);
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      setOpenState(next);
+      writeStorage(openKey(userKey), next ? "true" : null);
+    },
+    [userKey],
+  );
+  const setSessionId = React.useCallback(
+    (id: string | null) => {
+      setSessionIdState(id);
+      writeStorage(sessionKey(userKey), id);
+    },
+    [userKey],
+  );
 
   // --- what the screen shows ------------------------------------------------
   // A stack, so a nested registration (a layout and its page) unwinds to the

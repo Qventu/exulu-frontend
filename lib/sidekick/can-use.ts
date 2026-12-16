@@ -9,6 +9,8 @@
 
 /** The slice of the signed-in user the rule reads; `UserWithRole` satisfies it. */
 export type SidekickUser = {
+  /** Scopes the Sidekick's stored panel state per user. */
+  id?: number | string;
   super_admin?: boolean;
   /** Set on API-key users; an agents-scoped key may not use the Sidekick. */
   scope_mode?: string | null;

@@ -50,6 +50,7 @@ import { cn } from "@/lib/utils";
 import type { AgentSession } from "@/types/models/agent-session";
 
 import { UPDATE_AGENT_SESSION_RBAC } from "../queries";
+import { ChatShellContext } from "./chat-shell";
 
 export interface SharePopoverProps {
   session: AgentSession;
@@ -80,6 +81,8 @@ export function SharePopover({
   onOpenChange,
 }: SharePopoverProps) {
   const t = useTranslations("chat");
+  // Read without the throwing hook: the surface also renders outside a shell.
+  const hideLink = React.useContext(ChatShellContext)?.hideShareLink === true;
   const [accessOpen, setAccessOpen] = React.useState(false);
   const [rbac, setRbac] = React.useState<RbacDraft>(() => ({
     rights_mode: session.rights_mode || "private",
@@ -133,14 +136,18 @@ export function SharePopover({
           <DialogDescription>{t("share.description")}</DialogDescription>
         </DialogHeader>
 
-        {/* Session link (L2) */}
+        {/* Session link (L2). A host whose sessions have no URL of their own
+            (ChatShellContextValue.hideShareLink) keeps only the creator line. */}
         <div className="space-y-1.5">
-          <p className="text-sm font-medium">{t("share.linkLabel")}</p>
+          {hideLink ? null : (
+            <p className="text-sm font-medium">{t("share.linkLabel")}</p>
+          )}
           {creatorEmail ? (
             <p className="text-xs text-muted-foreground">
               {t("share.createdBy", { email: creatorEmail })}
             </p>
           ) : null}
+          {hideLink ? null : (
           <div className="flex items-center gap-2">
             <input
               readOnly
@@ -151,6 +158,7 @@ export function SharePopover({
             />
             <CopyButton value={url} label={t("share.copyLink")} />
           </div>
+          )}
         </div>
 
         {/* Access-rights editor (L3) — deliberate step into configuration. */}
