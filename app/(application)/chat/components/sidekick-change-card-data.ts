@@ -5,11 +5,15 @@
  * backend (ee/sidekick/agent-changes.ts `AgentChanges`, agent-tools.ts
  * `SidekickChangeOutput`); no React, no fetch.
  */
+import {
+  SIDEKICK_AGENT_CREATE_PART,
+  SIDEKICK_AGENT_UPDATE_PART,
+} from "@/lib/sidekick/tool-names";
 import type { SidekickChangeOutput } from "@/lib/sidekick/types";
 
 export const SIDEKICK_CHANGE_PART_TYPES = {
-  create: "tool-sidekick_agent_create",
-  update: "tool-sidekick_agent_update",
+  create: SIDEKICK_AGENT_CREATE_PART,
+  update: SIDEKICK_AGENT_UPDATE_PART,
 } as const;
 
 export type SidekickChangeKind = keyof typeof SIDEKICK_CHANGE_PART_TYPES;
@@ -114,6 +118,25 @@ export function readChangeOutput(output: unknown): SidekickChangeOutput | null {
   }
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * The id of the agent a create made before its remaining changes failed,
+ * read from the backend's `sidekick_error` text, or null. Matched against the
+ * exact sentence the backend writes (agent-tools.ts, `partial`) with the
+ * name the request asked for, and only a UUID (agent ids are uuids) counts.
+ */
+export function partialCreateAgentId(result: string, name: unknown): string | null {
+  if (typeof name !== "string" || !name) return null;
+  const prefix = `Agent "${name}" was created (id `;
+  const suffix = "), but the remaining changes were not applied: ";
+  if (!result.startsWith(prefix)) return null;
+  const end = result.indexOf(suffix, prefix.length);
+  if (end < 0) return null;
+  const id = result.slice(prefix.length, end);
+  return UUID.test(id) ? id : null;
+}
+
 /* ---------------------------------------------------------------------------
  * Plain-language lines
  * ------------------------------------------------------------------------- */
@@ -133,7 +156,25 @@ export type AgentBefore = {
   RBAC?: { users?: Grant[] | null; roles?: Grant[] | null } | null;
   guest_access?: boolean | null;
   guest_auth_mode?: string | null;
+  /** The tools column: JSON, possibly stringified. */
+  tools?: unknown;
 };
+
+/** The knowledge search tool the backend adds for a knowledge change. */
+export const KNOWLEDGE_SEARCH_TOOL = "agentic_context_search";
+
+/** Whether the agent's tools column holds an entry with this id. */
+function hasTool(raw: unknown, id: string): boolean {
+  let list = raw;
+  if (typeof raw === "string") {
+    try {
+      list = JSON.parse(raw);
+    } catch {
+      return false;
+    }
+  }
+  return Array.isArray(list) && list.some((t) => isRecord(t) && t.id === id);
+}
 
 /**
  * Display names for ids the change refers to; a missing id shows as itself.
@@ -237,32 +278,64 @@ function modeSummary(mode: string | null | undefined, agents: Tr, sidekick: Tr):
   }
 }
 
-/** The editor's guest modes: the tool's "email" is the editor's "regular" (Login). */
+/**
+ * The editor's guest modes: the tool's "email" is the editor's "regular"
+ * (Login). A change that omits the mode keeps the stored one, "regular" when
+ * none is stored (backend applyAgentChanges), so callers pass that in.
+ */
 function guestSummary(enabled: boolean, mode: string | null | undefined, agents: Tr, sidekick: Tr): string {
   if (!enabled) return sidekick("change.off");
-  const label =
+  // The editor's label and its one-line meaning ("Anyone with the link…").
+  const key =
     mode === "public"
-      ? agents("editor.guestAccess.modePublic")
+      ? "modePublic"
       : mode === "email" || mode === "regular"
-        ? agents("editor.guestAccess.modeLogin")
+        ? "modeLogin"
         : mode === "password"
-          ? agents("editor.guestAccess.modePassword")
-          : "";
-  return label ? sidekick("change.onWithMode", { mode: label }) : sidekick("change.on");
+          ? "modePassword"
+          : null;
+  return key
+    ? sidekick("change.onWithModeHint", {
+        mode: agents(`editor.guestAccess.${key}`),
+        hint: agents(`editor.guestAccess.${key}Hint`),
+      })
+    : sidekick("change.on");
 }
+
+export type DescribeOptions = {
+  /** Default "update". A create starts from the backend's new agent. */
+  kind?: SidekickChangeKind;
+  /** The signed-in user: on a create, the backend grants them write access. */
+  creatorId?: string | number | null;
+};
+
+/** Stands for the creator in a create's grants when their id is unknown. */
+const CREATOR = "\u0000creator";
 
 /**
  * One line per changed setting, in the order the editor shows them, then a
  * raw line for every key the card does not know. `before` is the current
  * agent for an update (undefined for a create or until it loads).
+ *
+ * A create says what the backend's create does (ee/sidekick/agent-tools.ts):
+ * the agent starts private with the creator's write grant, which the backend
+ * also keeps in any user grants the change sets; the other settings are then
+ * applied to that new agent.
  */
 export function describeChanges(
   changes: AgentChanges,
   tr: { agents: Tr; sidekick: Tr },
   before?: AgentBefore | null,
   names: ChangeNames = {},
+  options: DescribeOptions = {},
 ): ChangeLine[] {
   const { agents, sidekick } = tr;
+  const creating = options.kind === "create";
+  const creatorId = options.creatorId != null && options.creatorId !== "" ? String(options.creatorId) : CREATOR;
+  // What the follow-up step of a create applies the changes to.
+  const base: AgentBefore | null | undefined = creating
+    ? { rights_mode: "private", RBAC: { users: [{ id: creatorId, rights: "write" }], roles: [] }, guest_access: false, guest_auth_mode: null, tools: [] }
+    : before;
   const lines: ChangeLine[] = [];
   const label = (key: string) => agents(CHANGE_LABEL_KEYS[key]);
   const onOff = (v: unknown) => sidekick(v ? "change.on" : "change.off");
@@ -321,21 +394,42 @@ export function describeChanges(
   const contexts = list(knowledge.contexts);
   if (contexts) {
     cover("knowledge.contexts");
-    push({ id: "knowledge.contexts", label: agents("editor.knowledge.summary.editSources"), after: nameList(contexts, names.contexts) });
+    // The backend switches the listed bases on and every other base the
+    // user can see off (bases they cannot see are left as they are).
+    push({
+      id: "knowledge.contexts",
+      label: agents("editor.knowledge.summary.editSources"),
+      after: sidekick("change.contextsOnly", { list: nameList(contexts, names.contexts) }),
+    });
   }
-  if (Array.isArray(knowledge.glossary) && knowledge.glossary.every(isRecord)) {
+  const glossary = Array.isArray(knowledge.glossary) && knowledge.glossary.every(isRecord) ? knowledge.glossary : null;
+  if (glossary) {
     cover("knowledge.glossary");
+    // The backend replaces the glossary with this list: every term is shown.
     push({
       id: "knowledge.glossary",
       label: agents("editor.knowledge.wizard.vocabulary.glossaryTitle"),
-      after: knowledge.glossary.length
-        ? sidekick("change.glossary", { count: knowledge.glossary.length, terms: knowledge.glossary.map((g) => str(g.term)).join(", ") })
+      long: glossary.length > 0,
+      after: glossary.length
+        ? [
+            sidekick("change.glossaryReplace", { count: glossary.length }),
+            ...glossary.map((g) => sidekick("change.glossaryTerm", { term: str(g.term), meaning: str(g.meaning) })),
+          ].join("\n")
         : sidekick("change.glossaryEmpty"),
     });
   }
-  if (isRecord(knowledge.settings)) {
+  const settings = isRecord(knowledge.settings) ? knowledge.settings : null;
+  if (settings) {
     cover("knowledge.settings");
-    if (Object.keys(knowledge.settings).length) push({ id: "knowledge.settings", label: sidekick("change.searchSettings"), after: entries(knowledge.settings) });
+    if (Object.keys(settings).length) push({ id: "knowledge.settings", label: sidekick("change.searchSettings"), after: entries(settings) });
+  }
+  // Any of the three writes the knowledge search tool, which the backend
+  // adds to an agent that does not have it yet (a new agent never does).
+  // Unknown until the current agent has loaded, so said only then.
+  const writesSearch = !!contexts?.length || !!glossary || (!!settings && Object.keys(settings).length > 0);
+  const enablesSearch = !!list(changes.tools?.enable)?.includes(KNOWLEDGE_SEARCH_TOOL);
+  if (writesSearch && !enablesSearch && base && !hasTool(base.tools, KNOWLEDGE_SEARCH_TOOL)) {
+    push({ id: "knowledge.search", label: sidekick("change.knowledgeSearch"), after: sidekick("change.knowledgeSearchAdded") });
   }
 
   const memory = group("memory") as AgentChanges["memory"] | null;
@@ -347,11 +441,14 @@ export function describeChanges(
       push({
         id: "memory",
         label: label("memory"),
-        after: memoryName(memory.context),
+        // Detaching also clears the memory settings; a `config` sent with it
+        // is not applied (backend applyAgentChanges).
+        after: memory.context === null ? sidekick("change.memoryDetach") : memoryName(memory.context),
         ...(before ? { before: memoryName(before.memory) } : {}),
       });
+      if (memory.context === null) cover("memory.config");
     }
-    if (isRecord(memory.config)) {
+    if (isRecord(memory.config) && memory.context !== null) {
       cover("memory.config");
       if (Object.keys(memory.config).length) push({ id: "memory.config", label: sidekick("change.memorySettings"), after: entries(memory.config) });
     }
@@ -360,8 +457,10 @@ export function describeChanges(
   const a = group("access") as AgentChanges["access"] | null;
   if (a && typeof a.rights_mode === "string") {
     cover("access.rights_mode");
-    const beforeUsers = before?.RBAC?.users ?? null;
-    const beforeRoles = before?.RBAC?.roles ?? null;
+    const beforeUsers = base?.RBAC?.users ?? null;
+    const beforeRoles = base?.RBAC?.roles ?? null;
+    const userNames = new Map(names.users);
+    if (creating) userNames.set(creatorId, sidekick("change.you"));
     push({
       id: "access",
       label: label("access"),
@@ -369,7 +468,9 @@ export function describeChanges(
       ...(before ? { before: modeSummary(before.rights_mode, agents, sidekick) } : {}),
     });
     // Who gets in, and with which right: every grant, by name. A list the
-    // change leaves out is kept as it is, and said so.
+    // change leaves out is kept as it is, and said so; on a create there is
+    // nothing to keep, so it is the new agent's own list: the creator's
+    // write grant, which the backend also adds to any user list given.
     const grants = (
       kind: "users" | "roles",
       given: Grant[] | undefined,
@@ -379,16 +480,23 @@ export function describeChanges(
       if (given) cover(`access.${kind}`);
       if (!given && !shown) return;
       const emptyKey = kind === "users" ? "change.noUsers" : "change.noRoles";
-      const after = given
-        ? grantList(given, names[kind], sidekick, emptyKey)
-        : current
-          ? sidekick("change.grantsKept", { list: grantList(current, names[kind], sidekick, emptyKey) })
-          : sidekick("change.grantsKeptUnknown");
+      const map = kind === "users" ? userNames : names.roles;
+      const applied =
+        given && creating && kind === "users"
+          ? [...given.filter((g) => String(g.id) !== creatorId), { id: creatorId, rights: "write" as const }]
+          : given;
+      const after = applied
+        ? grantList(applied, map, sidekick, emptyKey)
+        : creating
+          ? grantList(current ?? [], map, sidekick, emptyKey)
+          : current
+            ? sidekick("change.grantsKept", { list: grantList(current, map, sidekick, emptyKey) })
+            : sidekick("change.grantsKeptUnknown");
       push({
         id: `access.${kind}`,
         label: sidekick(kind === "users" ? "change.usersWithAccess" : "change.rolesWithAccess"),
         after,
-        ...(given && current ? { before: grantList(current, names[kind], sidekick, emptyKey) } : {}),
+        ...(applied && current && !creating ? { before: grantList(current, map, sidekick, emptyKey) } : {}),
       });
     };
     const grantArray = (v: unknown): Grant[] | undefined =>
@@ -401,10 +509,14 @@ export function describeChanges(
   if (g && typeof g.enabled === "boolean") {
     cover("guest_access.enabled");
     if (typeof g.mode === "string") cover("guest_access.mode");
+    // Without a mode the backend applies the stored one ("regular", the
+    // signed-in mode, when none is stored or on a new agent). Unknown on an
+    // update until the current agent has loaded.
+    const mode = typeof g.mode === "string" ? g.mode : base ? base.guest_auth_mode || "regular" : undefined;
     push({
       id: "guest_access",
       label: label("guest_access"),
-      after: guestSummary(g.enabled, g.mode, agents, sidekick),
+      after: guestSummary(g.enabled, mode, agents, sidekick),
       ...(before ? { before: guestSummary(!!before.guest_access, before.guest_auth_mode, agents, sidekick) } : {}),
     });
   }

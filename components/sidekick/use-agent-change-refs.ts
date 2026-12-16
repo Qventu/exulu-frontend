@@ -40,6 +40,13 @@ export type AgentChangeRefs = {
   /** The agent as it is now; null for a create, or until it loads. */
   before: Record<string, unknown> | null;
   loading: boolean;
+  /**
+   * An update's agent could not be read: the query failed, or came back
+   * empty (gone, or not readable by this user). Never set for a create.
+   */
+  failed: boolean;
+  /** Reads the agent again after a failure. */
+  retry: () => void;
   names: {
     tools: Map<string, string>;
     skills: Map<string, string>;
@@ -103,6 +110,8 @@ export function useAgentChangeRefs({
     skip: !active || !agentId,
     // "Before" must be the agent as it is, not as this browser last saw it.
     fetchPolicy: "network-only",
+    // A retry shows as loading again, not as the old failure.
+    notifyOnNetworkStatusChange: true,
   });
   const toolsQuery = useQuery(GET_TOOLS_EDITOR, {
     variables: { limit: 500, page: 0 },
@@ -160,5 +169,14 @@ export function useAgentChangeRefs({
     return { tools, skills, contexts, users, roles };
   }, [before, toolItems, skillItems, contextItems, userItems, roleItems]);
 
-  return { before, loading: agentQuery.loading, names };
+  const asked = active && !!agentId;
+  const failed = asked && !agentQuery.loading && (!!agentQuery.error || !before);
+  const refetchAgent = agentQuery.refetch;
+  const retry = React.useCallback(() => {
+    void refetchAgent().catch(() => {
+      // The failure shows through the query's own error state.
+    });
+  }, [refetchAgent]);
+
+  return { before, loading: agentQuery.loading, failed, retry, names };
 }

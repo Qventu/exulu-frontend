@@ -10,6 +10,10 @@
  *   awaiting approval        → one plain-language line per changed setting
  *                              (before and after for an update), then
  *                              Allow once / Allow for this chat / Deny.
+ *                              An update's Allow waits until the target
+ *                              agent has loaded and is named in the title;
+ *                              if it cannot be loaded the card says so and
+ *                              offers a retry (Deny still works).
  *                              "Allow for this chat" stores the tool key and
  *                              the agent-scoped key the backend checks, and
  *                              is not offered on create or when access or
@@ -22,7 +26,11 @@
  *                              change once (emitChanged) so an open editor
  *                              reloads — only for a call this page saw run,
  *                              never for one loaded from history.
- *   other outputs            → the tool's result text.
+ *   other outputs            → a localised lead line per outcome (blocked
+ *                              by unsaved edits, no access, not changed),
+ *                              the backend's text below it as detail; a
+ *                              create that made the agent but failed after
+ *                              still offers "Open agent".
  */
 
 import type { ChatAddToolApproveResponseFunction, DynamicToolUIPart } from "ai";
@@ -30,6 +38,7 @@ import { useTranslations } from "next-intl";
 import Link from "next/link";
 import * as React from "react";
 
+import { UserContext } from "@/app/(application)/authenticated";
 import { CheckCircle2, ExternalLink, Loader2, Pencil, ShieldAlert, XCircle } from "@/components/icons";
 import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { useAgentChangeRefs } from "@/components/sidekick/use-agent-change-refs";
@@ -44,6 +53,7 @@ import {
   changedLabels,
   describeChanges,
   offersAllowForChat,
+  partialCreateAgentId,
   readChangeOutput,
   readChangeRequest,
   touchesAccess,
@@ -60,12 +70,15 @@ export interface SidekickChangeCardProps {
 }
 
 const RUNNING = new Set(["input-available", "approval-responded"]);
+const LONG_WITH_BEFORE = new Set(["instructions", "welcomemessage"]);
 
 export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveForChat }: SidekickChangeCardProps) {
   const t = useTranslations("sidekick");
   const tChat = useTranslations("chat");
   const tAgents = useTranslations("agents");
   const { dirty, getDirtyActions, emitChanged } = useSidekick();
+  const userContext = React.useContext(UserContext) as { user?: { id?: string | number | null } | null } | null;
+  const creatorId = userContext?.user?.id ?? null;
 
   const request = React.useMemo(() => readChangeRequest(part), [part]);
   const output = React.useMemo(
@@ -94,10 +107,13 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
   const approved = (part as { approval?: { approved?: boolean } }).approval?.approved;
   // An update is named by the agent as it is now, never by the name the
   // change proposes (a rename would title the card with the new name);
-  // "this agent" until the current one has loaded.
+  // "this agent" until the current one has loaded. Allow waits for that
+  // name: nothing is approved before the card knows what it changes.
+  const currentName = typeof refs.before?.name === "string" ? refs.before.name : "";
+  const targetReady = request.kind === "create" || (!refs.loading && !refs.failed && !!currentName);
   const name =
     request.kind === "update"
-      ? (refs.before?.name as string | undefined) || t("change.thisAgent")
+      ? (targetReady && currentName) || t("change.thisAgent")
       : (typeof request.changes.name === "string" && request.changes.name) || t("change.newAgent");
 
   if (part.state === "input-streaming") {
@@ -109,13 +125,39 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
   }
 
   if (part.state === "output-error") {
-    return <ResultBox tone="error" text={t("change.failed", { message: part.errorText ?? "" })} />;
+    return <ResultBox tone="error" lead={t("change.errorLead")} text={part.errorText ?? ""} />;
   }
 
   if (part.state === "output-available") {
     if (!output) return <StatusLine icon="spinner" text={t("change.applying")} />;
     if (output.type !== "sidekick_changed") {
-      return <ResultBox tone={output.type === "sidekick_error" ? "error" : "neutral"} text={output.result} />;
+      // A create that made the agent before failing names it; only an exact
+      // match of the backend's sentence counts (partialCreateAgentId).
+      const createdId =
+        output.type === "sidekick_error" && request.kind === "create"
+          ? partialCreateAgentId(output.result, request.changes.name)
+          : null;
+      const lead =
+        output.type === "sidekick_blocked_unsaved"
+          ? t("change.blockedLead")
+          : output.type === "sidekick_no_access"
+            ? t("change.noAccessLead")
+            : createdId
+              ? t("change.partialCreateLead")
+              : t("change.errorLead");
+      const createdHref = createdId ? resourceHref({ type: "agent", id: createdId }) : null;
+      return (
+        <ResultBox tone={output.type === "sidekick_error" ? "error" : "neutral"} lead={lead} text={output.result}>
+          {createdHref && (
+            <Button asChild type="button" variant="outline" size="sm">
+              <Link href={createdHref}>
+                <ExternalLink aria-hidden="true" className="mr-2 size-4" />
+                {t("change.openAgent")}
+              </Link>
+            </Button>
+          )}
+        </ResultBox>
+      );
     }
     const href = resourceHref(output.resource);
     const label = output.resource.label || name;
@@ -159,14 +201,16 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
     { agents: tAgents as unknown as Tr, sidekick: t as unknown as Tr },
     request.kind === "update" ? (refs.before as AgentBefore | null) : null,
     refs.names,
+    { kind: request.kind, creatorId },
   );
   const target = request.kind === "update" && request.agentId ? { type: "agent", id: request.agentId } : null;
   const targetDirty = !!target && dirty.some((d) => d.type === target.type && d.id === target.id);
   const dirtyActions = targetDirty && target ? getDirtyActions(target) : null;
   const forChat = offersAllowForChat(request);
 
+  const allowBlocked = targetDirty || !targetReady;
   const allow = (wholeChat: boolean) => {
-    if (!approvalId || targetDirty) return;
+    if (!approvalId || allowBlocked) return;
     if (wholeChat) for (const key of sidekickUpdateApprovalKeys(request.agentId)) onApproveForChat(key);
     addToolApprovalResponse({ id: approvalId, approved: true });
   };
@@ -185,10 +229,30 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {request.kind === "update" && refs.failed && !refs.loading ? (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 px-3 py-2">
+            <p className="text-sm">{t("change.agentLoadFailed")}</p>
+            <Button type="button" size="sm" variant="outline" onClick={refs.retry}>
+              {t("retry")}
+            </Button>
+          </div>
+        ) : request.kind === "update" && !targetReady ? (
+          <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+            <Loader2 aria-hidden="true" className="size-4 animate-spin" />
+            {t("change.loadingAgent")}
+          </p>
+        ) : null}
+        {request.kind === "create" && <p className="text-sm text-muted-foreground">{t("change.createHint")}</p>}
         {lines.length > 0 && (
           <dl className="divide-y divide-border rounded-md border border-border text-sm">
             {lines.map((line) => (
-              <ChangeRow key={line.id} line={line} loadingBefore={request.kind === "update" && refs.loading} />
+              <ChangeRow
+                key={line.id}
+                line={line}
+                // Only the text settings get a "before" block (the glossary
+                // is a long row without one).
+                loadingBefore={request.kind === "update" && refs.loading && LONG_WITH_BEFORE.has(line.id)}
+              />
             ))}
           </dl>
         )}
@@ -222,11 +286,11 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
         )}
         {approvalId && (
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button className="h-11 sm:h-9 sm:flex-1" disabled={targetDirty} onClick={() => allow(false)}>
+            <Button className="h-11 sm:h-9 sm:flex-1" disabled={allowBlocked} onClick={() => allow(false)}>
               {tChat("approval.allowOnce")}
             </Button>
             {forChat && (
-              <Button variant="outline" className="h-11 sm:h-9 sm:flex-1" disabled={targetDirty} onClick={() => allow(true)}>
+              <Button variant="outline" className="h-11 sm:h-9 sm:flex-1" disabled={allowBlocked} onClick={() => allow(true)}>
                 {tChat("approval.allowForChat")}
               </Button>
             )}
@@ -268,8 +332,10 @@ function ChangeRow({ line, loadingBefore }: { line: ChangeLine; loadingBefore: b
       <dd className="min-w-0 break-words text-muted-foreground">
         {showBefore && (
           <>
+            <span className="sr-only">{t("change.was")} </span>
             <span className="line-through">{line.before}</span>
             <span aria-hidden="true"> → </span>
+            <span className="sr-only">, {t("change.now")} </span>
           </>
         )}
         <span className="text-foreground">{line.after}</span>
@@ -315,15 +381,28 @@ function StatusLine({ icon, text }: { icon: "spinner" | "denied"; text: string }
   );
 }
 
-function ResultBox({ tone, text }: { tone: "error" | "neutral"; text: string }) {
+/** A localised lead line; the backend's own text (written for the model) below it. */
+function ResultBox({
+  tone,
+  lead,
+  text,
+  children,
+}: {
+  tone: "error" | "neutral";
+  lead: string;
+  text: string;
+  children?: React.ReactNode;
+}) {
   return (
     <div
       className={cn(
-        "my-2 whitespace-pre-wrap rounded-lg border px-4 py-3 text-sm",
+        "my-2 space-y-2 rounded-lg border px-4 py-3 text-sm",
         tone === "error" ? "border-destructive/40" : "border-border",
       )}
     >
-      {text}
+      <p className="font-medium">{lead}</p>
+      {text && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{text}</p>}
+      {children}
     </div>
   );
 }

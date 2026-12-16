@@ -19,19 +19,25 @@ const CURRENT_AGENT = {
   RBAC: { users: [], roles: [] },
 };
 
+const agentQuery = vi.hoisted(() => ({ refetch: vi.fn(async () => ({})) }));
+
 vi.mock("@apollo/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@apollo/client")>();
   return {
     ...actual,
     useQuery: vi.fn((_query: unknown, options?: { skip?: boolean; variables?: { id?: string } }) => {
-      if (options?.skip) return { data: undefined, loading: false };
-      if (options?.variables?.id === "slow") return { data: undefined, loading: true };
-      if (options?.variables?.id) return { data: { agentById: CURRENT_AGENT }, loading: false };
-      return { data: undefined, loading: false };
+      const refetch = agentQuery.refetch;
+      if (options?.skip) return { data: undefined, loading: false, refetch };
+      if (options?.variables?.id === "slow") return { data: undefined, loading: true, refetch };
+      if (options?.variables?.id === "broken") return { data: undefined, loading: false, error: new Error("Failed to fetch"), refetch };
+      if (options?.variables?.id === "gone") return { data: { agentById: null }, loading: false, refetch };
+      if (options?.variables?.id) return { data: { agentById: CURRENT_AGENT }, loading: false, refetch };
+      return { data: undefined, loading: false, refetch };
     }),
   };
 });
 
+import { UserContext } from "@/app/(application)/authenticated";
 import { ConfigContext, type ConfigContextType } from "@/components/shell/config-context";
 import {
   SidekickProvider,
@@ -63,9 +69,11 @@ function ChangeProbe({ onChange }: { onChange: (ref: { type: string; id: string 
 function Tree({ children }: { children: React.ReactNode }) {
   return (
     <NextIntlClientProvider locale="en" messages={en}>
-      <ConfigContext.Provider value={CONFIG}>
-        <SidekickProvider user={ADMIN}>{children}</SidekickProvider>
-      </ConfigContext.Provider>
+      <UserContext.Provider value={{ user: ADMIN }}>
+        <ConfigContext.Provider value={CONFIG}>
+          <SidekickProvider user={ADMIN}>{children}</SidekickProvider>
+        </ConfigContext.Provider>
+      </UserContext.Provider>
     </NextIntlClientProvider>
   );
 }
@@ -91,7 +99,23 @@ const changedOutput = {
   result: 'Updated agent "Support": instructions.',
 };
 
-beforeEach(resetChangeTracking);
+beforeEach(() => {
+  resetChangeTracking();
+  agentQuery.refetch.mockClear();
+});
+
+const allowOnce = () => screen.getByRole("button", { name: "Allow once" }) as HTMLButtonElement;
+const createPart = (changes: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
+  ({
+    type: "tool-sidekick_agent_create",
+    toolCallId: "call-c",
+    state: "approval-requested",
+    input: { changes },
+    approval: { id: "ap-c" },
+    ...extra,
+  }) as unknown as DynamicToolUIPart;
+const withAgent = (agentId: string, changes: Record<string, unknown>) =>
+  updatePart(changes, { input: { agentId, changes } });
 afterEach(cleanup);
 
 describe("SidekickChangeCard: awaiting approval", () => {
@@ -226,6 +250,79 @@ describe("SidekickChangeCard: awaiting approval", () => {
   });
 });
 
+describe("SidekickChangeCard: the target agent", () => {
+  test("while it loads, Allow is off and the card says it is loading", () => {
+    render(
+      <Tree>
+        <SidekickChangeCard part={withAgent("slow", { instructions: "x" })} addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("Change “this agent”?")).toBeTruthy();
+    expect(screen.getByText("Loading the agent…")).toBeTruthy();
+    expect(allowOnce().disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Allow for this chat" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test("once loaded, its name is in the title and Allow works", () => {
+    const approve = vi.fn();
+    render(
+      <Tree>
+        <SidekickChangeCard part={updatePart({ instructions: "x" })} addToolApprovalResponse={approve} onApproveForChat={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("Change “Support”?")).toBeTruthy();
+    expect(screen.queryByText("Loading the agent…")).toBeNull();
+    expect(allowOnce().disabled).toBe(false);
+    fireEvent.click(allowOnce());
+    expect(approve).toHaveBeenCalledWith({ id: "ap-1", approved: true });
+  });
+
+  test.each([
+    ["the lookup fails", "broken"],
+    ["the agent comes back empty", "gone"],
+  ])("when %s, the card says so with a retry; Allow stays off, Deny works", (_case, id) => {
+    const approve = vi.fn();
+    render(
+      <Tree>
+        <SidekickChangeCard part={withAgent(id, { instructions: "x" })} addToolApprovalResponse={approve} onApproveForChat={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByRole("alert").textContent).toContain("Couldn't load this agent");
+    expect(screen.getByText("Change “this agent”?")).toBeTruthy();
+    expect(allowOnce().disabled).toBe(true);
+    fireEvent.click(allowOnce());
+    expect(approve).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(agentQuery.refetch).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    expect(approve).toHaveBeenCalledWith({ id: "ap-1", approved: false });
+  });
+
+  test("a create has nothing to load: Allow is on, and it says the agent starts private", () => {
+    render(
+      <Tree>
+        <SidekickChangeCard part={createPart({ name: "Onboarding" })} addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />
+      </Tree>,
+    );
+    expect(allowOnce().disabled).toBe(false);
+    expect(screen.queryByText("Loading the agent…")).toBeNull();
+    expect(screen.getByText(/The new agent starts private to you, and you can edit it\./)).toBeTruthy();
+  });
+
+  test("a short before/after row names both for a screen reader", () => {
+    render(
+      <Tree>
+        <SidekickChangeCard part={updatePart({ name: "Helpdesk" })} addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />
+      </Tree>,
+    );
+    const row = screen.getByText("Helpdesk").closest("dd")!;
+    expect(row.textContent).toBe("was Support → , now Helpdesk");
+    expect(screen.getByText("was").className).toContain("sr-only");
+  });
+});
+
 describe("SidekickChangeCard: outcomes", () => {
   test("a change links to the agent and is announced exactly once across re-renders", () => {
     const onChange = vi.fn();
@@ -283,7 +380,42 @@ describe("SidekickChangeCard: outcomes", () => {
         />
       </Tree>,
     );
+    expect(screen.getByText("Not changed: this agent has unsaved edits on screen.")).toBeTruthy();
+    // The backend's own text stays, below the lead.
     expect(screen.getByText("This agent has unsaved edits on screen.")).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Open agent" })).toBeNull();
+  });
+
+  test.each([
+    ["sidekick_no_access", "You have no access to the agent a1, or it does not exist.", "Not changed: you don't have access to this."],
+    ["sidekick_error", "Unknown tool id: web.", "The change could not be made."],
+  ])("%s leads with a localised line and keeps the backend text as detail", (type, result, lead) => {
+    render(
+      <Tree>
+        <SidekickChangeCard
+          part={updatePart({ instructions: "x" }, { state: "output-available", output: { type, result } })}
+          addToolApprovalResponse={vi.fn()}
+          onApproveForChat={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText(lead)).toBeTruthy();
+    expect(screen.getByText(result)).toBeTruthy();
+  });
+
+  test("a create that made the agent but failed after offers to open it", () => {
+    const id = "0b9f6a52-3c1e-4f7a-9d2b-1e2f3a4b5c6d";
+    const result = `Agent "Onboarding" was created (id ${id}), but the remaining changes were not applied: Unknown tool id: web.`;
+    render(
+      <Tree>
+        <SidekickChangeCard
+          part={createPart({ name: "Onboarding", tools: { enable: ["web"] } }, { state: "output-available", output: { type: "sidekick_error", result } })}
+          addToolApprovalResponse={vi.fn()}
+          onApproveForChat={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("The agent was created, but the other changes were not applied.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open agent" }).getAttribute("href")).toBe(`/agents/edit/${id}`);
   });
 });
