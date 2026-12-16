@@ -53,6 +53,7 @@ export const serverSideAuthCheck = cache(
               'id', roles.id,
               'name', roles.name,
               'agents', roles.agents,
+              'knowledge', to_jsonb(roles)->>'knowledge',
               'workflows', roles.workflows,
               'variables', roles.variables,
               'users', roles.users,

@@ -105,9 +105,6 @@ export interface NavEntry {
 
 /**
  * The navigation tree (navigation.md §1.2), row for row.
- *
- * Interim gates (backend role-model extension pending — navigation.md §7
- * "Risks & dependencies"): see the TODO on the `knowledge` and `models` rows.
  */
 export const NAV_ENTRIES: readonly NavEntry[] = [
   // — top (ungrouped) —
@@ -177,10 +174,7 @@ export const NAV_ENTRIES: readonly NavEntry[] = [
     route: "/data",
     i18nKey: "navigation.knowledge",
     icon: KnowledgeIcon,
-    // TODO(backend role-model): flip to { area: "knowledge", level: "read" }
-    // once the backend ships the `knowledge` role key (navigation.md §1.2 —
-    // spec gate `SA || role.knowledge:r+`, interim `SA || role.agents:r+`).
-    requires: { area: "agents", level: "read" },
+    requires: { area: "knowledge", level: "read" },
     // Long-term route rename /data → /knowledge rides Phase 1C (audit rec. 9).
     aliases: ["/data/*"],
   },

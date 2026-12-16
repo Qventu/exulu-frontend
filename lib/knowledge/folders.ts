@@ -14,6 +14,7 @@ export type Folder = {
   description?: string | null;
   icon?: string | null;
   sort_order?: number | null;
+  parent_id?: string | null;
   context_ids: string[];
 };
 
@@ -60,10 +61,13 @@ export function normalizeFolder(raw: {
   description?: unknown;
   icon?: unknown;
   sort_order?: unknown;
+  parent_id?: unknown;
   context_ids?: unknown;
 }): Folder {
   return {
     id: raw.id,
+    ...(typeof raw.parent_id === "string" &&
+      raw.parent_id && { parent_id: raw.parent_id }),
     name: raw.name,
     description: typeof raw.description === "string" ? raw.description : null,
     icon: typeof raw.icon === "string" ? raw.icon : null,
@@ -208,4 +212,44 @@ export function writeCollapsed(
   } catch {
     // Swallow — see doc comment above.
   }
+}
+
+/** A missing parent behaves like the root. Guard legacy or malformed demo data too. */
+export function folderTrail(folders: Folder[], id: string | null): Folder[] {
+  const trail: Folder[] = [];
+  const seen = new Set<string>();
+  const byId = new Map(folders.map((f) => [f.id, f]));
+  while (id && !seen.has(id)) {
+    const folder = byId.get(id);
+    if (!folder) break;
+    seen.add(id);
+    trail.unshift(folder);
+    id = folder.parent_id ?? null;
+  }
+  return trail;
+}
+
+export type FolderEntry = { type: "base" | "folder"; id: string };
+
+export function canFile(
+  folders: Folder[],
+  entry: FolderEntry,
+  target: string | null,
+) {
+  if (target !== null && !folders.some((f) => f.id === target)) return false;
+  if (entry.type === "base") {
+    const current =
+      folders.find((f) => f.context_ids.includes(entry.id))?.id ?? null;
+    return current !== target;
+  }
+  const folder = folders.find((f) => f.id === entry.id);
+  return (
+    !!folder &&
+    (folder.parent_id ?? null) !== target &&
+    !folderTrail(folders, target).some((f) => f.id === entry.id)
+  );
+}
+
+export function folderLocation(id: string | null) {
+  return id ? `/data?folder=${encodeURIComponent(id)}` : "/data";
 }

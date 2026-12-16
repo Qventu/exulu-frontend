@@ -654,6 +654,7 @@ export const GET_USER_ROLES = gql`
         createdAt
         updatedAt
         agents
+        knowledge
         workflows
         api
         variables
@@ -738,6 +739,7 @@ export const GET_USER_ROLE_BY_ID = gql`
       id
       name
       agents
+      knowledge
       workflows
       api
       variables
@@ -890,6 +892,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
     $id: ID!
     $name: String
     $agents: String
+    $knowledge: String
     $workflows: String
     $api: String
     $variables: String
@@ -902,6 +905,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
       input: {
         name: $name
         agents: $agents
+        knowledge: $knowledge
         workflows: $workflows
         api: $api
         variables: $variables
@@ -915,6 +919,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
           createdAt
           agents
           api
+          knowledge
           workflows
           variables
           users
@@ -1098,13 +1103,14 @@ export const UPDATE_AGENT_BY_ID = gql`
   }
 `;
 export const CREATE_USER_ROLE = gql`
-  mutation CreateUserRole($name: String!, $agents: String, $workflows: String, $variables: String, $users: String, $api: String, $evals: String, $budget_management: String) {
-    rolesCreateOne(input: { name: $name, agents: $agents, workflows: $workflows, variables: $variables, users: $users, api: $api, evals: $evals, budget_management: $budget_management}) {
+  mutation CreateUserRole($name: String!, $agents: String, $knowledge: String, $workflows: String, $variables: String, $users: String, $api: String, $evals: String, $budget_management: String) {
+    rolesCreateOne(input: { name: $name, agents: $agents, knowledge: $knowledge, workflows: $workflows, variables: $variables, users: $users, api: $api, evals: $evals, budget_management: $budget_management}) {
         item {
           id
           createdAt
           agents
           api
+          knowledge
           workflows
           variables
           users

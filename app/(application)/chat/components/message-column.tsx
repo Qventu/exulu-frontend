@@ -403,10 +403,8 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
     null,
   );
 
-  // Interim knowledge-curation gate for per-source deactivation (item 58 /
-  // U3 fix). One-line predicate swap when role.knowledge lands (FLAGGED).
   const canDeactivateSources = useMemo(
-    () => (user ? can(user, { area: "agents", level: "write" }) : false),
+    () => (user ? can(user, { area: "knowledge", level: "write" }) : false),
     [user],
   );
 

@@ -20,6 +20,7 @@
  * 61 (Processor config details), 63 + 69 (merged ActivityList).
  */
 
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { useMutation } from "@apollo/client";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
@@ -47,6 +48,7 @@ export interface PipelineTabProps {
 }
 
 export function PipelineTab({ context, onRetryImport }: PipelineTabProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
   const router = useRouter();
   const pathname = usePathname();
@@ -94,6 +96,7 @@ export function PipelineTab({ context, onRetryImport }: PipelineTabProps) {
           autoOpenJobs={stageParam === "processor"}
         />
         <StageEmbedder
+          canWrite={canWrite}
           context={context}
           autoOpenJobs={stageParam === "embedder"}
           info={info}
@@ -109,7 +112,7 @@ export function PipelineTab({ context, onRetryImport }: PipelineTabProps) {
           }
         />
       </div>
-      <ImportsCard context={context} onRetryImport={onRetryImport} />
+      <ImportsCard canWrite={canWrite} context={context} onRetryImport={onRetryImport} />
       <ActivityList context={context} active={true} />
 
       <BulkFilterDialog

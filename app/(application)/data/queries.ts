@@ -1,32 +1,10 @@
-/**
- * Route-local copies of the GraphQL operations consumed by the Knowledge
- * workspace and library routes (work item 2.11). Copied verbatim from
- * queries/queries.ts per codebase-structure §1.1 / D5 — never edit
- * queries/queries.ts from builder agents.
- *
- * Schema-gating flags (KNOWLEDGE_* constants) live alongside so consumers
- * can branch on backend capability. Every flag defaults to `false`; the
- * fallback path is what runs today.
- */
+/** Operations for the Knowledge library, workspaces and item editor. */
 
 import { gql } from "@apollo/client";
-
-// ---------------------------------------------------------------------------
-// Schema-gating flags. Default = false (= fallback path runs).
-// ---------------------------------------------------------------------------
-
-/** When `true`, GET_CONTEXTS returns `item_count`, `last_ingested_at`,
- *  `failed_job_count` per context. Until shipped: rows hide meta columns
- *  (NEVER fall back to the N+1 query the page-doc forbids). */
-export const KNOWLEDGE_CONTEXT_AGGREGATES_SUPPORTED = false;
 
 /** When `true`, GET_ITEM_BY_ID supports `chunks(page, limit)` arguments.
  *  Until shipped: chunks come back inline, paginated client-side. */
 export const KNOWLEDGE_ITEM_CHUNKS_PAGINATED_SUPPORTED = false;
-
-/** When `true`, per-context failed-job aggregates surface health colors on
- *  library rows. Until shipped: status dot stays muted. */
-export const KNOWLEDGE_CONTEXT_HEALTH_SUPPORTED = false;
 
 /** When `true`, the `context_folders` core table exists and the Knowledge
  *  list groups contexts into admin-managed folders. When `false`: no folder
@@ -114,6 +92,24 @@ ${fields.join("\n")}
 // ---------------------------------------------------------------------------
 // Library queries (server-fetched on /data).
 // ---------------------------------------------------------------------------
+
+const HEALTH_FIELDS = `
+  management { canEdit revision chunker cover }
+  item_count stuck_count last_updated_at indexing_count
+`;
+const AGENTS_FIELD = `knowledgeAgents {id name active model contexts}`;
+export const GET_LIBRARY = gql`
+  query KnowledgeLibrary {
+    contexts {items {id name description slug embedder {model} ${HEALTH_FIELDS}}}
+    ${AGENTS_FIELD}
+  }
+`;
+export const GET_WORKSPACE = gql`
+  query KnowledgeWorkspace($id: ID!) {
+    contextById(id:$id){id ${HEALTH_FIELDS} indexing_ids review_items {id name}}
+    ${AGENTS_FIELD}
+  }
+`;
 
 export const GET_CONTEXTS = gql`
   query GetContexts {
@@ -238,16 +234,18 @@ export const UPDATE_CONTEXT_ICONS = gql`
 // with no wrapper.
 // ---------------------------------------------------------------------------
 
-export const CONTEXT_FOLDER_FIELDS = `id name description icon sort_order context_ids`;
+export const CONTEXT_FOLDER_FIELDS = `id name description icon sort_order context_ids parent_id`;
 
-// No `sort:` argument on purpose: `SortBy.direction` is the `SortDirection!`
-// enum, and an in-document enum value must be an unquoted literal — a quoted
-// "ASC" fails GraphQL validation before any resolver runs. Ordering is
-// `sortFolders`' job in the hook anyway. `limit: 200` is a practical cap: a
-// knowledge base with more folders than that has a different problem.
+export const MOVE_KNOWLEDGE_BASE = gql`
+  mutation MoveKnowledgeBase($contextId: ID!, $folderId: ID) {
+    moveKnowledgeBase(contextId: $contextId, folderId: $folderId)
+  }
+`;
+
+// Fetch parents and children together. Ordering happens in sortFolders.
 export const GET_CONTEXT_FOLDERS = gql`
   query GetContextFolders {
-    context_foldersPagination(page: 1, limit: 200) {
+    context_foldersPagination(page: 1, limit: 10000) {
       items {
         ${CONTEXT_FOLDER_FIELDS}
       }
@@ -326,7 +324,10 @@ export const GET_USER_CONTEXT_ITEM_FAVOURITES = gql`
  * column — so a favourites toggle would clobber recents and vice-versa.
  */
 export const UPDATE_USER_CONTEXT_ITEM_FAVOURITES = gql`
-  mutation UpdateUserContextItemFavourites($id: Float!, $favourite_items: JSON) {
+  mutation UpdateUserContextItemFavourites(
+    $id: Float!
+    $favourite_items: JSON
+  ) {
     usersUpdateOne(
       input: { favourite_items: $favourite_items }
       where: { id: { eq: $id } }
@@ -342,7 +343,10 @@ export const UPDATE_USER_CONTEXT_ITEM_FAVOURITES = gql`
 /** Full-array write of the recents list (sibling of the favourites write — see
  *  that mutation's note on why the two columns are written separately). */
 export const UPDATE_USER_RECENTLY_VIEWED_ITEMS = gql`
-  mutation UpdateUserRecentlyViewedItems($id: Float!, $recently_viewed_items: JSON) {
+  mutation UpdateUserRecentlyViewedItems(
+    $id: Float!
+    $recently_viewed_items: JSON
+  ) {
     usersUpdateOne(
       input: { recently_viewed_items: $recently_viewed_items }
       where: { id: { eq: $id } }
@@ -560,7 +564,12 @@ export const GET_QUEUE = gql`
 `;
 
 export const GET_JOBS = gql`
-  query GetJobs($queue: QueueEnum!, $statusses: [JobStateEnum!], $page: Int, $limit: Int) {
+  query GetJobs(
+    $queue: QueueEnum!
+    $statusses: [JobStateEnum!]
+    $page: Int
+    $limit: Int
+  ) {
     jobs(queue: $queue, statusses: $statusses, page: $page, limit: $limit) {
       items {
         name
@@ -676,5 +685,55 @@ export const GET_AVAILABLE_QUEUES = gql`
     queues {
       name
     }
+  }
+`;
+
+// Separate from the normal context reads so older servers can still browse
+// the library while the registry is being rolled out.
+export const KNOWLEDGE_BASE_OPTIONS = gql`
+  query KnowledgeBaseOptions {
+    knowledgeBaseOptions {
+      filesEnabled
+      models
+      queues
+      defaultQueue
+      chunkers
+    }
+  }
+`;
+
+export const KNOWLEDGE_BASE_DEFINITION = gql`
+  query KnowledgeBaseDefinition($id: ID!) {
+    knowledgeBaseOptions {
+      filesEnabled
+    }
+    contextById(id: $id) {
+      id
+      name
+      description
+      fields
+      management {
+        canEdit
+        revision
+        chunker
+        cover
+      }
+      embedder {
+        model
+        queue
+      }
+    }
+  }
+`;
+
+export const CREATE_KNOWLEDGE_BASE = gql`
+  mutation CreateKnowledgeBase($input: CreateKnowledgeBaseInput!) {
+    createKnowledgeBase(input: $input)
+  }
+`;
+
+export const UPDATE_KNOWLEDGE_BASE = gql`
+  mutation UpdateKnowledgeBase($input: UpdateKnowledgeBaseInput!) {
+    updateKnowledgeBase(input: $input)
   }
 `;

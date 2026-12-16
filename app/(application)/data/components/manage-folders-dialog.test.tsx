@@ -34,12 +34,14 @@ const FOLDER: Folder = {
 
 function renderDialog(
   overrides: {
+    create?: boolean;
     onCreate?: () => Promise<void>;
     onUpdate?: () => Promise<void>;
     onDelete?: () => Promise<void>;
   } = {},
 ) {
   const handlers = {
+    onOpenChange: vi.fn(),
     onCreate: overrides.onCreate ?? vi.fn().mockResolvedValue(undefined),
     onUpdate: overrides.onUpdate ?? vi.fn().mockResolvedValue(undefined),
     onDelete: overrides.onDelete ?? vi.fn().mockResolvedValue(undefined),
@@ -49,8 +51,8 @@ function renderDialog(
     <NextIntlClientProvider locale="en" messages={enMessages}>
       <ManageFoldersDialog
         open
-        onOpenChange={vi.fn()}
-        folders={[FOLDER]}
+        location="Knowledge bases"
+        folder={overrides.create ? undefined : FOLDER}
         {...handlers}
       />
     </NextIntlClientProvider>,
@@ -61,7 +63,7 @@ function renderDialog(
 
 /** The row for the single existing folder (the create form is its own region). */
 function folderRow() {
-  return within(screen.getByRole("listitem"));
+  return within(screen.getByRole("form", { name: "Edit folder" }));
 }
 
 /** The "New folder" form region. */
@@ -108,7 +110,7 @@ describe("ManageFoldersDialog", () => {
     expect(onDelete).not.toHaveBeenCalled();
     expect(
       folderRow().getByText(
-        "Delete this folder? Its contexts move to Ungrouped.",
+        "Delete this folder? Its knowledge bases and subfolders will move to the top level.",
       ),
     ).toBeTruthy();
 
@@ -124,14 +126,14 @@ describe("ManageFoldersDialog", () => {
 
     expect(
       folderRow().queryByText(
-        "Delete this folder? Its contexts move to Ungrouped.",
+        "Delete this folder? Its knowledge bases and subfolders will move to the top level.",
       ),
     ).toBeNull();
     expect(onDelete).not.toHaveBeenCalled();
   });
 
-  it("creates a folder from the new-folder form and clears it", async () => {
-    const { onCreate } = renderDialog();
+  it("creates a folder from the new-folder form and closes it", async () => {
+    const { onCreate, onOpenChange } = renderDialog({ create: true });
     const form = createForm();
 
     expect(
@@ -155,10 +157,6 @@ describe("ManageFoldersDialog", () => {
         sort_order: 3,
       }),
     );
-    await waitFor(() =>
-      expect(
-        (createForm().getByLabelText("Name") as HTMLInputElement).value,
-      ).toBe(""),
-    );
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
   });
 });

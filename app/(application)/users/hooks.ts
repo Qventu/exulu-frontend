@@ -292,6 +292,7 @@ export function useUserRolesQuery(options: UseUserRolesQueryOptions = {}) {
 export interface RoleFormPayload {
   name: string;
   agents: string | null;
+  knowledge: string | null;
   workflows: string | null;
   variables: string | null;
   users: string | null;

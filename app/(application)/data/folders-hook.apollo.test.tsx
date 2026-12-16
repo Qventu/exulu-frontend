@@ -100,6 +100,7 @@ describe("useContextFolders", () => {
     };
     const created = {
       id: "f1",
+      parent_id: null,
       ...input,
       context_ids: [],
     };

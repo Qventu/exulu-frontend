@@ -13,6 +13,7 @@ import type { UserRole } from "@/types/models/user-role";
 /** Role areas that carry a read/write right (the gateable keys of UserRole). */
 export type RightArea =
   | "agents"
+  | "knowledge"
   | "workflows"
   | "variables"
   | "users"
@@ -49,6 +50,7 @@ export type Requirement =
  */
 export const RIGHT_AREAS: readonly RightArea[] = [
   "agents",
+  "knowledge",
   "workflows",
   "variables",
   "users",

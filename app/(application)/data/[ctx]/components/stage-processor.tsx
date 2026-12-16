@@ -13,6 +13,7 @@
  * process via BulkFilterDialog), 64 (Processor queue + retry).
  */
 
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { useMutation } from "@apollo/client";
 import { CheckCircle2, CircleSlash, Play, Wand2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
@@ -36,6 +37,7 @@ export interface StageProcessorProps {
 }
 
 export function StageProcessor({ context, autoOpenJobs }: StageProcessorProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
   const [bulkOpen, setBulkOpen] = React.useState(false);
 
@@ -78,7 +80,7 @@ export function StageProcessor({ context, autoOpenJobs }: StageProcessorProps) {
         title={p.name ?? t("workspace.pipeline.processor.title")}
         description={p.description ?? undefined}
         queue={p.queue ?? undefined}
-        primaryAction={
+        primaryAction={canWrite && (
           <Button
             type="button"
             variant="outline"
@@ -88,7 +90,7 @@ export function StageProcessor({ context, autoOpenJobs }: StageProcessorProps) {
             <Play aria-hidden="true" className="mr-2 size-4" />
             {t("workspace.pipeline.run")}
           </Button>
-        }
+        )}
         meta={
           <dl className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
             {p.trigger && (
@@ -145,7 +147,7 @@ export function StageProcessor({ context, autoOpenJobs }: StageProcessorProps) {
               queueName={p.queue}
               displayName={p.name ?? undefined}
               embedded
-              canWrite={true}
+              canWrite={canWrite}
               enableDeleteOriginalAfterRetry={true}
               retryJob={(job) => {
                 if (job.data && typeof job.data === "object") {

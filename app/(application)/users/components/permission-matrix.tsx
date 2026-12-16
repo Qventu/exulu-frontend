@@ -6,14 +6,14 @@
  *
  * Layout: one row per area (icon, label, info tooltip with the area's
  * description), and a 3-state segmented control (None / Read / Write) on the
- * right. ~320px of vertical space for all seven areas — fits the role panel
+ * right. ~320px of vertical space for all eight areas — fits the role panel
  * Sheet in one viewport, no nested cards.
  *
  * Why local (not a shared primitive yet): only the roles surface consumes it
  * today. The page-doc explicitly lists this as a local component until a
  * second consumer appears (access.md §4).
  *
- * Reads `read` / `write` enum values for the seven permission strings on
+ * Reads `read` / `write` enum values for the eight permission strings on
  * `UserRole`. Submits `null` for cleared selections (preserves the legacy
  * `RoleForm` payload contract — `useCreateUserRole` / `useUpdateUserRole`
  * already shape `RoleFormPayload` with nullable strings).
@@ -27,6 +27,7 @@ import {
   AgentIcon,
   Brain,
   CodeSquare,
+  Database,
   Info,
   Users as UsersIcon,
   Variable,
@@ -36,6 +37,7 @@ import {
 } from "@/components/icons";
 import * as React from "react";
 
+import { RIGHT_AREAS, type RightArea } from "@/lib/rights";
 import { Label } from "@/components/ui/label";
 import {
   ToggleGroup,
@@ -51,19 +53,12 @@ import {
 /** The permission grant level a row can carry. Empty string == None. */
 export type PermissionLevel = "" | "read" | "write";
 
-/** The seven permission areas, keyed by their GraphQL field name on UserRole. */
-export type PermissionAreaKey =
-  | "agents"
-  | "workflows"
-  | "variables"
-  | "users"
-  | "api"
-  | "evals"
-  | "budget_management";
+export type PermissionAreaKey = RightArea;
 
 /** Ordered list of areas + their icons — order is stable across renders. */
 const AREA_ICONS: Record<PermissionAreaKey, AppIcon> = {
   agents: AgentIcon,
+  knowledge: Database,
   workflows: Workflow,
   variables: Variable,
   users: UsersIcon,
@@ -72,20 +67,13 @@ const AREA_ICONS: Record<PermissionAreaKey, AppIcon> = {
   budget_management: Wallet,
 };
 
-export const PERMISSION_AREAS: ReadonlyArray<PermissionAreaKey> = [
-  "agents",
-  "workflows",
-  "variables",
-  "users",
-  "api",
-  "evals",
-  "budget_management",
-];
+export const PERMISSION_AREAS = RIGHT_AREAS;
 
 export type PermissionState = Record<PermissionAreaKey, PermissionLevel>;
 
 export const EMPTY_PERMISSIONS: PermissionState = {
   agents: "",
+  knowledge: "",
   workflows: "",
   variables: "",
   users: "",

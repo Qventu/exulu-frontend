@@ -13,6 +13,7 @@
  * completion so changes appear without a manual reload.
  */
 
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { useMutation, useQuery } from "@apollo/client";
 import { Loader2, Sparkles, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
@@ -43,6 +44,7 @@ export interface ItemEntitiesSectionProps {
 }
 
 export function ItemEntitiesSection({ context, item }: ItemEntitiesSectionProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
   const [confirmDetach, setConfirmDetach] = React.useState(false);
 
@@ -144,7 +146,7 @@ export function ItemEntitiesSection({ context, item }: ItemEntitiesSectionProps)
             ? t("workspace.entities.itemSection.count", { count: entities.length })
             : undefined
         }
-        actions={actions}
+        actions={canWrite ? actions : undefined}
       >
         {extracting && entities.length === 0 ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">

@@ -23,6 +23,7 @@ interface Role {
   id: string
   name: string
   agents?: string
+  knowledge?: string
   workflows?: string
   variables?: string
   users?: string
@@ -31,6 +32,7 @@ interface Role {
 /** Localized labels for the derived permission summary on each role row. */
 export interface RoleSelectorPermissionCopy {
   agents: string
+  knowledge: string
   workflows: string
   variables: string
   users: string
@@ -41,6 +43,7 @@ export interface RoleSelectorPermissionCopy {
 
 const DEFAULT_PERMISSION_COPY: RoleSelectorPermissionCopy = {
   agents: "Agents",
+  knowledge: "Knowledge bases",
   workflows: "Routines",
   variables: "Variables",
   users: "Users",
@@ -93,6 +96,7 @@ export function RoleSelector({
     const permissions: string[] = []
     const areas = [
       ["agents", role.agents],
+      ["knowledge", role.knowledge],
       ["workflows", role.workflows],
       ["variables", role.variables],
       ["users", role.users],

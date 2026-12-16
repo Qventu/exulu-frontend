@@ -51,7 +51,7 @@ import {
   EMPTY_PERMISSIONS,
   normalizePermissionLevel,
   PermissionMatrix,
-  type PermissionAreaKey,
+  PERMISSION_AREAS,
   type PermissionState,
 } from "./permission-matrix";
 
@@ -73,6 +73,7 @@ function permissionsFromRole(role: UserRole | null): PermissionState {
   if (!role) return { ...EMPTY_PERMISSIONS };
   return {
     agents: normalizePermissionLevel(role.agents),
+    knowledge: normalizePermissionLevel(role.knowledge),
     workflows: normalizePermissionLevel(role.workflows),
     variables: normalizePermissionLevel(role.variables),
     users: normalizePermissionLevel(role.users),
@@ -88,6 +89,7 @@ function buildPayload(name: string, state: PermissionState): RoleFormPayload {
   return {
     name: name.trim(),
     agents: nullify(state.agents),
+    knowledge: nullify(state.knowledge),
     workflows: nullify(state.workflows),
     variables: nullify(state.variables),
     users: nullify(state.users),
@@ -98,16 +100,7 @@ function buildPayload(name: string, state: PermissionState): RoleFormPayload {
 }
 
 function stateEquals(a: PermissionState, b: PermissionState): boolean {
-  const keys: PermissionAreaKey[] = [
-    "agents",
-    "workflows",
-    "variables",
-    "users",
-    "api",
-    "evals",
-    "budget_management",
-  ];
-  return keys.every((k) => a[k] === b[k]);
+  return PERMISSION_AREAS.every((k) => a[k] === b[k]);
 }
 
 export function RoleDetailPanel({

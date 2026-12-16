@@ -15,6 +15,7 @@
  * 57 (retry source job re-opens trigger dialog).
  */
 
+import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { useMutation } from "@apollo/client";
 import { Loader2, Play } from "@/components/icons";
 import { useTranslations } from "next-intl";
@@ -50,6 +51,7 @@ export interface StageSourcesProps {
 }
 
 export function StageSources({ context, autoOpenJobs }: StageSourcesProps) {
+  const canWrite = useKnowledgeWrite();
   const t = useTranslations("knowledge");
   const [selected, setSelected] = React.useState<Source | null>(null);
   const [paramValues, setParamValues] = React.useState<Record<string, string>>(
@@ -122,7 +124,7 @@ export function StageSources({ context, autoOpenJobs }: StageSourcesProps) {
           title={source.name}
           description={source.description ?? undefined}
           queue={source.config.queue ?? undefined}
-          primaryAction={
+          primaryAction={canWrite && (
             <Button
               type="button"
               variant="outline"
@@ -132,7 +134,7 @@ export function StageSources({ context, autoOpenJobs }: StageSourcesProps) {
               <Play aria-hidden="true" className="mr-2 size-4" />
               {t("workspace.pipeline.run")}
             </Button>
-          }
+          )}
           meta={
             <dl className="grid grid-cols-2 gap-3 text-xs md:grid-cols-4">
               {source.config.schedule && (
@@ -204,7 +206,7 @@ export function StageSources({ context, autoOpenJobs }: StageSourcesProps) {
                 queueName={source.config.queue}
                 displayName={source.name}
                 embedded
-                canWrite={true}
+                canWrite={canWrite}
                 enableDeleteOriginalAfterRetry={true}
                 retryJob={(job) => {
                   // Re-open the trigger dialog bound to the failed job's source params.

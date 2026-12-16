@@ -1,1 +1,1 @@
-export type ExuluFieldTypes = "text" | "longText" | "shortText" | "number" | "decimal" | "boolean" | "code" | "json" | "markdown" | "file" | "enum"
+export type ExuluFieldTypes = "text" | "longText" | "shortText" | "number" | "decimal" | "boolean" | "code" | "json" | "markdown" | "file" | "enum" | "date" | "uuid"

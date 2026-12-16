@@ -1,21 +1,6 @@
 "use client";
 
-/**
- * ManageFoldersDialog — the super-admin surface for the knowledge folders
- * (knowledge-folders design D7/D8).
- *
- * One row per folder (icon, name, description, sort order), each saved on
- * demand, plus a form for a new one. Deleting only drops the folder: its
- * contexts fall back to Ungrouped, which is what the confirmation says.
- *
- * Every write is awaited and the parent's hook refetches (no optimistic
- * state); a failure toasts and leaves the row's draft intact so the admin can
- * retry without retyping. Folder order in the list is the page's order
- * (`sortFolders`), so a changed sort order simply moves the row on the next
- * refetch.
- */
-
-import { FolderPlus, Trash2 } from "@/components/icons";
+import { Folder, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
@@ -35,7 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { Folder } from "@/lib/knowledge/folders";
+import type { Folder as FolderData } from "@/lib/knowledge/folders";
 
 /** The editable half of a folder — what a row's draft and a create submit. */
 interface FolderDraft {
@@ -74,8 +59,8 @@ function useFolderFieldLabels(): FolderFieldLabels {
 export interface ManageFoldersDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  /** Folders in display order (the page hands over `useContextFolders`). */
-  folders: Folder[];
+  folder?: FolderData;
+  location: string;
   onCreate: (input: {
     name: string;
     description?: string;
@@ -119,6 +104,7 @@ function FolderFields({
   iconLabel,
   labels,
   idPrefix,
+  optionsLabel,
 }: {
   draft: FolderDraft;
   onChange: (next: FolderDraft) => void;
@@ -127,6 +113,7 @@ function FolderFields({
   labels: FolderFieldLabels;
   /** Unique per form, so every field's visible label is wired to its input. */
   idPrefix: string;
+  optionsLabel: string;
 }) {
   return (
     <div className="space-y-2">
@@ -141,7 +128,11 @@ function FolderFields({
             aria-label={iconLabel}
             className="flex size-10 shrink-0 items-center justify-center rounded-md bg-muted/60 p-2 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <ContextIcon name={draft.icon} className="size-full" />
+            {draft.icon ? (
+              <ContextIcon name={draft.icon} className="size-full" />
+            ) : (
+              <Folder className="size-5 fill-primary/15 text-primary" />
+            )}
           </button>
         </ContextIconPicker>
 
@@ -153,6 +144,7 @@ function FolderFields({
             {labels.name}
           </Label>
           <Input
+            autoFocus
             id={`${idPrefix}-name`}
             value={draft.name}
             onChange={(event) =>
@@ -161,274 +153,174 @@ function FolderFields({
             placeholder={labels.namePlaceholder}
           />
         </div>
-
-        <div className="w-20 space-y-1">
-          <Label
-            htmlFor={`${idPrefix}-sort`}
-            className="text-xs text-muted-foreground"
-          >
-            {labels.sortOrder}
-          </Label>
-          <Input
-            id={`${idPrefix}-sort`}
-            type="number"
-            inputMode="numeric"
-            value={draft.sortOrder}
-            onChange={(event) =>
-              onChange({ ...draft, sortOrder: event.target.value })
-            }
-          />
+      </div>
+      <details className="pt-2">
+        <summary className="cursor-pointer text-sm text-muted-foreground">
+          {optionsLabel}
+        </summary>
+        <div className="mt-3 flex items-end gap-3">
+          <div className="order-last w-24 space-y-1">
+            <Label
+              htmlFor={`${idPrefix}-sort`}
+              className="text-xs text-muted-foreground"
+            >
+              {labels.sortOrder}
+            </Label>
+            <Input
+              id={`${idPrefix}-sort`}
+              type="number"
+              inputMode="numeric"
+              value={draft.sortOrder}
+              onChange={(event) =>
+                onChange({ ...draft, sortOrder: event.target.value })
+              }
+            />
+          </div>
+          <div className="min-w-0 flex-1 space-y-1">
+            <Label
+              htmlFor={`${idPrefix}-description`}
+              className="text-xs text-muted-foreground"
+            >
+              {labels.description}
+            </Label>
+            <Input
+              id={`${idPrefix}-description`}
+              value={draft.description}
+              onChange={(event) =>
+                onChange({ ...draft, description: event.target.value })
+              }
+              placeholder={labels.descriptionPlaceholder}
+            />
+          </div>
         </div>
-      </div>
-
-      <div className="space-y-1">
-        <Label
-          htmlFor={`${idPrefix}-description`}
-          className="text-xs text-muted-foreground"
-        >
-          {labels.description}
-        </Label>
-        <Input
-          id={`${idPrefix}-description`}
-          value={draft.description}
-          onChange={(event) =>
-            onChange({ ...draft, description: event.target.value })
-          }
-          placeholder={labels.descriptionPlaceholder}
-        />
-      </div>
+      </details>
     </div>
-  );
-}
-
-/**
- * One existing folder: a draft seeded from the server row, saved explicitly.
- *
- * The draft deliberately survives a refetch (the row is keyed by folder id):
- * a save that landed leaves the draft equal to the server state anyway, and a
- * save that failed must not throw away what the admin typed.
- */
-function FolderEditorRow({
-  folder,
-  onUpdate,
-  onDelete,
-}: {
-  folder: Folder;
-  onUpdate: ManageFoldersDialogProps["onUpdate"];
-  onDelete: ManageFoldersDialogProps["onDelete"];
-}) {
-  const t = useTranslations("knowledge");
-  const labels = useFolderFieldLabels();
-
-  const [draft, setDraft] = React.useState<FolderDraft>({
-    name: folder.name,
-    description: folder.description ?? "",
-    icon: folder.icon ?? null,
-    sortOrder: String(folder.sort_order ?? 0),
-  });
-  const [confirmingDelete, setConfirmingDelete] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-
-  const input = toInput(draft);
-  const dirty =
-    input !== null &&
-    (input.name !== folder.name ||
-      input.description !== (folder.description ?? "") ||
-      input.icon !== (folder.icon ?? null) ||
-      input.sort_order !== (folder.sort_order ?? 0));
-
-  const save = async () => {
-    if (!input) return;
-    setBusy(true);
-    try {
-      await onUpdate(folder.id, input);
-    } catch {
-      toast.error(t("library.folders.saveError"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const remove = async () => {
-    setBusy(true);
-    try {
-      await onDelete(folder.id);
-      setConfirmingDelete(false);
-    } catch {
-      toast.error(t("library.folders.deleteError"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <li className="space-y-2 p-3">
-      <FolderFields
-        draft={draft}
-        onChange={setDraft}
-        idPrefix={`folder-${folder.id}`}
-        iconLabel={t("library.folders.setIcon", { name: folder.name })}
-        labels={labels}
-      />
-
-      <div className="flex flex-wrap items-center justify-end gap-2">
-        <span className="mr-auto text-xs text-muted-foreground">
-          {t("library.folders.count", { count: folder.context_ids.length })}
-        </span>
-        {confirmingDelete ? (
-          <>
-            <span className="text-xs text-muted-foreground">
-              {t("library.folders.deleteConfirm")}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => setConfirmingDelete(false)}
-            >
-              {t("library.folders.cancel")}
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={busy}
-              onClick={remove}
-            >
-              {t("library.folders.delete")}
-            </Button>
-          </>
-        ) : (
-          <>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={busy}
-              onClick={() => setConfirmingDelete(true)}
-            >
-              <Trash2 aria-hidden="true" className="mr-1.5 size-3.5" />
-              {t("library.folders.delete")}
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              disabled={!dirty || busy}
-              onClick={save}
-            >
-              {t("library.folders.save")}
-            </Button>
-          </>
-        )}
-      </div>
-    </li>
-  );
-}
-
-const EMPTY_DRAFT: FolderDraft = {
-  name: "",
-  description: "",
-  icon: null,
-  sortOrder: "0",
-};
-
-/** The create form: same fields, cleared once the folder exists. */
-function NewFolderForm({
-  onCreate,
-}: {
-  onCreate: ManageFoldersDialogProps["onCreate"];
-}) {
-  const t = useTranslations("knowledge");
-  const labels = useFolderFieldLabels();
-
-  const [draft, setDraft] = React.useState<FolderDraft>(EMPTY_DRAFT);
-  const [busy, setBusy] = React.useState(false);
-
-  const input = toInput(draft);
-
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault();
-    if (!input) return;
-    setBusy(true);
-    try {
-      await onCreate(input);
-      setDraft(EMPTY_DRAFT);
-    } catch {
-      toast.error(t("library.folders.createError"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <form
-      onSubmit={submit}
-      aria-label={t("library.folders.newTitle")}
-      className="space-y-3 rounded-md border border-dashed p-3"
-    >
-      <p className="text-sm font-medium text-foreground">
-        {t("library.folders.newTitle")}
-      </p>
-
-      <FolderFields
-        draft={draft}
-        onChange={setDraft}
-        idPrefix="new-folder"
-        iconLabel={t("library.folders.newIcon")}
-        labels={labels}
-      />
-
-      <div className="flex justify-end">
-        <Button type="submit" size="sm" disabled={!input || busy}>
-          <FolderPlus aria-hidden="true" className="mr-1.5 size-4" />
-          {t("library.folders.create")}
-        </Button>
-      </div>
-    </form>
   );
 }
 
 export function ManageFoldersDialog({
   open,
   onOpenChange,
-  folders,
+  folder,
+  location,
   onCreate,
   onUpdate,
   onDelete,
 }: ManageFoldersDialogProps) {
-  const t = useTranslations("knowledge");
-
+  const t = useTranslations("knowledge.library.folders");
+  const labels = useFolderFieldLabels();
+  const [draft, setDraft] = React.useState<FolderDraft>({
+    name: folder?.name ?? "",
+    description: folder?.description ?? "",
+    icon: folder?.icon ?? null,
+    sortOrder: String(folder?.sort_order ?? 0),
+  });
+  const [confirming, setConfirming] = React.useState(false);
+  const [busy, setBusy] = React.useState(false);
+  const input = toInput(draft);
+  const dirty =
+    input &&
+    (!folder ||
+      input.name !== folder.name ||
+      input.description !== (folder.description ?? "") ||
+      input.icon !== (folder.icon ?? null) ||
+      input.sort_order !== (folder.sort_order ?? 0));
+  const title = folder ? t("edit") : t("newTitle");
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || !input || !dirty || confirming) return;
+    setBusy(true);
+    try {
+      if (folder) await onUpdate(folder.id, input);
+      else await onCreate(input);
+      onOpenChange(false);
+    } catch {
+      toast.error(folder ? t("saveError") : t("createError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async () => {
+    if (!folder || busy) return;
+    setBusy(true);
+    try {
+      await onDelete(folder.id);
+      onOpenChange(false);
+    } catch {
+      toast.error(t("deleteError"));
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85dvh] overflow-y-auto sm:max-w-2xl">
+    <Dialog
+      open={open}
+      onOpenChange={(v) => {
+        if (!busy) onOpenChange(v);
+      }}
+    >
+      <DialogContent className="max-h-[85dvh] overflow-y-auto rounded-2xl sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>{t("library.folders.manageTitle")}</DialogTitle>
-          <DialogDescription>
-            {t("library.folders.manageDescription")}
+          <DialogTitle>{title}</DialogTitle>
+          <DialogDescription className="break-words">
+            {location}
           </DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-4">
-          {folders.length === 0 ? (
-            <p className="rounded-md border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
-              {t("library.folders.empty")}
-            </p>
+        <form aria-label={title} className="space-y-5" onSubmit={submit}>
+          <FolderFields
+            draft={draft}
+            onChange={setDraft}
+            labels={labels}
+            idPrefix="knowledge-folder"
+            optionsLabel={t("options")}
+            iconLabel={
+              folder ? t("setIcon", { name: folder.name }) : t("newIcon")
+            }
+          />
+          {confirming ? (
+            <p className="text-sm">{t("deleteConfirm")}</p>
           ) : (
-            <ul className="divide-y divide-border rounded-md border">
-              {folders.map((folder) => (
-                <FolderEditorRow
-                  key={folder.id}
-                  folder={folder}
-                  onUpdate={onUpdate}
-                  onDelete={onDelete}
-                />
-              ))}
-            </ul>
+            <p className="text-xs text-muted-foreground">{t("shared")}</p>
           )}
-
-          <NewFolderForm onCreate={onCreate} />
-        </div>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {folder && !confirming && (
+              <Button
+                type="button"
+                className="mr-auto text-destructive"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setConfirming(true)}
+              >
+                <Trash2 className="mr-1.5 size-4" />
+                {t("delete")}
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={() =>
+                confirming ? setConfirming(false) : onOpenChange(false)
+              }
+            >
+              {t("cancel")}
+            </Button>
+            {confirming ? (
+              <Button
+                type="button"
+                variant="destructive"
+                disabled={busy}
+                onClick={remove}
+              >
+                {t("delete")}
+              </Button>
+            ) : (
+              <Button type="submit" disabled={!dirty || busy}>
+                {folder ? t("save") : t("create")}
+              </Button>
+            )}
+          </div>
+        </form>
       </DialogContent>
     </Dialog>
   );

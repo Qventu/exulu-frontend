@@ -635,7 +635,7 @@ export function useEditorReferenceData(agentId: string): UseEditorReferenceData 
         memoryBase?: { ok: boolean; missing: string[] } | null;
       }[];
     };
-  }>(GET_CONTEXTS_EDITOR);
+  }>(GET_CONTEXTS_EDITOR, { fetchPolicy: "cache-and-network" });
 
   const allTools = toolsQuery.data?.tools?.items ?? [];
   // Item 68: exclude self (no self-calls); agentic_context_search has its own

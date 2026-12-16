@@ -157,7 +157,7 @@ function renderCard(
     props?: Partial<ImportsCardProps>;
   } = {},
 ) {
-  const all: ImportsCardProps = { context, ...props };
+  const all: ImportsCardProps = { context, canWrite: true, ...props };
   const card = (
     <NextIntlClientProvider locale="en" messages={enMessages}>
       <ConfigContext.Provider value={config}>
@@ -208,6 +208,12 @@ describe("ImportsCard", () => {
       screen.getByText(/900 created, 0 updated, 100 failed, 0 invalid/),
     ).toBeTruthy();
     expect(screen.getByText(/Took 42s/)).toBeTruthy();
+  });
+
+  it("keeps a reader from cancelling even their own import", async () => {
+    renderCard([jobsMock([RUNNING_ROW])], { viewer: { id: 7 }, props: { canWrite: false } });
+    await screen.findByText("Running");
+    expect(screen.queryByRole("button", { name: "Cancel import" })).toBeNull();
   });
 
   it("shows Cancel only while a row is running", async () => {

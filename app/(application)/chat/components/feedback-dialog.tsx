@@ -7,8 +7,8 @@
  * extractReferencedItems block of the chat.tsx monolith (chat.tsx:1413–1706):
  * - free-text description + CREATE_FEEDBACK (chat/queries.ts copy);
  * - on negative feedback, the sources cited in the rated answer are listed;
- * - per-source "Deactivate" is rendered ONLY for users passing the interim
- *   knowledge-curation gate (`can(user, { area: "agents", level: "write" })`,
+ * - per-source "Deactivate" is rendered ONLY for users passing the
+ *   knowledge-curation gate (`can(user, { area: "knowledge", level: "write" })`,
  *   provided by the mount as `canDeactivateSources` — fixes U3);
  * - deactivation confirms via the inline two-step strip INSIDE this dialog
  *   ("Archives {item} globally for every user." + Confirm deactivate /
@@ -59,12 +59,7 @@ export interface FeedbackDialogProps {
   /** null = closed. */
   target: FeedbackTarget | null;
   onOpenChange: (open: boolean) => void;
-  /**
-   * `can(user, { area: "agents", level: "write" })` from lib/rights — interim
-   * knowledge-curation gate (FLAGGED backend dependency: swaps to a
-   * `role.knowledge` predicate when that key lands). Gates the per-source
-   * Deactivate rows (item 58 / U3 fix).
-   */
+  /** Knowledge write access gates source deactivation. */
   canDeactivateSources: boolean;
 }
 

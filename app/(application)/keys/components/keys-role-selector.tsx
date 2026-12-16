@@ -29,6 +29,7 @@ export function KeysRoleSelector(props: KeysRoleSelectorProps) {
       emptyText={t("roles.empty")}
       permissionCopy={{
         agents: t("roles.areaAgents"),
+        knowledge: t("roles.areaKnowledge"),
         workflows: t("roles.areaWorkflows"),
         variables: t("roles.areaVariables"),
         users: t("roles.areaUsers"),
