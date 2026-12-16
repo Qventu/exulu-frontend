@@ -31,7 +31,7 @@ import { openCommandPalette } from "@/components/shell/command-palette";
 import { ConfigContext } from "@/components/shell/config-context";
 import { TopBarBudget } from "@/components/shell/top-bar-budget";
 import { UserMenu, type UserMenuUser } from "@/components/shell/user-menu";
-import { useSidekick } from "@/components/sidekick/sidekick-provider";
+import { SIDEKICK_PANEL_ID, useSidekick } from "@/components/sidekick/sidekick-provider";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
 import {
@@ -67,7 +67,8 @@ function SidekickToggle() {
   const t = useTranslations("sidekick");
   const { available, open, setOpen } = useSidekick();
   if (!available) return null;
-  const label = open ? t("close") : t("open");
+  // One fixed name (the visible "Sidekick"); the state is aria-expanded on
+  // the panel it controls. The tooltip says what a click will do.
   return (
     <Tooltip>
       <TooltipTrigger asChild>
@@ -75,8 +76,8 @@ function SidekickToggle() {
           type="button"
           variant="ghost"
           size="sm"
-          aria-pressed={open}
-          aria-label={label}
+          aria-expanded={open}
+          aria-controls={SIDEKICK_PANEL_ID}
           onClick={() => setOpen(!open)}
           className={cn(
             "shrink-0 gap-1.5 text-sidebar-foreground/70 hover:bg-sidebar-accent/50 hover:text-sidebar-foreground",
@@ -87,7 +88,7 @@ function SidekickToggle() {
           {t("title")}
         </Button>
       </TooltipTrigger>
-      <TooltipContent side="bottom">{label}</TooltipContent>
+      <TooltipContent side="bottom">{open ? t("close") : t("open")}</TooltipContent>
     </Tooltip>
   );
 }

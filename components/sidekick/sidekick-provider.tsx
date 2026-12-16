@@ -93,6 +93,9 @@ const sessionKey = (userKey: string) => `exulu.sidekick.session.${userKey}`;
 export const modelKey = (userKey: string) => `exulu.sidekick.model.${userKey}`;
 /** The user's reply-language choice for the Sidekick (sidekick-start.tsx). */
 const languageKey = (userKey: string) => `exulu.sidekick.language.${userKey}`;
+/** The panel element's id: the top-bar toggle names it in `aria-controls`. */
+export const SIDEKICK_PANEL_ID = "sidekick-panel";
+
 /** The backend's caps on the context strings (ee/sidekick/context.ts). */
 const MAX_ROUTE = 500;
 const MAX_LABEL = 200;

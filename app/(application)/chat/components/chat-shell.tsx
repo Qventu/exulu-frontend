@@ -16,12 +16,24 @@
  * - Exports CHAT_COLUMN — the ONE column width every in-column surface uses
  *   (messages, suggestions, alerts, notices, composer, disclaimer), replacing
  *   the legacy 850/672/850 mix (chat.md U1/U9).
+ * - The Sidekick's agent (`config.sidekick.agentId`) never runs on this page:
+ *   its conversations belong in the Sidekick panel, which sends the screen
+ *   context, renders change cards and guards unsaved edits. A link here (a
+ *   modified click in the panel's history) hands the session to the panel,
+ *   opens it, and replaces the URL with /agents; nothing of the chat renders
+ *   meanwhile. A user who may not use the Sidekick is only redirected.
  */
 
-import { usePathname, useSelectedLayoutSegment } from "next/navigation";
+import {
+  usePathname,
+  useRouter,
+  useSelectedLayoutSegment,
+} from "next/navigation";
 import * as React from "react";
 
+import { ConfigContext } from "@/components/shell/config-context";
 import { isChatSessionRoute } from "@/components/shell/mobile-topbar";
+import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { cn } from "@/lib/utils";
 import type { Agent } from "@/types/models/agent";
 
@@ -132,6 +144,9 @@ export interface ChatShellProps {
 }
 
 export function ChatShell({ agent, children }: ChatShellProps) {
+  const router = useRouter();
+  const config = React.useContext(ConfigContext);
+  const sidekick = useSidekick();
   const pathname = usePathname();
   // The child segment as the ROUTER TREE sees it ("new", a session id, or
   // "search") — after the lazy-create URL swap this stays "new" while
@@ -260,6 +275,34 @@ export function ChatShell({ agent, children }: ChatShellProps) {
       beginLazyCreate,
     ],
   );
+
+  // --- the Sidekick's agent goes to the panel -------------------------------
+  const sidekickAgentId = config?.sidekick?.agentId || null;
+  const isSidekickAgent = !!sidekickAgentId && agent.id === sidekickAgentId;
+  const handedOverRef = React.useRef(false);
+  const { available: sidekickAvailable, setOpen: openSidekick, setSessionId: setSidekickSession } = sidekick;
+  React.useEffect(() => {
+    if (!isSidekickAgent || handedOverRef.current) return;
+    handedOverRef.current = true;
+    if (sidekickAvailable) {
+      // "new" starts a fresh conversation; a session id opens that one; the
+      // agent's other routes (search) leave the panel's session as it is.
+      if (selectedSegment === "new") setSidekickSession(null);
+      else if (selectedSegment && selectedSegment !== "search") {
+        setSidekickSession(selectedSegment);
+      }
+      openSidekick(true);
+    }
+    router.replace("/agents");
+  }, [
+    isSidekickAgent,
+    sidekickAvailable,
+    selectedSegment,
+    setSidekickSession,
+    openSidekick,
+    router,
+  ]);
+  if (isSidekickAgent) return null;
 
   return (
     <ChatShellContext.Provider value={value}>

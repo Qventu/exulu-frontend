@@ -265,7 +265,7 @@ function App({
 }
 
 const sidekickButton = () =>
-  screen.queryByRole("button", { name: /the sidekick/i });
+  screen.queryByRole("button", { name: "Sidekick" });
 
 beforeEach(() => {
   backend.agent = AGENT;
@@ -355,12 +355,17 @@ describe("Sidekick button", () => {
     render(<App />);
     const button = sidekickButton();
     expect(button).not.toBeNull();
-    expect(button!.getAttribute("aria-pressed")).toBe("false");
+    // One fixed name; the state is aria-expanded on the panel it controls.
+    expect(button!.getAttribute("aria-pressed")).toBeNull();
+    expect(button!.getAttribute("aria-expanded")).toBe("false");
     expect(screen.queryByTestId("session-screen")).toBeNull();
 
     fireEvent.click(button!);
     expect(screen.getByTestId("session-screen")).toBeTruthy();
-    expect(sidekickButton()!.getAttribute("aria-pressed")).toBe("true");
+    const opened = sidekickButton()!;
+    expect(opened.getAttribute("aria-expanded")).toBe("true");
+    const panel = document.getElementById(opened.getAttribute("aria-controls")!);
+    expect(panel).toBe(screen.getByRole("complementary", { name: "Sidekick" }));
 
     fireEvent.click(sidekickButton()!);
     expect(screen.queryByTestId("session-screen")).toBeNull();

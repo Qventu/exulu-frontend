@@ -123,6 +123,8 @@ export interface SidePanelProps {
    * docking would come out of the content's width rather than the window's.
    */
   dock?: boolean;
+  /** Put on the panel element, so a control elsewhere can name it (`aria-controls`). */
+  id?: string;
   className?: string;
   children: React.ReactNode;
 }
@@ -140,6 +142,7 @@ export function SidePanel({
   maxWidth = DEFAULT_MAX_WIDTH,
   mobileSize = "default",
   dock = true,
+  id,
   className,
   children,
 }: SidePanelProps) {
@@ -272,6 +275,7 @@ export function SidePanel({
     return (
       <Sheet open={open} onOpenChange={onOpenChange}>
         <SheetContent
+          id={id}
           side={bottom ? "bottom" : "right"}
           // Hide SheetContent's built-in close X (its only direct <button> child);
           // the header below renders the spec'd ≥44px close target instead.
@@ -327,6 +331,7 @@ export function SidePanel({
   return (
     <aside
       ref={panelRef}
+      id={id}
       role="complementary"
       aria-label={title}
       tabIndex={-1}

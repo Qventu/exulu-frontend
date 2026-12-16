@@ -82,7 +82,7 @@ import { ConfigContext } from "@/components/shell/config-context";
 import type { Agent } from "@/types/models/agent";
 import type { AgentSession } from "@/types/models/agent-session";
 
-import { useSidekickInternals } from "./sidekick-provider";
+import { SIDEKICK_PANEL_ID, useSidekickInternals } from "./sidekick-provider";
 import { renderSidekickStart } from "./sidekick-start";
 import { WorkingEdge } from "./working-edge";
 
@@ -194,6 +194,7 @@ export function SidekickPanel() {
         <SidekickConversation agent={agent} onClose={close} />
       ) : (
         <SidePanel
+          id={SIDEKICK_PANEL_ID}
           open
           onOpenChange={(next) => {
             if (!next) close();
@@ -440,6 +441,7 @@ function SidekickConversation({
   return (
     <ChatShellContext.Provider value={shell}>
       <SidePanel
+        id={SIDEKICK_PANEL_ID}
         open
         onOpenChange={(next) => {
           if (!next) onClose();
