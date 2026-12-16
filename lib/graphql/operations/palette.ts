@@ -15,6 +15,25 @@
 
 import { gql } from "@apollo/client";
 
+import {
+  excludeSidekickSessions,
+  type SidekickConfigSlice,
+} from "@/lib/sidekick/session-filter";
+
+/**
+ * The palette's session filters: a title search when there is a term, and
+ * never the Sidekick's conversations (they live in its panel). Undefined when
+ * there is nothing to filter, so Recent queries exactly as before.
+ */
+export function paletteSessionFilters(term: string | null, config: SidekickConfigSlice) {
+  const exclude = excludeSidekickSessions(config);
+  const filters = [
+    ...(term !== null ? [{ title: { contains: term } }] : []),
+    ...(exclude ? [exclude] : []),
+  ];
+  return filters.length > 0 ? filters : undefined;
+}
+
 /**
  * Chat sessions, newest first. Serves both palette uses:
  * - Recent: `{ page: 1, limit: 3 }` (no filters)

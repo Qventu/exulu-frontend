@@ -30,6 +30,11 @@
  *   and reloads), but reloading it would remount the screen mid-stream.
  *   `handleController` records the id as the screen's own before it tells
  *   the provider, and the load effect skips an id the screen already shows.
+ * - **It shows that it works.** `handleController` also derives what the
+ *   turn is doing (`turnActivity`) for the `WorkingEdge` around the content;
+ *   it is a string in state, so only a change of it re-renders the host.
+ * - **Its history is the Sidekick's only.** The rail is the shared one, given
+ *   the Sidekick agent, and `useChatSessions` lists one agent's sessions.
  *
  * Mount inside the app shell (Apollo, UserContext): it is rendered by
  * `AppShell` next to the workspace column, and reads its state from
@@ -61,6 +66,10 @@ import {
 import { SessionScreen } from "@/app/(application)/chat/components/session-screen";
 import type { ChatSessionController } from "@/app/(application)/chat/hooks";
 import {
+  turnActivity,
+  type TurnActivity,
+} from "@/app/(application)/chat/use-turn-progress";
+import {
   GET_AGENT_BY_ID,
   GET_AGENT_MESSAGES,
   GET_AGENT_SESSION_BY_ID,
@@ -75,6 +84,7 @@ import type { AgentSession } from "@/types/models/agent-session";
 
 import { useSidekickInternals } from "./sidekick-provider";
 import { renderSidekickStart } from "./sidekick-start";
+import { WorkingEdge } from "./working-edge";
 
 /** Stable identity: SessionScreenInner is memoized on its props. */
 const NO_MESSAGES: UIMessage[] = [];
@@ -274,12 +284,16 @@ function SidekickConversation({
   // a freshly keyed screen is its starting point; a later change from no
   // session to one is the lazy create, which the provider has to learn.
   const controllerRef = React.useRef<ChatSessionController | null>(null);
+  // What the turn is doing, for the working edge. A string, so the report
+  // after every streamed token re-renders nothing until it changes.
+  const [activity, setActivity] = React.useState<TurnActivity>("idle");
   const seenRef = React.useRef<{ nonce: number; id: string | null } | null>(
     null,
   );
   const handleController = React.useCallback(
     (controller: ChatSessionController) => {
       controllerRef.current = controller;
+      setActivity(turnActivity(controller));
       const id = liveSessionId(controller);
       const seen = seenRef.current;
       if (!seen || seen.nonce !== screen.nonce) {
@@ -438,51 +452,53 @@ function SidekickConversation({
         maxWidth={PANEL_MAX}
         mobileSize="full"
       >
-        {/* overflow-clip: only MessageColumn scrolls (agent-panel.tsx). */}
-        <div
-          className="relative flex h-full min-h-0 w-full overflow-clip"
-          aria-busy={loadingId !== null || undefined}
-        >
-          <HistoryRail
-            agent={agent}
-            paths={paths}
-            activeSessionId={shownId ?? undefined}
-            hideAgentSwitcher
-          />
-          <SessionScreen
-            agent={agent}
-            initialSession={screen.session}
-            initialMessages={screen.messages}
-            sessionPath={currentUrl}
-            onController={handleController}
-            compact
-            extraBody={extraBody}
-            modelRequired={modelRequired}
-            aboveComposer={renderSidekickStart}
-          />
-          {loadingId !== null ? (
-            <div className="absolute inset-0 flex items-center justify-center bg-background/80">
-              <Loading className="size-5" />
-            </div>
-          ) : loadFailed ? (
-            <div
-              role="alert"
-              className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/95 p-4 text-center"
-            >
-              <p className="text-sm text-muted-foreground">
-                {t("sessionLoadFailed")}
-              </p>
-              <div className="flex gap-2">
-                <Button type="button" size="sm" onClick={() => setFailedId(null)}>
-                  {t("retry")}
-                </Button>
-                <Button type="button" size="sm" variant="outline" onClick={startNewChat}>
-                  {t("newChat")}
-                </Button>
+        <WorkingEdge activity={activity}>
+          {/* overflow-clip: only MessageColumn scrolls (agent-panel.tsx). */}
+          <div
+            className="relative flex h-full min-h-0 w-full overflow-clip"
+            aria-busy={loadingId !== null || undefined}
+          >
+            <HistoryRail
+              agent={agent}
+              paths={paths}
+              activeSessionId={shownId ?? undefined}
+              hideAgentSwitcher
+            />
+            <SessionScreen
+              agent={agent}
+              initialSession={screen.session}
+              initialMessages={screen.messages}
+              sessionPath={currentUrl}
+              onController={handleController}
+              compact
+              extraBody={extraBody}
+              modelRequired={modelRequired}
+              aboveComposer={renderSidekickStart}
+            />
+            {loadingId !== null ? (
+              <div className="absolute inset-0 flex items-center justify-center bg-background/80">
+                <Loading className="size-5" />
               </div>
-            </div>
-          ) : null}
-        </div>
+            ) : loadFailed ? (
+              <div
+                role="alert"
+                className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background/95 p-4 text-center"
+              >
+                <p className="text-sm text-muted-foreground">
+                  {t("sessionLoadFailed")}
+                </p>
+                <div className="flex gap-2">
+                  <Button type="button" size="sm" onClick={() => setFailedId(null)}>
+                    {t("retry")}
+                  </Button>
+                  <Button type="button" size="sm" variant="outline" onClick={startNewChat}>
+                    {t("newChat")}
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </WorkingEdge>
       </SidePanel>
     </ChatShellContext.Provider>
   );

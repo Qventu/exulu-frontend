@@ -44,6 +44,7 @@ import {
   type NavConfig,
   type NavEntry,
 } from "@/components/shell/nav-config";
+import { ConfigContext } from "@/components/shell/config-context";
 import { useLanguage } from "@/components/shell/language-provider";
 import { ShimmeringText } from "@/components/primitives/shimmering-text";
 import {
@@ -59,6 +60,7 @@ import { useSidebar } from "@/components/ui/sidebar";
 import { locales, type Locale } from "@/i18n/config";
 import {
   PALETTE_CHAT_SESSIONS,
+  paletteSessionFilters,
   PALETTE_KNOWLEDGE_CONTEXTS,
   PALETTE_SEARCH_AGENTS,
   PALETTE_SEARCH_PROJECTS,
@@ -295,10 +297,19 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
       .slice(0, RECENT_PAGES_MAX);
   }, [term, recentIds, visibleById, activeEntry]);
 
+  // The Sidekick's conversations stay out of both session lists (they live in
+  // its panel); `config` here is typed as NavConfig, so the Sidekick block is
+  // read from the context.
+  const sidekickConfig = React.useContext(ConfigContext);
+  const recentFilters = paletteSessionFilters(null, sidekickConfig);
   const recentSessionsQuery = useQuery(PALETTE_CHAT_SESSIONS, {
     skip: !open,
     fetchPolicy: "cache-and-network",
-    variables: { page: 1, limit: RECENT_SESSIONS_MAX },
+    variables: {
+      page: 1,
+      limit: RECENT_SESSIONS_MAX,
+      ...(recentFilters ? { filters: recentFilters } : {}),
+    },
   });
   const recentSessions: PaletteSessionItem[] = (
     term === ""
@@ -346,7 +357,7 @@ export function CommandPalette({ user, config, onSendFeedback }: CommandPaletteP
     variables: {
       page: 1,
       limit: SEARCH_PAGE_SIZE,
-      filters: [{ title: { contains: debounced } }],
+      filters: paletteSessionFilters(debounced, sidekickConfig),
     },
   });
   const projectsSearch = useQuery(PALETTE_SEARCH_PROJECTS, {

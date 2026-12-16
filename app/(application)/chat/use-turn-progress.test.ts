@@ -36,6 +36,7 @@ import { afterEach, describe, expect, test, vi } from "vitest";
 
 import type { ChatSessionController } from "./hooks";
 import {
+  turnActivity,
   useProgressRelay,
   useTurnProgress,
   type TurnProgress,
@@ -378,5 +379,92 @@ describe("the composed pipeline, wired exactly as SessionScreenInner wires it", 
     rerender({ messages: [], status: "streaming", enabled: true });
 
     expect(onProgress).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// turnActivity — what the turn is doing right now (the Sidekick's status line)
+// ---------------------------------------------------------------------------
+
+describe("turnActivity", () => {
+  const user: UIMessage = { id: "u", role: "user", parts: [{ type: "text", text: "hi" }] };
+  const assistant = (...parts: unknown[]): UIMessage =>
+    ({ id: "a", role: "assistant", parts }) as UIMessage;
+  const tool = (name: string, state: string, extra: object = {}) => ({
+    type: `tool-${name}`,
+    toolCallId: `${name}-${state}`,
+    state,
+    input: {},
+    ...extra,
+  });
+  const at = (
+    status: ChatSessionController["status"],
+    messages: UIMessage[],
+    catchingUp = false,
+  ) => turnActivity({ status, messages, catchingUp });
+
+  test("idle when ready and nothing waits", () => {
+    expect(at("ready", [])).toBe("idle");
+    expect(at("ready", [user, assistant({ type: "text", text: "done" })])).toBe("idle");
+    expect(at("error", [user])).toBe("idle");
+  });
+
+  test("thinking while submitted, before the first token", () => {
+    expect(at("submitted", [user])).toBe("thinking");
+  });
+
+  test("thinking while streaming text with no tool running", () => {
+    expect(
+      at("streaming", [user, assistant(tool("sidekick_read", "output-available"), { type: "text", text: "So" })]),
+    ).toBe("thinking");
+  });
+
+  test("names the tool that is running", () => {
+    expect(at("streaming", [user, assistant(tool("sidekick_read", "input-available"))])).toBe(
+      "tool:sidekick_read",
+    );
+    expect(
+      at("streaming", [user, assistant(tool("sidekick_agent_create", "input-streaming"))]),
+    ).toBe("tool:sidekick_agent_create");
+  });
+
+  test("a dynamic tool is named by its toolName", () => {
+    expect(
+      at("streaming", [
+        user,
+        assistant({ type: "dynamic-tool", toolName: "sidekick_playbook", toolCallId: "d", state: "input-available", input: {} } satisfies DynamicToolUIPart),
+      ]),
+    ).toBe("tool:sidekick_playbook");
+  });
+
+  test("the latest running tool wins", () => {
+    expect(
+      at("streaming", [
+        user,
+        assistant(tool("sidekick_read", "input-available"), tool("sidekick_agent_update", "input-available")),
+      ]),
+    ).toBe("tool:sidekick_agent_update");
+  });
+
+  test("waiting for approval once the stream has stopped on an approval request", () => {
+    expect(
+      at("ready", [
+        user,
+        assistant(tool("sidekick_agent_update", "approval-requested", { approval: { id: "x" } })),
+      ]),
+    ).toBe("waiting-for-approval");
+  });
+
+  test("an answered approval is not waiting any more", () => {
+    expect(
+      at("ready", [
+        user,
+        assistant(tool("sidekick_agent_update", "approval-responded", { approval: { id: "x", approved: true } })),
+      ]),
+    ).toBe("idle");
+  });
+
+  test("a turn running on the server this tab is catching up on is working", () => {
+    expect(at("ready", [user], true)).toBe("thinking");
   });
 });

@@ -58,6 +58,7 @@ import {
   CREATE_AGENT_SESSION,
   GET_AGENT_SESSION_BY_ID,
   GET_AGENT_SESSIONS,
+  chatSessionFilters,
   GET_LITELLM_CATALOG,
   GET_MY_MEMORIES,
   GET_USER_BY_ID,
@@ -1689,26 +1690,7 @@ export function useChatSessions({
     variables: {
       page: 1,
       limit,
-      filters: {
-        agent: {
-          eq: agentId,
-        },
-        // Exclude routine/workflow run sessions from chat history. Knex
-        // compiles { eq: null } to WHERE run IS NULL (see backend
-        // convert-graphql-filter-operator-to-pg-query). New run sessions carry
-        // a non-null run; pre-existing ones (no backfill) still have run = null
-        // and are not excluded.
-        run: {
-          eq: null,
-        },
-        ...(search && search.length >= 3
-          ? {
-              title: {
-                contains: search,
-              },
-            }
-          : {}),
-      },
+      filters: chatSessionFilters({ agentId, search }),
     },
     onCompleted: () => {
       setInitialLoadDone(true);

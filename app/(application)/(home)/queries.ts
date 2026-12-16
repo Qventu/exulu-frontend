@@ -1,5 +1,10 @@
 import { gql } from "@apollo/client";
 
+import {
+  excludeSidekickSessions,
+  type SidekickConfigSlice,
+} from "@/lib/sidekick/session-filter";
+
 /**
  * GraphQL operations for the Home / "Today" dashboard, colocated per
  * design/codebase-structure.md §1.1/§3.2 (work item 2.7).
@@ -25,6 +30,15 @@ import { gql } from "@apollo/client";
 // ---------------------------------------------------------------------------
 // Region A — Resume (dashboard.md §3 #2)
 // ---------------------------------------------------------------------------
+
+/**
+ * Variables for the recent sessions: every agent's, except the Sidekick's
+ * (they live in its panel). Without a Sidekick: exactly `{ page, limit }`.
+ */
+export function homeResumeSessionVariables(limit: number, config: SidekickConfigSlice) {
+  const exclude = excludeSidekickSessions(config);
+  return exclude ? { page: 1, limit, filters: [exclude] } : { page: 1, limit };
+}
 
 /** Resume also needs the approval state of the most recent turn. */
 export const GET_AGENT_SESSIONS = gql`

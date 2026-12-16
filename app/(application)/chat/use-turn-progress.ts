@@ -43,7 +43,7 @@
  * surfacing late, for a transition this hook was never asked to watch.
  */
 
-import { isToolUIPart } from "ai";
+import { getToolName, isToolUIPart } from "ai";
 import * as React from "react";
 
 import type { ChatSessionController, ChatStatus } from "./hooks";
@@ -155,4 +155,53 @@ export function useProgressRelay(
     lastNonceRef.current = progress.nonce;
     onProgress?.(progress.reason);
   }, [progress.nonce, progress.reason, onProgress]);
+}
+
+/**
+ * What a turn is doing right now — the other half of this file's question.
+ * `useTurnProgress` says that something just FINISHED; a host that shows the
+ * work while it happens (the Sidekick's working edge) needs what is RUNNING:
+ *
+ *  - `"thinking"`: a turn is under way (`submitted` before the first token,
+ *    `streaming`, or a turn running on the server that this tab is catching
+ *    up on) and no tool is running.
+ *  - `"tool:<name>"`: the latest tool part of the last assistant message that
+ *    has not reached a result yet (input still streaming, or running).
+ *  - `"waiting-for-approval"`: the turn stopped on an approval request: the
+ *    stream is over and a tool waits for the user.
+ *  - `"idle"`: anything else.
+ *
+ * A plain string on purpose: a host keeps it in state and React bails out of
+ * an update that does not change it, so a token that changes nothing here
+ * re-renders nothing.
+ */
+export type TurnActivity =
+  | "idle"
+  | "thinking"
+  | "waiting-for-approval"
+  | `tool:${string}`;
+
+/** Tool states that mean "running or about to run". */
+const RUNNING_STATES = new Set<string>(["input-streaming", "input-available"]);
+
+export function turnActivity(
+  controller: Pick<ChatSessionController, "messages" | "status" | "catchingUp">,
+): TurnActivity {
+  const { messages, status, catchingUp } = controller;
+  const last = messages[messages.length - 1];
+  const toolParts =
+    last?.role === "assistant" ? last.parts.filter(isToolUIPart) : [];
+
+  if (status === "submitted" || status === "streaming" || catchingUp) {
+    for (let i = toolParts.length - 1; i >= 0; i--) {
+      if (RUNNING_STATES.has(toolParts[i].state)) {
+        return `tool:${getToolName(toolParts[i])}`;
+      }
+    }
+    return "thinking";
+  }
+  if (toolParts.some((part) => part.state === "approval-requested")) {
+    return "waiting-for-approval";
+  }
+  return "idle";
 }

@@ -100,12 +100,16 @@ vi.mock("@apollo/client", async (importOriginal) => {
   };
 });
 
-const RAIL_SESSIONS = vi.hoisted(() => ({ list: [] as unknown[] }));
+const RAIL_SESSIONS = vi.hoisted(() => ({
+  list: [] as unknown[],
+  /** The arguments each useChatSessions call got (the rail's list query). */
+  calls: [] as Array<{ agentId: string }>,
+}));
 vi.mock("@/app/(application)/chat/use-session-owners", () => ({
   useSessionOwners: () => ({}),
 }));
 vi.mock("@/app/(application)/chat/hooks", () => ({
-  useChatSessions: () => ({
+  useChatSessions: (args: { agentId: string }) => (RAIL_SESSIONS.calls.push(args), {
     sessions: RAIL_SESSIONS.list,
     itemCount: RAIL_SESSIONS.list.length,
     loading: false,
@@ -136,6 +140,10 @@ type StubMount = {
   };
   /** Stand-in for the lazy create: give the controller a session. */
   create: (id: string) => void;
+  /** Move the controller's transport state (status, messages, catchingUp). */
+  set: (patch: Record<string, unknown>) => void;
+  /** How often the screen rendered. */
+  renders: number;
 };
 const mounts = vi.hoisted(() => ({ list: [] as StubMount[] }));
 
@@ -160,7 +168,8 @@ vi.mock("@/app/(application)/chat/components/session-screen", async () => {
       const controller = {
         session: props.initialSession,
         status: "ready",
-        messages: [],
+        messages: [] as unknown[],
+        catchingUp: false,
         modelOverride: null,
         setModelOverride: () => {},
       };
@@ -176,13 +185,20 @@ vi.mock("@/app/(application)/chat/components/session-screen", async () => {
           controller.session = { id };
           rerender((n) => n + 1);
         },
+        set: (patch: Record<string, unknown>) => {
+          Object.assign(controller, patch);
+          rerender((n) => n + 1);
+        },
+        renders: 0,
       };
       mounts.list.push(record);
       return { controller, record };
     });
+    state.record.renders += 1;
     React.useEffect(() => {
       propsRef.current = props;
-      props.onController?.(state.controller);
+      // A fresh object each render, as useChatSession returns one.
+      props.onController?.({ ...state.controller });
     });
     return (
       <div
@@ -275,6 +291,7 @@ beforeEach(() => {
     },
   );
   RAIL_SESSIONS.list = [];
+  RAIL_SESSIONS.calls.length = 0;
   mounts.list.length = 0;
   router.push.mockClear();
   // Docked layout: SidePanel's `≥ lg` query matches.
@@ -531,5 +548,72 @@ describe("Sidekick panel — start and screen context", () => {
     expect(extraBody()).toEqual({
       sidekickContext: { route: "/agents/agent-7", entity: second, language: "en" },
     });
+  });
+});
+
+describe("Sidekick panel — history and working edge", () => {
+  const edge = () =>
+    document.querySelector<HTMLElement>('[data-slot="sidekick-working-edge"]')!;
+  const statusLine = () =>
+    edge().querySelector<HTMLElement>("[data-status-line]")!.textContent;
+  const openPanel = () => {
+    render(<App />);
+    fireEvent.click(sidekickButton()!);
+  };
+  const runningTool = (name: string, state = "input-available") => [
+    { id: "u", role: "user", parts: [{ type: "text", text: "hi" }] },
+    {
+      id: "a",
+      role: "assistant",
+      parts: [{ type: `tool-${name}`, toolCallId: "t1", state, input: {} }],
+    },
+  ];
+
+  test("the panel's history lists only the Sidekick's own sessions", () => {
+    openPanel();
+    expect(RAIL_SESSIONS.calls.length).toBeGreaterThan(0);
+    for (const call of RAIL_SESSIONS.calls) expect(call.agentId).toBe(SIDEKICK_ID);
+  });
+
+  test("the edge shows only while a turn runs, with what the Sidekick is doing", () => {
+    openPanel();
+    const mount = mounts.list[0];
+    expect(edge().hasAttribute("data-working")).toBe(false);
+    expect(statusLine()).toBe("");
+
+    act(() => mount.set({ status: "submitted" }));
+    expect(edge().getAttribute("data-working")).toBe("true");
+    expect(statusLine()).toBe("Thinking…");
+
+    act(() => mount.set({ status: "streaming", messages: runningTool("sidekick_agent_update") }));
+    expect(edge().getAttribute("data-working")).toBe("true");
+    expect(statusLine()).toBe("Preparing a change…");
+
+    act(() =>
+      mount.set({
+        status: "ready",
+        messages: runningTool("sidekick_agent_update", "approval-requested"),
+      }),
+    );
+    expect(edge().hasAttribute("data-working")).toBe(false);
+    expect(statusLine()).toBe("Waiting for your approval");
+
+    act(() => mount.set({ status: "ready", messages: [] }));
+    expect(edge().hasAttribute("data-working")).toBe(false);
+    expect(statusLine()).toBe("");
+  });
+
+  test("streaming tokens do not re-render the panel once the status is shown", () => {
+    openPanel();
+    const mount = mounts.list[0];
+    act(() => mount.set({ status: "streaming", messages: runningTool("sidekick_read") }));
+    const before = RAIL_SESSIONS.calls.length;
+    for (let i = 0; i < 5; i++) {
+      act(() => mount.set({ messages: runningTool("sidekick_read") }));
+    }
+    // The rail renders with the panel: a token that changes nothing on the
+    // edge must not re-render the host around the conversation.
+    expect(RAIL_SESSIONS.calls.length).toBe(before);
+    expect(mounts.list).toHaveLength(1);
   });
 });

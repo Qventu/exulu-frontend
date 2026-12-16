@@ -7134,7 +7134,15 @@
     },
     "tools": {
       "read": "Schlägt etwas nach",
-      "playbook": "Liest die Methode"
+      "playbook": "Liest die Methode",
+      "agentCreate": "Bereitet einen neuen Agenten vor",
+      "agentUpdate": "Bereitet eine Änderung vor"
+    },
+    "working": {
+      "thinking": "Denkt nach…",
+      "tool": "{label}…",
+      "otherTool": "Arbeitet…",
+      "approval": "Wartet auf Ihre Freigabe"
     }
   }
 }

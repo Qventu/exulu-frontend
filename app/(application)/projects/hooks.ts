@@ -26,6 +26,7 @@ import {
   DELETE_ITEM,
   DELETE_PROJECT,
   GET_AGENT_SESSIONS,
+  projectSessionFilters,
   GET_PROJECT_AGENTS,
   GET_PROJECT_BY_ID,
   GET_PROJECTS,
@@ -113,6 +114,7 @@ interface SessionsConnection {
  */
 export function useProjectSessions(projectId: string | undefined) {
   const [limit, setLimit] = React.useState(SESSIONS_PAGE_SIZE);
+  const config = React.useContext(ConfigContext);
 
   const { data, previousData, loading, error, refetch } = useQuery(
     GET_AGENT_SESSIONS,
@@ -121,7 +123,8 @@ export function useProjectSessions(projectId: string | undefined) {
       variables: {
         page: 1,
         limit,
-        filters: [{ project: { eq: projectId } }],
+        // Not the Sidekick's conversations: they live in its panel.
+        filters: projectSessionFilters(projectId, config),
       },
       skip: !projectId,
     },

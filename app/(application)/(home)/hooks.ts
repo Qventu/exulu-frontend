@@ -25,6 +25,7 @@ import {
   type BudgetLevel,
 } from "@/lib/budget";
 
+import { ConfigContext } from "@/components/shell/config-context";
 import { statValue } from "@/lib/statistics";
 import {
   GET_AGENT_SESSIONS,
@@ -38,6 +39,7 @@ import {
   GET_WORKFLOW_RUNS_STATISTICS,
   HOME_AGENT_NAMES,
   HOME_EVAL_RUNS_COUNT,
+  homeResumeSessionVariables,
 } from "./queries";
 
 const ATTENTION_POLL_MS = 60_000;
@@ -102,8 +104,10 @@ export function useResumeSessions(limit = 4): {
   loading: boolean;
   error: boolean;
 } {
+  const config = React.useContext(ConfigContext);
   const sessionsQuery = useQuery<SessionsResult>(GET_AGENT_SESSIONS, {
-    variables: { page: 1, limit },
+    // Not the Sidekick's conversations: they live in its panel.
+    variables: homeResumeSessionVariables(limit, config),
     fetchPolicy: "cache-and-network",
   });
   const agentsQuery = useQuery<AgentNamesResult>(HOME_AGENT_NAMES, {

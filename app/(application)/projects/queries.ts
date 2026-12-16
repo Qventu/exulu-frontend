@@ -1,5 +1,10 @@
 import { gql } from "@apollo/client";
 
+import {
+  excludeSidekickSessions,
+  type SidekickConfigSlice,
+} from "@/lib/sidekick/session-filter";
+
 /**
  * GraphQL operations for /projects, colocated per codebase-structure
  * §1.1/§3.2. Verbatim copies of the monolith's operations (queries/queries.ts
@@ -149,6 +154,16 @@ export const GET_USER_FAVOURITE_PROJECTS = gql`
     }
   }
 `;
+
+/**
+ * A project's session list: its sessions, without the Sidekick's (they live in
+ * its panel). Not for the delete cascade, which must reach every session of
+ * the project.
+ */
+export function projectSessionFilters(projectId: string | undefined, config: SidekickConfigSlice) {
+  const exclude = excludeSidekickSessions(config);
+  return [{ project: { eq: projectId } }, ...(exclude ? [exclude] : [])];
+}
 
 /**
  * Verbatim copy of GET_AGENT_SESSIONS — consumed here with the

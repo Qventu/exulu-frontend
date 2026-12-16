@@ -224,6 +224,32 @@ export const SET_CHAT_PINNED = gql`
   }
 `;
 
+/**
+ * The chat history's filters (useChatSessions): ONE agent's sessions, so a
+ * Sidekick conversation never appears in another agent's history, and the
+ * Sidekick panel's rail (the same hook, given the Sidekick agent) lists only
+ * the Sidekick's. No owner filter: a session shared with the viewer comes back
+ * under the backend's access rules like the viewer's own.
+ *
+ * Routine/workflow run sessions are left out: Knex compiles { eq: null } to
+ * WHERE run IS NULL (see backend convert-graphql-filter-operator-to-pg-query).
+ * New run sessions carry a non-null run; pre-existing ones (no backfill) still
+ * have run = null and are not excluded.
+ */
+export function chatSessionFilters({
+  agentId,
+  search,
+}: {
+  agentId: string;
+  search?: string;
+}) {
+  return {
+    agent: { eq: agentId },
+    run: { eq: null },
+    ...(search && search.length >= 3 ? { title: { contains: search } } : {}),
+  };
+}
+
 export const GET_AGENT_SESSIONS = gql`
   query GetAgentSessions(
     $page: Int!
