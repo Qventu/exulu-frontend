@@ -10,6 +10,9 @@
  *   editor's own query — at once when the form is clean; when it is dirty
  *   (the user typed after approving), it keeps their edits and reports
  *   `changedInBackground`, and `reload()` loads the new version on request.
+ *   The form is checked again when the automatic reload returns, so edits
+ *   typed while it was in flight turn it into the notice instead. A failed
+ *   automatic reload reports `loadFailed` (retry with `reload()`).
  *
  * `onLoaded` receives the fresh agent; the editor remounts its form from it,
  * since the form state is seeded from the agent only once.
@@ -35,7 +38,12 @@ export function useSidekickEditorSync({
   save: () => unknown;
   discard: () => void;
   onLoaded: (agent: Agent) => void;
-}): { changedInBackground: boolean; reloading: boolean; reload: () => Promise<void> } {
+}): {
+  changedInBackground: boolean;
+  loadFailed: boolean;
+  reloading: boolean;
+  reload: () => Promise<void>;
+} {
   const client = useApolloClient();
   const { onChanged } = useSidekick();
 
@@ -43,6 +51,9 @@ export function useSidekickEditorSync({
   useSidekickDirty({ type: "agent", id: agent.id }, dirty, { save, discard });
 
   const [changedInBackground, setChangedInBackground] = React.useState(false);
+  // An automatic reload that failed: the form is clean, so there is nothing
+  // to lose, only a newer version to fetch again.
+  const [loadFailed, setLoadFailed] = React.useState(false);
   const [reloading, setReloading] = React.useState(false);
 
   const onLoadedRef = React.useRef(onLoaded);
@@ -52,37 +63,62 @@ export function useSidekickEditorSync({
     dirtyRef.current = dirty;
   });
 
+  const fetchLatest = React.useCallback(async (): Promise<Agent | null> => {
+    const result = await client.query({
+      query: GET_AGENT_EDITOR,
+      variables: { id: agent.id },
+      fetchPolicy: "network-only",
+    });
+    return (result.data?.agentById as Agent | null | undefined) ?? null;
+  }, [client, agent.id]);
+
+  // The user asked for it (the notice's Reload): applies whatever the form holds.
   const reload = React.useCallback(async () => {
     setReloading(true);
     try {
-      const result = await client.query({
-        query: GET_AGENT_EDITOR,
-        variables: { id: agent.id },
-        fetchPolicy: "network-only",
-      });
-      const fresh = result.data?.agentById as Agent | null | undefined;
+      const fresh = await fetchLatest();
       if (fresh) {
         setChangedInBackground(false);
+        setLoadFailed(false);
         onLoadedRef.current(fresh);
       }
     } catch (error) {
       // The notice stays, so the user can try again.
       console.error("[sidekick] agent reload failed", error);
-      if (!dirtyRef.current) setChangedInBackground(true);
     } finally {
       setReloading(false);
     }
-  }, [client, agent.id]);
+  }, [fetchLatest]);
+
+  // On a change event with a clean form. The user may start typing while
+  // the query is in flight, so the form is checked again before applying:
+  // edits made meanwhile are never dropped, the notice appears instead.
+  const autoReload = React.useCallback(async () => {
+    try {
+      const fresh = await fetchLatest();
+      if (!fresh) return;
+      if (dirtyRef.current) {
+        setChangedInBackground(true);
+        return;
+      }
+      setLoadFailed(false);
+      onLoadedRef.current(fresh);
+    } catch (error) {
+      console.error("[sidekick] agent reload failed", error);
+      if (dirtyRef.current) setChangedInBackground(true);
+      else setLoadFailed(true);
+    }
+  }, [fetchLatest]);
 
   React.useEffect(
     () =>
       onChanged((ref) => {
         if (ref.type !== "agent" || ref.id !== agent.id) return;
         if (dirtyRef.current) setChangedInBackground(true);
-        else void reload();
+        else void autoReload();
       }),
-    [onChanged, agent.id, reload],
+    [onChanged, agent.id, autoReload],
   );
 
-  return { changedInBackground, reloading, reload };
+  return { changedInBackground, loadFailed, reloading, reload };
 }

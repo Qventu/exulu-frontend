@@ -92,10 +92,13 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
   if (!request) return null;
 
   const approved = (part as { approval?: { approved?: boolean } }).approval?.approved;
+  // An update is named by the agent as it is now, never by the name the
+  // change proposes (a rename would title the card with the new name);
+  // "this agent" until the current one has loaded.
   const name =
-    (request.kind === "update" ? (refs.before?.name as string | undefined) : undefined) ||
-    request.changes.name ||
-    t(request.kind === "create" ? "change.newAgent" : "change.thisAgent");
+    request.kind === "update"
+      ? (refs.before?.name as string | undefined) || t("change.thisAgent")
+      : (typeof request.changes.name === "string" && request.changes.name) || t("change.newAgent");
 
   if (part.state === "input-streaming") {
     return <StatusLine icon="spinner" text={t("change.preparing")} />;
@@ -270,6 +273,14 @@ function ChangeRow({ line, loadingBefore }: { line: ChangeLine; loadingBefore: b
           </>
         )}
         <span className="text-foreground">{line.after}</span>
+        {line.full !== undefined && (
+          <details className="mt-1">
+            <summary className="cursor-pointer text-xs">{t("change.showAll")}</summary>
+            <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-muted/40 px-2 py-1.5 text-xs">
+              {line.full}
+            </pre>
+          </details>
+        )}
       </dd>
     </div>
   );

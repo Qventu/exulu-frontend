@@ -130,23 +130,29 @@ export type AgentBefore = {
   max_tool_steps?: number | null;
   memory?: string | null;
   rights_mode?: string | null;
-  RBAC?: { users?: unknown[] | null; roles?: unknown[] | null } | null;
+  RBAC?: { users?: Grant[] | null; roles?: Grant[] | null } | null;
   guest_access?: boolean | null;
   guest_auth_mode?: string | null;
 };
 
-/** Display names for ids the change refers to; a missing id shows as itself. */
+/**
+ * Display names for ids the change refers to; a missing id shows as itself.
+ * `tools` also holds sub-agents (the tools catalogue lists them, category
+ * "agents").
+ */
 export type ChangeNames = {
   tools?: Map<string, string>;
   skills?: Map<string, string>;
   contexts?: Map<string, string>;
+  users?: Map<string, string>;
+  roles?: Map<string, string>;
 };
 
 /** A translator bound to a namespace (next-intl's `t`, loosely typed). */
 export type Tr = (key: string, values?: Record<string, string | number>) => string;
 
 export type ChangeLine = {
-  /** The AgentChanges key (sub-keyed for tools/skills/knowledge). */
+  /** The AgentChanges key (sub-keyed, e.g. "tools.enable"). */
   id: string;
   label: string;
   after: string;
@@ -154,6 +160,8 @@ export type ChangeLine = {
   before?: string;
   /** Instructions and the welcome message: shown as text blocks. */
   long?: boolean;
+  /** Set when `after` was shortened: the whole value, shown on request. */
+  full?: string;
 };
 
 /** The editor's label for each top-level change key (agents namespace). */
@@ -180,29 +188,50 @@ export const changedLabels = (changed: string[], agents: Tr): string[] =>
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : String(v));
 
+/** Any value as text: strings as they are, everything else as compact JSON. */
+export const formatValue = (v: unknown): string => {
+  if (typeof v === "string") return v;
+  if (v === undefined) return "";
+  try {
+    return JSON.stringify(v) ?? String(v);
+  } catch {
+    return String(v);
+  }
+};
+
+/** Longer raw values are shortened in the row; the whole value stays reachable. */
+export const MAX_RAW_VALUE = 160;
+
+const rawLine = (id: string, value: unknown): ChangeLine => {
+  const full = formatValue(value);
+  return full.length > MAX_RAW_VALUE
+    ? { id, label: id, after: `${full.slice(0, MAX_RAW_VALUE)}…`, full }
+    : { id, label: id, after: full };
+};
+
+const entries = (record: Record<string, unknown>): string =>
+  Object.entries(record).map(([k, v]) => `${k}: ${formatValue(v)}`).join(", ");
+
 const nameList = (ids: string[], names: Map<string, string> | undefined): string =>
   ids.map((id) => names?.get(id) || id).join(", ");
 
-function accessSummary(
-  mode: string | null | undefined,
-  usersCount: number | null,
-  rolesCount: number | null,
-  agents: Tr,
-  sidekick: Tr,
-): string {
+const grantList = (grants: Grant[], names: Map<string, string> | undefined, sidekick: Tr, emptyKey: string): string =>
+  grants.length === 0
+    ? sidekick(emptyKey)
+    : grants
+        .map((g) => sidekick("change.grant", { name: names?.get(String(g.id)) || String(g.id), right: sidekick(g.rights === "write" ? "change.rightWrite" : "change.rightRead") }))
+        .join(", ");
+
+function modeSummary(mode: string | null | undefined, agents: Tr, sidekick: Tr): string {
   switch (mode) {
     case "private":
       return agents("editor.access.summaryPrivate");
     case "public":
       return agents("editor.access.summaryPublic");
     case "users":
-      return usersCount === null
-        ? sidekick("change.sharedWithUsers")
-        : agents("editor.access.summaryUsers", { count: usersCount });
+      return sidekick("change.modeUsers");
     case "roles":
-      return rolesCount === null
-        ? sidekick("change.sharedWithRoles")
-        : agents("editor.access.summaryRoles", { count: rolesCount });
+      return sidekick("change.modeRoles");
     default:
       return str(mode);
   }
@@ -223,9 +252,9 @@ function guestSummary(enabled: boolean, mode: string | null | undefined, agents:
 }
 
 /**
- * One line per changed setting, in the order the editor shows them. `before`
- * is the current agent for an update (undefined for a create or until it
- * loads).
+ * One line per changed setting, in the order the editor shows them, then a
+ * raw line for every key the card does not know. `before` is the current
+ * agent for an update (undefined for a create or until it loads).
  */
 export function describeChanges(
   changes: AgentChanges,
@@ -238,82 +267,159 @@ export function describeChanges(
   const label = (key: string) => agents(CHANGE_LABEL_KEYS[key]);
   const onOff = (v: unknown) => sidekick(v ? "change.on" : "change.off");
   const push = (line: ChangeLine) => lines.push(line);
+  // Every path a line below speaks for. Whatever is left (a key the card does
+  // not know, or a value of an unexpected shape) gets a raw line at the end:
+  // nothing in a change may be approved unseen.
+  const covered = new Set<string>();
+  const cover = (...paths: string[]) => paths.forEach((path) => covered.add(path));
+  const list = (v: unknown): string[] | null =>
+    Array.isArray(v) && v.every((x) => typeof x === "string") ? v : null;
 
   for (const key of ["name", "description", "category", "model"] as const) {
-    if (changes[key] === undefined) continue;
+    if (typeof changes[key] !== "string") continue;
+    cover(key);
     push({ id: key, label: label(key), after: str(changes[key]) || sidekick("change.empty"), ...(before ? { before: str(before[key]) || sidekick("change.empty") } : {}) });
   }
   for (const key of ["instructions", "welcomemessage"] as const) {
-    if (changes[key] === undefined) continue;
+    if (typeof changes[key] !== "string") continue;
+    cover(key);
     push({ id: key, label: label(key), long: true, after: str(changes[key]), ...(before ? { before: str(before[key]) } : {}) });
   }
-  if (changes.sandbox_enabled !== undefined) {
+  if (typeof changes.sandbox_enabled === "boolean") {
+    cover("sandbox_enabled");
     push({ id: "sandbox_enabled", label: label("sandbox_enabled"), after: onOff(changes.sandbox_enabled), ...(before ? { before: onOff(before.sandbox_enabled) } : {}) });
   }
-  if (changes.max_tool_steps !== undefined) {
+  if (typeof changes.max_tool_steps === "number") {
+    cover("max_tool_steps");
     push({ id: "max_tool_steps", label: label("max_tool_steps"), after: str(changes.max_tool_steps), ...(before ? { before: str(before.max_tool_steps ?? 0) } : {}) });
   }
 
-  const tools = changes.tools ?? {};
-  if (tools.enable?.length) push({ id: "tools.enable", label: sidekick("change.toolsOn"), after: nameList(tools.enable, names.tools) });
-  if (tools.disable?.length) push({ id: "tools.disable", label: sidekick("change.toolsOff"), after: nameList(tools.disable, names.tools) });
+  // A known group of the wrong shape is left whole to the raw lines below.
+  const group = (key: "tools" | "skills" | "knowledge" | "memory" | "access" | "guest_access") => {
+    const value: unknown = changes[key];
+    if (!isRecord(value)) return null;
+    cover(key);
+    return value;
+  };
+  const idLines = (
+    key: "tools" | "skills",
+    subs: Array<[string, string, Map<string, string> | undefined]>,
+  ) => {
+    const value = group(key);
+    if (!value) return;
+    for (const [sub, labelKey, map] of subs) {
+      const ids = list(value[sub]);
+      if (!ids) continue;
+      cover(`${key}.${sub}`);
+      if (ids.length) push({ id: `${key}.${sub}`, label: sidekick(labelKey), after: nameList(ids, map) });
+    }
+  };
+  idLines("tools", [["enable", "change.toolsOn", names.tools], ["disable", "change.toolsOff", names.tools]]);
+  idLines("skills", [["attach", "change.skillsAttach", names.skills], ["detach", "change.skillsDetach", names.skills]]);
 
-  const skills = changes.skills ?? {};
-  if (skills.attach?.length) push({ id: "skills.attach", label: sidekick("change.skillsAttach"), after: nameList(skills.attach, names.skills) });
-  if (skills.detach?.length) push({ id: "skills.detach", label: sidekick("change.skillsDetach"), after: nameList(skills.detach, names.skills) });
-
-  const knowledge = changes.knowledge ?? {};
-  if (knowledge.contexts) push({ id: "knowledge.contexts", label: agents("editor.knowledge.summary.editSources"), after: nameList(knowledge.contexts, names.contexts) });
-  if (knowledge.glossary) {
+  const knowledge = (group("knowledge") ?? {}) as NonNullable<AgentChanges["knowledge"]>;
+  const contexts = list(knowledge.contexts);
+  if (contexts) {
+    cover("knowledge.contexts");
+    push({ id: "knowledge.contexts", label: agents("editor.knowledge.summary.editSources"), after: nameList(contexts, names.contexts) });
+  }
+  if (Array.isArray(knowledge.glossary) && knowledge.glossary.every(isRecord)) {
+    cover("knowledge.glossary");
     push({
       id: "knowledge.glossary",
       label: agents("editor.knowledge.wizard.vocabulary.glossaryTitle"),
       after: knowledge.glossary.length
-        ? sidekick("change.glossary", { count: knowledge.glossary.length, terms: knowledge.glossary.map((g) => g.term).join(", ") })
+        ? sidekick("change.glossary", { count: knowledge.glossary.length, terms: knowledge.glossary.map((g) => str(g.term)).join(", ") })
         : sidekick("change.glossaryEmpty"),
     });
   }
-  if (knowledge.settings && Object.keys(knowledge.settings).length) {
-    push({
-      id: "knowledge.settings",
-      label: sidekick("change.searchSettings"),
-      after: Object.entries(knowledge.settings).map(([k, v]) => `${k}: ${str(v)}`).join(", "),
-    });
+  if (isRecord(knowledge.settings)) {
+    cover("knowledge.settings");
+    if (Object.keys(knowledge.settings).length) push({ id: "knowledge.settings", label: sidekick("change.searchSettings"), after: entries(knowledge.settings) });
   }
 
-  if (changes.memory) {
+  const memory = group("memory") as AgentChanges["memory"] | null;
+  if (memory) {
     const memoryName = (id: string | null | undefined) =>
       id ? names.contexts?.get(id) || id : sidekick("change.off");
-    push({
-      id: "memory",
-      label: label("memory"),
-      after: changes.memory.config && Object.keys(changes.memory.config).length
-        ? sidekick("change.memoryWithSettings", { memory: memoryName(changes.memory.context) })
-        : memoryName(changes.memory.context),
-      ...(before ? { before: memoryName(before.memory) } : {}),
-    });
+    if (memory.context === null || typeof memory.context === "string") {
+      cover("memory.context");
+      push({
+        id: "memory",
+        label: label("memory"),
+        after: memoryName(memory.context),
+        ...(before ? { before: memoryName(before.memory) } : {}),
+      });
+    }
+    if (isRecord(memory.config)) {
+      cover("memory.config");
+      if (Object.keys(memory.config).length) push({ id: "memory.config", label: sidekick("change.memorySettings"), after: entries(memory.config) });
+    }
   }
 
-  if (changes.access) {
-    const a = changes.access;
-    const beforeUsers = before?.RBAC?.users?.length ?? null;
-    const beforeRoles = before?.RBAC?.roles?.length ?? null;
+  const a = group("access") as AgentChanges["access"] | null;
+  if (a && typeof a.rights_mode === "string") {
+    cover("access.rights_mode");
+    const beforeUsers = before?.RBAC?.users ?? null;
+    const beforeRoles = before?.RBAC?.roles ?? null;
     push({
       id: "access",
       label: label("access"),
-      after: accessSummary(a.rights_mode, a.users ? a.users.length : beforeUsers, a.roles ? a.roles.length : beforeRoles, agents, sidekick),
-      ...(before ? { before: accessSummary(before.rights_mode, beforeUsers, beforeRoles, agents, sidekick) } : {}),
+      after: modeSummary(a.rights_mode, agents, sidekick),
+      ...(before ? { before: modeSummary(before.rights_mode, agents, sidekick) } : {}),
     });
+    // Who gets in, and with which right: every grant, by name. A list the
+    // change leaves out is kept as it is, and said so.
+    const grants = (
+      kind: "users" | "roles",
+      given: Grant[] | undefined,
+      current: Grant[] | null,
+      shown: boolean,
+    ) => {
+      if (given) cover(`access.${kind}`);
+      if (!given && !shown) return;
+      const emptyKey = kind === "users" ? "change.noUsers" : "change.noRoles";
+      const after = given
+        ? grantList(given, names[kind], sidekick, emptyKey)
+        : current
+          ? sidekick("change.grantsKept", { list: grantList(current, names[kind], sidekick, emptyKey) })
+          : sidekick("change.grantsKeptUnknown");
+      push({
+        id: `access.${kind}`,
+        label: sidekick(kind === "users" ? "change.usersWithAccess" : "change.rolesWithAccess"),
+        after,
+        ...(given && current ? { before: grantList(current, names[kind], sidekick, emptyKey) } : {}),
+      });
+    };
+    const grantArray = (v: unknown): Grant[] | undefined =>
+      Array.isArray(v) && v.every((x) => isRecord(x) && x.id != null) ? (v as Grant[]) : undefined;
+    grants("users", grantArray(a.users), beforeUsers, a.rights_mode === "users");
+    grants("roles", grantArray(a.roles), beforeRoles, a.rights_mode === "roles");
   }
 
-  if (changes.guest_access) {
-    const g = changes.guest_access;
+  const g = group("guest_access") as AgentChanges["guest_access"] | null;
+  if (g && typeof g.enabled === "boolean") {
+    cover("guest_access.enabled");
+    if (typeof g.mode === "string") cover("guest_access.mode");
     push({
       id: "guest_access",
       label: label("guest_access"),
       after: guestSummary(g.enabled, g.mode, agents, sidekick),
       ...(before ? { before: guestSummary(!!before.guest_access, before.guest_auth_mode, agents, sidekick) } : {}),
     });
+  }
+
+  // Everything no line above speaks for: raw key, raw value.
+  for (const [key, value] of Object.entries(changes as Record<string, unknown>)) {
+    if (value === undefined) continue;
+    if (!covered.has(key)) {
+      push(rawLine(key, value));
+      continue;
+    }
+    if (!isRecord(value)) continue;
+    for (const [sub, subValue] of Object.entries(value)) {
+      if (subValue !== undefined && !covered.has(`${key}.${sub}`)) push(rawLine(`${key}.${sub}`, subValue));
+    }
   }
 
   return lines;

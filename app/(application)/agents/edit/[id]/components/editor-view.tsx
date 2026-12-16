@@ -151,15 +151,19 @@ function EditorBody({ agent, onLoaded }: { agent: Agent; onLoaded: (agent: Agent
       />
       <Separator />
 
-      {sidekick.changedInBackground ? (
+      {sidekick.changedInBackground || sidekick.loadFailed ? (
         <div
           role="status"
           className="flex flex-col gap-3 rounded-lg border border-warning/40 bg-warning/5 px-4 py-3 sm:flex-row sm:items-center sm:justify-between"
         >
-          <div className="min-w-0 space-y-0.5">
-            <p className="text-sm font-medium">{tSidekick("change.changedInBackground")}</p>
-            <p className="text-xs text-muted-foreground">{tSidekick("change.changedInBackgroundHint")}</p>
-          </div>
+          {sidekick.changedInBackground ? (
+            <div className="min-w-0 space-y-0.5">
+              <p className="text-sm font-medium">{tSidekick("change.changedInBackground")}</p>
+              <p className="text-xs text-muted-foreground">{tSidekick("change.changedInBackgroundHint")}</p>
+            </div>
+          ) : (
+            <p className="min-w-0 text-sm font-medium">{tSidekick("change.loadLatestFailed")}</p>
+          )}
           <Button
             type="button"
             size="sm"
@@ -167,7 +171,7 @@ function EditorBody({ agent, onLoaded }: { agent: Agent; onLoaded: (agent: Agent
             disabled={sidekick.reloading}
             onClick={() => void sidekick.reload()}
           >
-            {tSidekick("change.reload")}
+            {sidekick.changedInBackground ? tSidekick("change.reload") : tSidekick("retry")}
           </Button>
         </div>
       ) : null}

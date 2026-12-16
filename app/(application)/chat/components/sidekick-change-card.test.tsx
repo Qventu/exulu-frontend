@@ -25,6 +25,7 @@ vi.mock("@apollo/client", async (importOriginal) => {
     ...actual,
     useQuery: vi.fn((_query: unknown, options?: { skip?: boolean; variables?: { id?: string } }) => {
       if (options?.skip) return { data: undefined, loading: false };
+      if (options?.variables?.id === "slow") return { data: undefined, loading: true };
       if (options?.variables?.id) return { data: { agentById: CURRENT_AGENT }, loading: false };
       return { data: undefined, loading: false };
     }),
@@ -108,6 +109,27 @@ describe("SidekickChangeCard: awaiting approval", () => {
     expect(screen.getByText("Custom instructions")).toBeTruthy();
     expect(screen.getByText("Answer politely.")).toBeTruthy();
     expect(screen.getByText("Answer in German.")).toBeTruthy();
+  });
+
+  test("a rename is titled by the current name, and “this agent” while it loads", () => {
+    const { unmount } = render(
+      <Tree>
+        <SidekickChangeCard part={updatePart({ name: "Helpdesk" })} addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("Change “Support”?")).toBeTruthy();
+    unmount();
+    render(
+      <Tree>
+        <SidekickChangeCard
+          part={updatePart({ name: "Helpdesk" }, { input: { agentId: "slow", changes: { name: "Helpdesk" } } })}
+          addToolApprovalResponse={vi.fn()}
+          onApproveForChat={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("Change “this agent”?")).toBeTruthy();
+    expect(screen.queryByText("Change “Helpdesk”?")).toBeNull();
   });
 
   test("“Allow for this chat” stores both keys and approves", () => {

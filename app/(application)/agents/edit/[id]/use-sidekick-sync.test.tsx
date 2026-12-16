@@ -53,6 +53,7 @@ function setup(dirty: boolean) {
 afterEach(() => {
   cleanup();
   query.mockReset();
+  vi.restoreAllMocks();
 });
 
 describe("useSidekickEditorSync", () => {
@@ -79,6 +80,29 @@ describe("useSidekickEditorSync", () => {
     act(() => result.current.sidekick.emitChanged({ type: "agent", id: "other" }));
     act(() => result.current.sidekick.emitChanged({ type: "skill", id: "a1" }));
     expect(query).not.toHaveBeenCalled();
+  });
+
+  test("edits typed while the automatic reload is in flight are kept, and the notice shows", async () => {
+    let resolve!: (value: unknown) => void;
+    query.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { result, rerender, onLoaded } = setup(false);
+    act(() => result.current.sidekick.emitChanged({ type: "agent", id: "a1" }));
+    expect(query).toHaveBeenCalledTimes(1);
+
+    rerender({ isDirty: true });
+    await act(async () => resolve({ data: { agentById: { id: "a1", name: "Support v2" } } }));
+
+    expect(onLoaded).not.toHaveBeenCalled();
+    expect(result.current.sync.changedInBackground).toBe(true);
+  });
+
+  test("a failed automatic reload on a clean form offers a retry, not a warning about lost edits", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    query.mockRejectedValue(new Error("offline"));
+    const { result } = setup(false);
+    await act(async () => result.current.sidekick.emitChanged({ type: "agent", id: "a1" }));
+    await waitFor(() => expect(result.current.sync.loadFailed).toBe(true));
+    expect(result.current.sync.changedInBackground).toBe(false);
   });
 
   test("with unsaved edits the change is reported, not loaded, until the user reloads", async () => {
