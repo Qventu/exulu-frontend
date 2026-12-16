@@ -59,6 +59,7 @@ import {
 } from "@/components/primitives/save-bar";
 import { SectionNav } from "@/components/primitives/section-nav";
 import { MobileTopbarAction } from "@/components/shell/mobile-topbar";
+import { useSidekickPage } from "@/components/sidekick/sidekick-provider";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -105,6 +106,8 @@ export interface RoutineWorkbenchProps {
 
 export function RoutineWorkbench({ routine }: RoutineWorkbenchProps) {
   const t = useTranslations("routines");
+  // Tells the Sidekick which routine is on screen (registration only).
+  useSidekickPage({ type: "routine", id: routine.id, label: routine.name ?? undefined });
   const workbench = useRoutineWorkbench(routine);
   const editor = useRoutineEditor(routine);
   // The routine prop comes from the server fetch and does not change after a

@@ -16,6 +16,7 @@
 
 import { useKnowledgeWrite } from "@/app/(application)/data/use-knowledge-write";
 import { Plus, Upload, Pin, ChevronRight } from "@/components/icons";
+import { useSidekickPage } from "@/components/sidekick/sidekick-provider";
 import { useTranslations } from "next-intl";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import * as React from "react";
@@ -62,6 +63,8 @@ export interface WorkspaceShellProps {
 export function WorkspaceShell({ context, searchParams }: WorkspaceShellProps) {
   const canWrite = useKnowledgeWrite();
   const u = useTranslations("knowledge.studio");
+  // Tells the Sidekick which knowledge base is on screen (registration only).
+  useSidekickPage({ type: "context", id: context.id, label: context.name ?? undefined });
   const { health, agents, refetch, canConnect, canReadAgents } = useWorkspace(
     context.id,
   );

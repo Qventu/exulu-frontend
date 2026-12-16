@@ -31,6 +31,7 @@ import { toast } from "sonner";
 
 import { UserContext } from "@/app/(application)/authenticated";
 import { ConfigContext } from "@/components/shell/config-context";
+import { useSidekickPage } from "@/components/sidekick/sidekick-provider";
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PageHeader } from "@/components/primitives/page-header";
@@ -123,6 +124,8 @@ export default function EvalSetEditorPage() {
   const [updateTestCase] = useMutation(UPDATE_TEST_CASE);
 
   const evalSet = evalSetData?.eval_setById ?? null;
+  // Tells the Sidekick which eval set is on screen (registration only).
+  useSidekickPage(evalSet ? { type: "eval_set", id: evalSetId, label: evalSet.name ?? undefined } : null);
   const testCasesList: TestCase[] =
     testCasesData?.test_casesPagination?.items ?? [];
   const memberCaseIds = useMemo(

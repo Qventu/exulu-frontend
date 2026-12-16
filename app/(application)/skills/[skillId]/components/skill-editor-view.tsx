@@ -60,6 +60,7 @@ import { type OverflowMenuItem } from "@/components/primitives/overflow-menu";
 import { PageShell } from "@/components/primitives/page-shell";
 import { useUnsavedChangesGuard } from "@/components/primitives/save-bar";
 import { MobileTopbarAction } from "@/components/shell/mobile-topbar";
+import { useSidekickPage } from "@/components/sidekick/sidekick-provider";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -134,6 +135,8 @@ export function SkillEditorView({ skillId }: SkillEditorViewProps) {
 
   // --- Data ---------------------------------------------------------------
   const { skill, loading: skillLoading } = useSkillById(skillId);
+  // Tells the Sidekick which skill is on screen (registration only).
+  useSidekickPage(skill ? { type: "skill", id: skillId, label: skill.name ?? undefined } : null);
   const { user } = React.useContext(UserContext) ?? { user: null };
   const canWrite = hasSkillWriteAccess(skill ?? null, user);
 

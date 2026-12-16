@@ -5,6 +5,7 @@ import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { SidekickProvider, useSidekick } from "@/components/sidekick/sidekick-provider";
 import enMessages from "@/messages/en.json";
 import type { Context } from "@/types/models/context";
 
@@ -136,6 +137,27 @@ function Harness() {
  */
 const clickTab = (name: RegExp) =>
   fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0 });
+
+describe("WorkspaceShell: the Sidekick", () => {
+  it("tells the Sidekick which knowledge base is on screen, and forgets it on leaving", () => {
+    function Probe() {
+      const { entity } = useSidekick();
+      return <output data-testid="sidekick-entity">{JSON.stringify(entity)}</output>;
+    }
+    const seen = () => JSON.parse(screen.getByTestId("sidekick-entity").textContent ?? "null");
+    const tree = (show: boolean) =>
+      withProviders(
+        <SidekickProvider user={undefined}>
+          <Probe />
+          {show ? <WorkspaceShell context={base} searchParams={{}} /> : null}
+        </SidekickProvider>,
+      );
+    const view = render(tree(true));
+    expect(seen()).toEqual({ type: "context", id: CONTEXT, label: "Product manuals" });
+    view.rerender(tree(false));
+    expect(seen()).toBeNull();
+  });
+});
 
 describe("WorkspaceShell", () => {
   it("adds a map tab that mounts only when it is active", async () => {
