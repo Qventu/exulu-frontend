@@ -228,7 +228,6 @@ function makeUntypedToolPart(
           part={untypedToolPart}
           addToolApprovalResponse={addToolApprovalResponse}
           onApproveForChat={onApproveForChat}
-          agent={_agent}
         />
       );
     }

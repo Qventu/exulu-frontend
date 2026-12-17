@@ -67,6 +67,8 @@ export type RequestReview = {
     description?: string;
     path?: string;
     fingerprint?: string;
+    /** A POST declared read-only; an older server omits it (then: POST and not changesData). */
+    declaredReadOnly?: boolean;
     method: string;
     host: string;
     changesData: boolean;

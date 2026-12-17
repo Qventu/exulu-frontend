@@ -31,7 +31,6 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import type { Agent } from "@/types/models/agent";
 
 import { CreateProjectApprovalSummary } from "./create-project-card";
 import { ChangeDataSummary } from "./integration-approval";
@@ -42,15 +41,12 @@ export interface ToolCallApprovalProps {
   addToolApprovalResponse: ChatAddToolApproveResponseFunction;
   /** Persist pre-approval via the controller (stable localStorage key). */
   onApproveForChat: (toolId: string) => void;
-  /** The chat's agent: its skills say which skill a request action belongs to. */
-  agent?: Agent;
 }
 
 export const ToolCallApproval = ({
   part,
   addToolApprovalResponse,
   onApproveForChat,
-  agent,
 }: ToolCallApprovalProps) => {
   const t = useTranslations("chat");
 
@@ -137,7 +133,7 @@ export const ToolCallApproval = ({
           {isCreateProject ? (
             <CreateProjectApprovalSummary input={part.input} />
           ) : isChangeData ? (
-            <ChangeDataSummary input={part.input} agent={agent} />
+            <ChangeDataSummary input={part.input} />
           ) : inputSummary && (
             <p className={cn("break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground", !web && "line-clamp-3")}>
               {inputSummary}

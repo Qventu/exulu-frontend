@@ -17,7 +17,7 @@ vi.mock("@apollo/client", async (importOriginal) => {
       const op = (query as { definitions?: Array<{ name?: { value?: string } }> })?.definitions?.[0]?.name?.value ?? "";
       if (options?.skip) return { data: undefined, loading: false };
       mocks.calls.push({ op, variables: options?.variables });
-      if (op !== "SkillRequestReview") return { data: undefined, loading: false };
+      if (op !== "SkillRequestReviewByName") return { data: undefined, loading: false };
       if (mocks.state === "loading") return { data: undefined, loading: true };
       if (mocks.state === "error") return { data: undefined, loading: false, error: new Error("x") };
       return { data: { skillRequestReview: mocks.review }, loading: false };
@@ -60,7 +60,7 @@ const part = (input: Record<string, unknown> = {}) =>
 const renderCard = (p: unknown, agent: unknown = AGENT, locale: "en" | "de" = "en", add = vi.fn(), forChat = vi.fn()) =>
   render(
     <NextIntlClientProvider locale={locale} messages={locale === "de" ? de : en}>
-      <ToolCallApproval part={p as never} agent={agent as never} addToolApprovalResponse={add} onApproveForChat={forChat} />
+      <ToolCallApproval part={p as never} addToolApprovalResponse={add} onApproveForChat={forChat} />
     </NextIntlClientProvider>,
   );
 
@@ -83,7 +83,7 @@ describe("run_skill_action approval card", () => {
     expect(screen.getByText("42")).toBeTruthy();
     // Long values are shown whole.
     expect(screen.getByText("x".repeat(300))).toBeTruthy();
-    expect(mocks.calls).toContainEqual({ op: "SkillRequestReview", variables: { skillId: ID } });
+    expect(mocks.calls).toContainEqual({ op: "SkillRequestReviewByName", variables: { skillName: "crm" } });
   });
 
   test("offers Allow once and Deny only, never “Allow for this chat”", () => {
@@ -98,13 +98,25 @@ describe("run_skill_action approval card", () => {
     expect(forChat).not.toHaveBeenCalled();
   });
 
-  test("a skill the agent does not carry: no lookup, the card says so and still shows the values", () => {
-    renderCard(part({ skill: "other" }));
-    expect(mocks.calls.some((c) => c.op === "SkillRequestReview")).toBe(false);
-    expect(screen.getByText("The address could not be looked up. Check the values below.")).toBeTruthy();
-    expect(screen.getByText("other")).toBeTruthy();
-    expect(screen.getByText("deal_id")).toBeTruthy();
-    expect((screen.getByRole("button", { name: "Allow once" }) as HTMLButtonElement).disabled).toBe(false);
+  test("asks the backend by the skill's name, whatever the agent carries", () => {
+    renderCard(part({ skill: "other" }), { id: "a1", skills: [] });
+    expect(mocks.calls).toContainEqual({ op: "SkillRequestReviewByName", variables: { skillName: "other" } });
+  });
+
+  test("a POST declared read-only carries the marker; one that changes data does not", () => {
+    mocks.review = { actions: [action({ declaredReadOnly: true, changesData: false })], approver: { hosts: true, keys: true }, waiting: { hosts: [], keys: [] } };
+    renderCard(part());
+    expect(screen.getByText("Declared read-only: check that it changes nothing")).toBeTruthy();
+    cleanup();
+    mocks.review = { actions: [action({ declaredReadOnly: false })], approver: { hosts: true, keys: true }, waiting: { hosts: [], keys: [] } };
+    renderCard(part());
+    expect(screen.queryByText("Declared read-only: check that it changes nothing")).toBeNull();
+  });
+
+  test("an older server without the field: a POST that does not change data is marked", () => {
+    mocks.review = { actions: [action({ changesData: false })], approver: { hosts: true, keys: true }, waiting: { hosts: [], keys: [] } };
+    renderCard(part());
+    expect(screen.getByText("Declared read-only: check that it changes nothing")).toBeTruthy();
   });
 
   test("a failed lookup says so", () => {

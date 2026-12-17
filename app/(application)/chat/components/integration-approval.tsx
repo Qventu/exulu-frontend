@@ -26,13 +26,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { displayedFingerprints, revealHidden } from "@/lib/skills/review-display";
 import type { SidekickOpOutput } from "@/lib/sidekick/types";
-import type { Agent } from "@/types/models/agent";
 
-import { GET_CHAT_SKILL_BY_NAME, SKILL_REQUEST_REVIEW } from "../queries";
+import { GET_CHAT_SKILL_BY_NAME, SKILL_REQUEST_REVIEW, SKILL_REQUEST_REVIEW_BY_NAME } from "../queries";
 import { JumpButton, ResultBox } from "./sidekick-card-parts";
 import { fingerprintsMatch, readFingerprints } from "./sidekick-op-card-data";
-import { agentSkillRefs, type RequestReview } from "./skill-card-data";
-import { RequestConnections, RequestOutcome, resolveSkillId, type SkillReview } from "./skill-request-review";
+import type { RequestReview } from "./skill-card-data";
+import { RequestConnections, RequestOutcome, type SkillReview } from "./skill-request-review";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -47,6 +46,22 @@ function useReviewOf(skillId: string | null, enabled = true): ReviewLookup & { q
     skip: !queried,
     fetchPolicy: "network-only",
     variables: { skillId },
+  });
+  return {
+    queried,
+    status: loading ? "loading" : error ? "failed" : "ready",
+    review: !loading && !error ? (data?.skillRequestReview ?? null) : null,
+    retry: () => void refetch(),
+  };
+}
+
+/** The review of a skill by its name, asked of the backend directly. */
+function useReviewByName(name: string): ReviewLookup & { queried: boolean } {
+  const queried = name.trim() !== "";
+  const { data, loading, error, refetch } = useQuery<{ skillRequestReview: RequestReview | null }>(SKILL_REQUEST_REVIEW_BY_NAME, {
+    skip: !queried,
+    fetchPolicy: "network-only",
+    variables: { skillName: name.trim() },
   });
   return {
     queried,
@@ -75,6 +90,18 @@ function useNamedSkillReview(reference: string): ReviewLookup {
   return review;
 }
 
+/**
+ * What the person was shown, for the backend: the fingerprint of every action
+ * the card rendered. The backend approves against this, never against the
+ * fingerprints the model put in the tool input.
+ */
+export const encodeReviewed = (review: RequestReview): string =>
+  JSON.stringify({
+    v: 1,
+    kind: "integration_review",
+    reviewed: Object.fromEntries(displayedFingerprints(review).map((d) => [d.action, d.fingerprint])),
+  });
+
 // ---------------------------------------------------------------------------
 // The Sidekick's "Approve an integration"
 // ---------------------------------------------------------------------------
@@ -82,7 +109,7 @@ function useNamedSkillReview(reference: string): ReviewLookup {
 export interface IntegrationDecideApprovalProps {
   input: Record<string, unknown>;
   approvalId: string | undefined;
-  respond: (response: { id: string; approved: boolean }) => void;
+  respond: (response: { id: string; approved: boolean; reason?: string }) => void;
 }
 
 export function IntegrationDecideApproval({ input, approvalId, respond }: IntegrationDecideApprovalProps) {
@@ -144,7 +171,7 @@ export function IntegrationDecideApproval({ input, approvalId, respond }: Integr
         )}
         {approvalId && (
           <div className="flex flex-col gap-2 sm:flex-row">
-            <Button className="h-11 sm:h-9 sm:flex-1" disabled={!matches} onClick={() => respond({ id: approvalId, approved: true })}>
+            <Button className="h-11 sm:h-9 sm:flex-1" disabled={!matches} onClick={() => review && respond({ id: approvalId, approved: true, reason: encodeReviewed(review) })}>
               {t("op.allow")}
             </Button>
             <Button
@@ -211,7 +238,7 @@ export function IntegrationNothingApproved({ meanwhile, result }: { meanwhile: b
 // ---------------------------------------------------------------------------
 
 /** What an action that changes data will do: where, and with which values. Rendered inside the generic approval card. */
-export function ChangeDataSummary({ input, agent }: { input: unknown; agent?: Pick<Agent, "skills"> }) {
+export function ChangeDataSummary({ input }: { input: unknown }) {
   const t = useTranslations("chat.approval");
   const tr = useTranslations("chat.skillAuthor.review");
   const i = typeof input === "object" && input !== null && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
@@ -219,9 +246,8 @@ export function ChangeDataSummary({ input, agent }: { input: unknown; agent?: Pi
   const actionName = asText(i.action);
   const values = typeof i.inputs === "object" && i.inputs !== null && !Array.isArray(i.inputs) ? Object.entries(i.inputs as Record<string, unknown>) : [];
 
-  // The input names the skill; the agent's own skills say which one that is.
-  const skillId = agent ? resolveSkillId(skill, agentSkillRefs(agent)) : null;
-  const lookup = useReviewOf(skillId);
+  // The backend finds the skill by the name the call gives.
+  const lookup = useReviewByName(skill);
   const action = lookup.review?.actions.find((a) => a.action === actionName);
 
   return (
@@ -241,6 +267,9 @@ export function ChangeDataSummary({ input, agent }: { input: unknown; agent?: Pi
         <div className="space-y-1 rounded-md border p-2">
           {action.description?.trim() && <p className="font-medium break-words">{revealHidden(action.description.trim())}</p>}
           <code className="block break-all text-xs">{revealHidden(`${action.method} ${action.host}${action.path ?? ""}`)}</code>
+          {(action.declaredReadOnly ?? (action.method === "POST" && !action.changesData)) && (
+            <p className="text-xs text-muted-foreground">{tr("declaredReadOnly")}</p>
+          )}
           <p className="flex items-start gap-1.5 break-words">
             <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
             <span>{revealHidden(tr(action.changesData ? "changesAt" : "readsFrom", { host: action.host }))}</span>

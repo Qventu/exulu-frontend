@@ -125,9 +125,22 @@ describe("approve an integration: the card", () => {
     const allow = screen.getByRole("button", { name: "Allow" }) as HTMLButtonElement;
     expect(allow.disabled).toBe(false);
     fireEvent.click(allow);
-    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true });
+    expect(respond).toHaveBeenCalledWith({
+      id: "ap-1",
+      approved: true,
+      reason: JSON.stringify({ v: 1, kind: "integration_review", reviewed: { update_deal: "fp-update" } }),
+    });
     fireEvent.click(screen.getByRole("button", { name: "Deny" }));
-    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: false });
+    expect(respond).toHaveBeenLastCalledWith({ id: "ap-1", approved: false });
+  });
+
+  test("the reason on Allow carries exactly the displayed fingerprints", () => {
+    mocks.review = review([state(), state({ action: "other", fingerprint: "fp-other" })]);
+    const respond = vi.fn();
+    renderCard(decide({ fingerprints: { update_deal: "fp-update", other: "fp-other" } }), respond);
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    const reason = JSON.parse(respond.mock.calls[0][0].reason);
+    expect(reason).toEqual({ v: 1, kind: "integration_review", reviewed: { update_deal: "fp-update", other: "fp-other" } });
   });
 
   test("queries the review by the skill's id", () => {
