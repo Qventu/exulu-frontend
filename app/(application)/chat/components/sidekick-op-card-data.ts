@@ -212,10 +212,17 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
       if (text("name")) push({ id: "name", label: t("op.name"), value: text("name") });
       if (text("evalRunId")) push({ id: "evalRunId", label: t("op.evalRun.savedRun"), value: t("op.evalRun.savedRunValue", { id: text("evalRunId") }) });
       if (text("judgePrompt")) push({ id: "judgePrompt", label: t("op.evalRun.judgePrompt"), value: text("judgePrompt"), long: true });
-      // A new run of a set with more cases than one call runs, unnarrowed, is
-      // refused (a re-run runs the cases its run stored, so the set's count
-      // does not tell).
-      if (!rerun && caseIds.length === 0 && names.caseCount !== undefined && names.caseCount > MAX_CASES_PER_RUN) {
+      // A re-run keeps its own pass mark, judge and name: the backend
+      // refuses a call that gives any of them.
+      if (rerun && (i.passThreshold !== undefined || i.judgePrompt !== undefined || i.name !== undefined)) {
+        warnings.push(t("op.evalRun.rerunRefused"));
+      }
+      // More cases than one call runs is refused: a selection longer than
+      // that, or a new run of a larger set without one (a re-run runs the
+      // cases its run stored, so the set's count does not tell).
+      if (new Set(caseIds).size > MAX_CASES_PER_RUN) {
+        warnings.push(t("op.evalRun.tooManySelected", { max: MAX_CASES_PER_RUN, count: new Set(caseIds).size }));
+      } else if (!rerun && caseIds.length === 0 && names.caseCount !== undefined && names.caseCount > MAX_CASES_PER_RUN) {
         warnings.push(t("op.evalRun.tooManyCases", { max: MAX_CASES_PER_RUN, count: names.caseCount }));
       }
       warnings.push(t("op.evalRun.warnJudge"), t("op.evalRun.warnCost"), t("op.evalRun.warnTools"));

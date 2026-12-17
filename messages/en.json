@@ -7153,7 +7153,8 @@
       "kbNoAccess": "No access",
       "kbRemoved": "Removed",
       "kbUnattendedWarning": "The agent will save to these knowledge bases without asking.",
-      "kbWriteHint": "Letting the agent write to knowledge bases is always asked for again."
+      "kbWriteHint": "Letting the agent write to knowledge bases is always asked for again.",
+      "kbContextsLoadFailed": "Couldn't load the knowledge bases, so the card can't show which current write access this change removes. The change can't be allowed yet."
     },
     "tools": {
       "read": "Looking something up",
@@ -7217,7 +7218,9 @@
         "warnTools": "During the run the agent may use all its tools without asking anyone, including tools that send or change things: real e-mails, real records.",
         "allCasesCount": "{count, plural, =0 {All cases in the set (it has none yet)} one {The set's only case} other {All # cases in the set}}",
         "passMarkSaved": "as saved in the run",
-        "tooManyCases": "The Sidekick can run at most {max} cases at a time. This set has {count}, so this call will be refused."
+        "tooManyCases": "The Sidekick can run at most {max} cases at a time. This set has {count}, so this call will be refused.",
+        "rerunRefused": "This call will be refused: running a saved run again keeps its own pass mark, judge instructions and name, so none of them can be given.",
+        "tooManySelected": "The Sidekick can run at most {max} cases at a time. This call selects {count}, so it will be refused."
       },
       "routine": {
         "createTitle": "Create the routine “{name}”?",

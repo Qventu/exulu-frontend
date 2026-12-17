@@ -136,6 +136,24 @@ describe("describeOp", () => {
     expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1" }, t, { caseCount: 20 }).warnings).not.toContain(warning);
   });
 
+  test("a re-run that gives a pass mark, judge or name warns that the call will be refused", () => {
+    const refused =
+      "This call will be refused: running a saved run again keeps its own pass mark, judge instructions and name, so none of them can be given.";
+    for (const extra of [{ passThreshold: 90 }, { judgePrompt: "Be strict." }, { name: "Again" }]) {
+      expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1", evalRunId: "e1", ...extra }, t).warnings).toContain(refused);
+    }
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1", evalRunId: "e1" }, t).warnings).not.toContain(refused);
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1", passThreshold: 90 }, t).warnings).not.toContain(refused);
+  });
+
+  test("a selection of more than 20 cases warns that the call will be refused", () => {
+    const ids = (n: number) => Array.from({ length: n }, (_, k) => `c${k}`);
+    const warning = "The Sidekick can run at most 20 cases at a time. This call selects 21, so it will be refused.";
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1", caseIds: ids(21) }, t).warnings).toContain(warning);
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1", evalRunId: "e1", caseIds: ids(21) }, t).warnings).toContain(warning);
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1", caseIds: ids(20) }, t).warnings.join(" ")).not.toMatch(/at most 20/);
+  });
+
   test("a test run states the three warnings", () => {
     const op = describeOp("evalRun", { evalSetId: "s1", agentId: "a1" }, t);
     expect(op.warnings).toEqual([

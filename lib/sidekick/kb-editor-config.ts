@@ -3,9 +3,11 @@
  * column for the Sidekick's change card. The entry with id
  * `knowledge_base_editor` carries two config rows, both strings in
  * `variable`: `knowledge_bases` (JSON: context id → { create, update }) and
- * `skip_approval` ("true" / "false"). Read like the backend's
- * parseKbEditorConfig: a row's `value ?? variable ?? default`, and an entry
- * with both switches false grants nothing, so it is dropped.
+ * `skip_approval` ("true" / "false"). A row is read from `variable`, which
+ * is what the backend's change merges from (ee/sidekick/agent-changes.ts,
+ * applyKnowledgeEditor), falling back to `value` and then `default` only
+ * when `variable` is empty or missing. An entry with both switches false
+ * grants nothing, so it is dropped.
  *
  * The agents feature has its own parser (agents/edit/[id]/components/
  * kb-editing/config-schema.ts); chat code may not import it (eslint feature
@@ -46,7 +48,9 @@ export function readStoredKbEditor(tools: unknown): StoredKbEditor {
   const rows = Array.isArray(entry.config) ? entry.config.filter(isRecord) : [];
   const valueOf = (name: string): unknown => {
     const row = rows.find((r) => r.name === name);
-    return row ? (row.value ?? row.variable ?? row.default) : undefined;
+    if (!row) return undefined;
+    const empty = (v: unknown) => v === undefined || v === null || v === "";
+    return !empty(row.variable) ? row.variable : !empty(row.value) ? row.value : row.default;
   };
   const bases = parseJson(valueOf("knowledge_bases"));
   if (isRecord(bases)) {

@@ -20,6 +20,7 @@ const CURRENT_AGENT = {
 };
 
 const agentQuery = vi.hoisted(() => ({ refetch: vi.fn(async () => ({})) }));
+const contextsQuery = vi.hoisted(() => ({ failed: false, refetch: vi.fn(async () => ({})) }));
 
 vi.mock("@apollo/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@apollo/client")>();
@@ -29,7 +30,8 @@ vi.mock("@apollo/client", async (importOriginal) => {
       const refetch = agentQuery.refetch;
       if (options?.skip) return { data: undefined, loading: false, refetch };
       if (query?.definitions?.[0]?.name?.value === "EditorContexts") {
-        return { data: { contexts: { items: [{ id: "kb-1", name: "Manuals" }] } }, loading: false, refetch };
+        if (contextsQuery.failed) return { data: undefined, loading: false, error: new Error("Failed to fetch"), refetch: contextsQuery.refetch };
+        return { data: { contexts: { items: [{ id: "kb-1", name: "Manuals" }] } }, loading: false, refetch: contextsQuery.refetch };
       }
       if (options?.variables?.id === "slow") return { data: undefined, loading: true, refetch };
       if (options?.variables?.id === "broken") return { data: undefined, loading: false, error: new Error("Failed to fetch"), refetch };
@@ -105,6 +107,8 @@ const changedOutput = {
 beforeEach(() => {
   resetChangeTracking();
   agentQuery.refetch.mockClear();
+  contextsQuery.failed = false;
+  contextsQuery.refetch.mockClear();
 });
 
 const allowOnce = () => screen.getByRole("button", { name: "Allow once" }) as HTMLButtonElement;
@@ -261,6 +265,34 @@ describe("SidekickChangeCard: awaiting approval", () => {
     expect(screen.getByText("No access")).toBeTruthy();
     expect(screen.queryByText("The agent will save to these knowledge bases without asking.")).toBeNull();
     expect(screen.getByRole("button", { name: "Allow for this chat" })).toBeTruthy();
+  });
+
+  test("when the knowledge bases cannot be loaded, Allow stays off with a retry; after a retry the lines and Allow appear", () => {
+    const approve = vi.fn();
+    const card = () => (
+      <Tree>
+        <SidekickChangeCard
+          part={updatePart({ knowledge_editor: { contexts: { "kb-1": { create: false, update: false } } } })}
+          addToolApprovalResponse={approve}
+          onApproveForChat={vi.fn()}
+        />
+      </Tree>
+    );
+    contextsQuery.failed = true;
+    const { rerender } = render(card());
+    expect(screen.getByRole("alert").textContent).toContain("Couldn't load the knowledge bases");
+    expect(allowOnce().disabled).toBe(true);
+    expect((screen.getByRole("button", { name: "Allow for this chat" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(contextsQuery.refetch).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    expect(approve).toHaveBeenCalledWith({ id: "ap-1", approved: false });
+
+    contextsQuery.failed = false;
+    rerender(card());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByText("Writes to Manuals")).toBeTruthy();
+    expect(allowOnce().disabled).toBe(false);
   });
 
   test("with unsaved edits on the target, Allow stays disabled and Save acts on the editor", () => {

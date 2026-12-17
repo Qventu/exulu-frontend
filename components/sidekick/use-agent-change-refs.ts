@@ -53,6 +53,13 @@ export type AgentChangeRefs = {
    * which stored grants the user can see (and so loses) is known only then.
    */
   contextsLoading: boolean;
+  /**
+   * The knowledge bases could not be read for a knowledge base editor change:
+   * the card cannot tell which current write grants the change removes.
+   */
+  contextsFailed: boolean;
+  /** Reads the knowledge bases again after a failure. */
+  retryContexts: () => void;
   names: {
     tools: Map<string, string>;
     skills: Map<string, string>;
@@ -130,6 +137,8 @@ export function useAgentChangeRefs({
   });
   const contextsQuery = useQuery(GET_CONTEXTS_EDITOR, {
     skip: !active || !needsContexts,
+    // A retry shows as loading again, not as the old failure.
+    notifyOnNetworkStatusChange: true,
   });
 
   const before = (agentQuery.data?.agentById ?? null) as Record<string, unknown> | null;
@@ -185,7 +194,15 @@ export function useAgentChangeRefs({
     });
   }, [refetchAgent]);
 
-  const contextsLoading = active && changes.knowledge_editor !== undefined && contextsQuery.loading;
+  const editorChange = active && changes.knowledge_editor !== undefined;
+  const contextsLoading = editorChange && contextsQuery.loading;
+  const contextsFailed = editorChange && !contextsQuery.loading && (!!contextsQuery.error || !contextsQuery.data);
+  const refetchContexts = contextsQuery.refetch;
+  const retryContexts = React.useCallback(() => {
+    void refetchContexts().catch(() => {
+      // The failure shows through the query's own error state.
+    });
+  }, [refetchContexts]);
 
-  return { before, loading: agentQuery.loading, failed, retry, contextsLoading, names };
+  return { before, loading: agentQuery.loading, failed, retry, contextsLoading, contextsFailed, retryContexts, names };
 }

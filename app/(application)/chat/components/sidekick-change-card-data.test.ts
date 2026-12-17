@@ -262,6 +262,7 @@ describe("describeChanges: the knowledge base editor", () => {
   test("Allow for this chat: not with a grant or skip_approval, kept when the change only removes", () => {
     const update = (changes: Record<string, unknown>) => offersAllowForChat({ kind: "update", agentId: "a1", changes: changes as AgentChanges });
     expect(update({ knowledge_editor: { contexts: { "kb-1": { create: true, update: false } } } })).toBe(false);
+    expect(update({ knowledge_editor: { contexts: { "kb-1": { create: false, update: true } } } })).toBe(false);
     expect(update({ knowledge_editor: { contexts: {}, skip_approval: true } })).toBe(false);
     expect(update({ knowledge_editor: { contexts: { "kb-1": { create: false, update: false } }, skip_approval: false } })).toBe(true);
   });

@@ -22,7 +22,9 @@
  *                              without asking): the backend asks again then
  *                              anyway. A knowledge base editor change also
  *                              waits for the knowledge bases to load (which
- *                              stored grants it removes). Warnings about the
+ *                              stored grants it removes); if they cannot be
+ *                              loaded the card says so and offers a retry,
+ *                              and Allow stays off. Warnings about the
  *                              change show apart from its rows. With unsaved
  *                              edits to the target on screen, Allow waits and the card
  *                              offers that screen's own Save and Discard.
@@ -216,7 +218,9 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
   const dirtyActions = targetDirty && target ? getDirtyActions(target) : null;
   const forChat = offersAllowForChat(request);
 
-  const allowBlocked = targetDirty || !targetReady || refs.contextsLoading;
+  // A knowledge base editor change needs the knowledge bases: without them
+  // the card cannot show which current write grants it removes.
+  const allowBlocked = targetDirty || !targetReady || refs.contextsLoading || refs.contextsFailed;
   const allow = (wholeChat: boolean) => {
     if (!approvalId || allowBlocked) return;
     if (wholeChat) for (const key of sidekickUpdateApprovalKeys(request.agentId)) onApproveForChat(key);
@@ -250,6 +254,14 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
             {t("change.loadingAgent")}
           </p>
         ) : null}
+        {refs.contextsFailed && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 px-3 py-2">
+            <p className="text-sm">{t("change.kbContextsLoadFailed")}</p>
+            <Button type="button" size="sm" variant="outline" onClick={refs.retryContexts}>
+              {t("retry")}
+            </Button>
+          </div>
+        )}
         {request.kind === "create" && <p className="text-sm text-muted-foreground">{t("change.createHint")}</p>}
         {lines.length > 0 && (
           <dl className="divide-y divide-border rounded-md border border-border text-sm">

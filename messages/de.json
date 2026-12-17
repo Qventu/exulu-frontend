@@ -7153,7 +7153,8 @@
       "kbNoAccess": "Kein Zugriff",
       "kbRemoved": "Entfernt",
       "kbUnattendedWarning": "Der Agent speichert in diese Wissensdatenbanken, ohne zu fragen.",
-      "kbWriteHint": "Wenn der Agent in Wissensdatenbanken schreiben darf, wird immer erneut gefragt."
+      "kbWriteHint": "Wenn der Agent in Wissensdatenbanken schreiben darf, wird immer erneut gefragt.",
+      "kbContextsLoadFailed": "Die Wissensdatenbanken konnten nicht geladen werden, daher kann nicht angezeigt werden, welche bestehenden Schreibrechte diese Änderung entfernt. Die Änderung kann noch nicht erlaubt werden."
     },
     "tools": {
       "read": "Schlägt etwas nach",
@@ -7217,7 +7218,9 @@
         "warnTools": "Während des Laufs darf der Agent alle seine Tools nutzen, ohne jemanden zu fragen, auch Tools, die etwas senden oder ändern: echte E-Mails, echte Datensätze.",
         "allCasesCount": "{count, plural, =0 {Alle Fälle im Set (es hat noch keine)} one {Der einzige Fall im Set} other {Alle # Fälle im Set}}",
         "passMarkSaved": "wie im Lauf gespeichert",
-        "tooManyCases": "Der Sidekick kann höchstens {max} Fälle auf einmal ausführen. Dieses Set hat {count}, daher wird dieser Aufruf abgelehnt."
+        "tooManyCases": "Der Sidekick kann höchstens {max} Fälle auf einmal ausführen. Dieses Set hat {count}, daher wird dieser Aufruf abgelehnt.",
+        "rerunRefused": "Dieser Aufruf wird abgelehnt: Ein gespeicherter Lauf, der erneut ausgeführt wird, behält seine eigene Bestehensgrenze, seine Anweisungen für die Bewertung und seinen Namen, daher kann keines davon angegeben werden.",
+        "tooManySelected": "Der Sidekick kann höchstens {max} Fälle auf einmal ausführen. Dieser Aufruf wählt {count} aus, daher wird er abgelehnt."
       },
       "routine": {
         "createTitle": "Die Routine „{name}“ anlegen?",
