@@ -680,6 +680,22 @@ export const GET_CHAT_SKILL_CATALOG = gql`
   }
 `;
 
+/**
+ * One skill by its exact name, for a card that is given a name where the
+ * backend's review query needs an id (the Sidekick's approval card). Two rows
+ * are enough to tell "exactly one" from "ambiguous".
+ */
+export const GET_CHAT_SKILL_BY_NAME = gql`
+  query ChatSkillByName($name: String!) {
+    skillsPagination(page: 1, limit: 2, filters: [{ name: { eq: $name } }]) {
+      items {
+        id
+        name
+      }
+    }
+  }
+`;
+
 // ---------------------------------------------------------------------------
 // Memory (spec 2026-09-29 agent-memory-redesign, Task 11): the in-chat
 // remember/update/forget cards read the memory context's `fields` +

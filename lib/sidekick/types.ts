@@ -48,9 +48,30 @@ export type SidekickResource =
   | { type: "eval_run"; id: string; label: string; evalSetId: string }
   | { type: "routine"; id: string; label: string }
   /** The Sidekick's own settings: no page to jump to. */
-  | { type: "sidekick_settings"; id: string; label: string };
+  | { type: "sidekick_settings"; id: string; label: string }
+  /** A skill whose request actions were reviewed. */
+  | { type: "skill"; id: string; label: string };
 
 export type SidekickCaseState = "waiting" | "running" | "passed" | "failed" | "error";
+
+/** What the backend's skillRequestReview returns, as the approval tool's result carries it. */
+export type SidekickRequestReview = {
+  actions: Array<{
+    action: string;
+    description?: string;
+    path?: string;
+    fingerprint?: string;
+    method: string;
+    host: string;
+    changesData: boolean;
+    hostApproved: boolean;
+    definitionApproved: boolean;
+    keys: Array<{ name: string; granted: boolean; stored: boolean }>;
+    ready: boolean;
+  }>;
+  approver: { hosts: boolean; keys: boolean };
+  waiting: { hosts: string[]; keys: string[] };
+};
 
 /** The final output of the eval and routine tools (the agent tools keep `SidekickChangeOutput`). */
 export type SidekickOpOutput =
@@ -59,8 +80,12 @@ export type SidekickOpOutput =
       action: "created" | "updated";
       resource: SidekickResource;
       changed: string[];
+      /** The approval tool's review of the skill after the decision (names and states only). */
+      requests?: SidekickRequestReview;
       result: string;
     }
+  | { type: "sidekick_unchanged"; result: string }
+  | { type: "sidekick_changed_meanwhile"; result: string }
   | {
       type: "sidekick_eval_results";
       resource: Extract<SidekickResource, { type: "eval_run" }>;

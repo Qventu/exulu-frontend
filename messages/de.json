@@ -1707,7 +1707,16 @@
       "auto": "Dieser Agent kann Suchanfragen ohne Rückfrage an den Suchanbieter senden.",
       "revoke": "Widerrufen",
       "onceOnly": "Der Browser konnte die Auswahl nicht speichern. Nur die aktuelle Anfrage ist freigegeben.",
-      "revokeFailed": "Widerruf fehlgeschlagen. Prüfen Sie vor dem Fortfahren den Browserspeicher."
+      "revokeFailed": "Widerruf fehlgeschlagen. Prüfen Sie vor dem Fortfahren den Browserspeicher.",
+      "changeDataTitle": "Daten in einem anderen System ändern?",
+      "changeDataDescription": "Der Agent möchte eine Aktion ausführen, die Daten in einem anderen System ändert. Ohne Ihre Zustimmung geschieht nichts.",
+      "skillLabel": "Skill",
+      "actionLabel": "Aktion",
+      "valuesLabel": "Werte, die gesendet werden",
+      "noValues": "Es werden keine Werte gesendet.",
+      "lookingUp": "Die Adresse wird nachgeschlagen …",
+      "lookupFailed": "Die Adresse konnte nicht nachgeschlagen werden. Prüfen Sie die Werte unten.",
+      "refusedLead": "Die Aktion wurde nicht ausgeführt."
     },
     "attach": {
       "addKnowledge": "Wissen hinzufügen",
@@ -7213,7 +7222,10 @@
       "requestSecret": "Fragt nach einem Schlüssel",
       "settingsRead": "Schlägt die Einstellungen des Sidekick nach",
       "settingsReadWorking": "Liest die Einstellungen des Sidekick",
-      "settingsSet": "Ändert die Einstellungen des Sidekick"
+      "settingsSet": "Ändert die Einstellungen des Sidekick",
+      "integrationRequests": "Sucht, was auf Freigabe wartet",
+      "integrationDecide": "Gibt die Verbindung frei",
+      "integrationTest": "Testet eine Anfrage-Aktion"
     },
     "secret": {
       "title": "Der Sidekick braucht einen Schlüssel",
@@ -7271,6 +7283,23 @@
       "openEvalSet": "Test-Set öffnen",
       "openEvalRun": "Ergebnisse öffnen",
       "openRoutine": "Routine öffnen",
+      "openSkill": "Skill öffnen",
+      "integration": {
+        "title": "Eine Verbindung freigeben",
+        "skill": "Skill",
+        "denyNote": "Damit werden die Anfragen abgelehnt. Es wird nichts freigegeben.",
+        "noActions": "Dieser Skill hat keine Anfrage-Aktionen, die freigegeben werden könnten.",
+        "mismatch": "Dieser Skill hat sich geändert, nachdem er aufgelistet wurde. Bitten Sie den Sidekick, erneut aufzulisten, was wartet.",
+        "approvesAll": "Wenn Sie zustimmen, werden neue Adressen freigegeben und die Schlüssel zugewiesen.",
+        "approvesKeys": "Wenn Sie zustimmen, werden die Schlüssel zugewiesen. Neue Adressen müssen weiterhin von einem Super-Admin freigegeben werden.",
+        "approvesNone": "Sie können hier weder Adressen noch Schlüssel freigeben. Neue Adressen brauchen einen Super-Admin, Schlüssel eine Person, die Schlüssel verwalten darf.",
+        "reviewed": "Geprüft: {name}",
+        "changedHosts": "Neue Adressen freigegeben",
+        "changedKeys": "Schlüssel zugewiesen",
+        "changedDefinitions": "Aktionen freigegeben",
+        "nothingApproved": "Es wurde nichts freigegeben.",
+        "changedMeanwhile": "Der Skill hat sich geändert, nachdem er aufgelistet wurde. Es wurde nichts freigegeben."
+      },
       "settings": {
         "title": "Einstellungen des Sidekick ändern",
         "webSearch": "Websuche",

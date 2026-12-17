@@ -63,6 +63,13 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   "tool-sidekick_request_secret",
   // The Sidekick's settings change (the op card): always asks on its own.
   "tool-sidekick_settings_set",
+  // The Sidekick's approval of an integration (the op card): shows exactly what
+  // is approved, and each call asks on its own.
+  "tool-sidekick_integration_decide",
+  // A request action that changes data in another system asks on its own card
+  // (what it changes, where, with which values). A batch "Allow all" would
+  // approve changes nobody read, so these never group.
+  "tool-run_skill_action",
 ] as const;
 
 const EXCLUDED = new Set<string>(GROUPING_EXCLUDED_TOOL_TYPES);

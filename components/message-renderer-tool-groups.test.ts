@@ -152,6 +152,14 @@ describe("groupRenderUnits", () => {
     expect(GROUPING_EXCLUDED_TOOL_TYPES).toContain("tool-sidekick_settings_set");
   });
 
+  it.each(["tool-sidekick_integration_decide", "tool-run_skill_action"])(
+    "keeps %s out of grouping: each call is its own consent, never a batch",
+    (type) => {
+      expect(GROUPING_EXCLUDED_TOOL_TYPES).toContain(type);
+      expect(shape(groupRenderUnits([tool(type), tool(type)]))).toEqual([`part:${type}`, `part:${type}`]);
+    },
+  );
+
   it("never groups context_search tools regardless of prefix", () => {
     const parts = [
       tool("tool-agentic_context_search"),

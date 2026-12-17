@@ -19,6 +19,9 @@ export const SIDEKICK_TOOL_NAMES = {
   requestSecret: "sidekick_request_secret",
   settingsRead: "sidekick_settings_read",
   settingsSet: "sidekick_settings_set",
+  integrationRequests: "sidekick_integration_requests",
+  integrationDecide: "sidekick_integration_decide",
+  integrationTest: "sidekick_integration_test",
 } as const;
 
 /** The message part types of the two change tools. */
@@ -34,6 +37,7 @@ export const SIDEKICK_OP_PARTS = {
   routineRun: `tool-${SIDEKICK_TOOL_NAMES.routineRun}`,
   routineEmailTrigger: `tool-${SIDEKICK_TOOL_NAMES.routineEmailTrigger}`,
   settingsSet: `tool-${SIDEKICK_TOOL_NAMES.settingsSet}`,
+  integrationDecide: `tool-${SIDEKICK_TOOL_NAMES.integrationDecide}`,
 } as const;
 
 /** The message part type of the secure key card (sidekick-secret-card.tsx). */

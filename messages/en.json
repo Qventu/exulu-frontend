@@ -1707,7 +1707,16 @@
       "auto": "This agent can send searches to the search provider without asking.",
       "revoke": "Revoke",
       "onceOnly": "Couldn’t save your choice in this browser. Only the current request is approved.",
-      "revokeFailed": "Couldn’t revoke permission. Check your browser storage before continuing."
+      "revokeFailed": "Couldn’t revoke permission. Check your browser storage before continuing.",
+      "changeDataTitle": "Change data in another system?",
+      "changeDataDescription": "The agent wants to run an action that changes data in another system. Nothing happens until you allow it.",
+      "skillLabel": "Skill",
+      "actionLabel": "Action",
+      "valuesLabel": "Values that will be sent",
+      "noValues": "No values are sent.",
+      "lookingUp": "Looking up the address…",
+      "lookupFailed": "The address could not be looked up. Check the values below.",
+      "refusedLead": "The action was not run."
     },
     "attach": {
       "addKnowledge": "Add knowledge",
@@ -7213,7 +7222,10 @@
       "requestSecret": "Asking for a key",
       "settingsRead": "Looking up the Sidekick's settings",
       "settingsReadWorking": "Reading the Sidekick's settings",
-      "settingsSet": "Changing the Sidekick's settings"
+      "settingsSet": "Changing the Sidekick's settings",
+      "integrationRequests": "Looking up what waits for approval",
+      "integrationDecide": "Approving the integration",
+      "integrationTest": "Testing a request action"
     },
     "secret": {
       "title": "The Sidekick needs a key",
@@ -7271,6 +7283,23 @@
       "openEvalSet": "Open test set",
       "openEvalRun": "Open results",
       "openRoutine": "Open routine",
+      "openSkill": "Open skill",
+      "integration": {
+        "title": "Approve an integration",
+        "skill": "Skill",
+        "denyNote": "This turns the requests down. Nothing is approved.",
+        "noActions": "This skill has no request actions to approve.",
+        "mismatch": "This skill changed after it was listed. Ask the Sidekick to list what is waiting again.",
+        "approvesAll": "When you allow this, new addresses are approved and the keys are granted.",
+        "approvesKeys": "When you allow this, the keys are granted. New addresses still need a super admin.",
+        "approvesNone": "You cannot approve addresses or keys here. New addresses need a super admin, and keys need a person who may manage keys.",
+        "reviewed": "Reviewed: {name}",
+        "changedHosts": "New addresses approved",
+        "changedKeys": "Keys granted",
+        "changedDefinitions": "Actions approved",
+        "nothingApproved": "Nothing was approved.",
+        "changedMeanwhile": "The skill changed after it was listed. Nothing was approved."
+      },
       "settings": {
         "title": "Change the Sidekick's settings",
         "webSearch": "Web search",

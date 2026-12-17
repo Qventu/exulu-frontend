@@ -10,6 +10,7 @@ import type { EmailTriggerRef, OpRefIds, OpRefNames, RoutineSettingsRef } from "
 import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
 import { webSearchProviderLabel } from "@/lib/web-search-providers";
 import type {
+  SidekickRequestReview,
   SidekickCaseState,
   SidekickOpOutput,
   SidekickProgress,
@@ -137,6 +138,7 @@ const KNOWN: Record<OpKind, Record<string, Check>> = {
   routineRun: { routineId: isStr, variables: isRecord },
   routineEmailTrigger: { routineId: isStr, enabled: isBool, allowedSenders: isSenderList },
   settingsSet: { web_search: isWebSearchSetting, recommended_model: isModelSetting },
+  integrationDecide: { skill: isStr, decision: isStr, fingerprints: isRecord },
 };
 const CASE_KEYS: Record<string, Check> = { id: isStr, name: isStr, question: isStr, expected: isStr, description: isStr };
 
@@ -366,6 +368,11 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
       break;
     }
 
+    case "integrationDecide":
+      // The card itself shows the review (integration-approval.tsx); the title is all it takes from here.
+      title = t("op.integration.title");
+      break;
+
     case "routineEmailTrigger": {
       const enabled = ok("enabled") === true;
       title = t(enabled ? "op.email.onTitle" : "op.email.offTitle", { name: routineName });
@@ -497,6 +504,7 @@ function readResource(v: unknown): SidekickResource | null {
     case "eval_set":
     case "routine":
     case "sidekick_settings":
+    case "skill":
       return { type: v.type, id, label };
     case "eval_run":
       return { type: "eval_run", id, label, evalSetId: str(v.evalSetId) };
@@ -526,6 +534,7 @@ export function readOpOutput(part: unknown): SidekickOpOutput | null {
         action: o.action === "created" ? "created" : "updated",
         resource,
         changed: Array.isArray(o.changed) ? o.changed.map(String) : [],
+        ...(readRequestReview(o.requests) ? { requests: readRequestReview(o.requests)! } : {}),
         result,
       };
     }
@@ -584,10 +593,61 @@ export function readOpOutput(part: unknown): SidekickOpOutput | null {
     }
     case "sidekick_no_access":
     case "sidekick_error":
+    case "sidekick_unchanged":
+    case "sidekick_changed_meanwhile":
       return { type: o.type, result };
     default:
       return null;
   }
+}
+
+/** The review a save or approval result carries, or null when it is absent or not that shape. */
+function readRequestReview(v: unknown): SidekickRequestReview | null {
+  if (!isRecord(v) || !Array.isArray(v.actions) || !isRecord(v.approver)) return null;
+  const waiting = isRecord(v.waiting) ? v.waiting : {};
+  const list = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
+  return {
+    actions: v.actions.filter(isRecord).map((a) => ({
+      action: str(a.action),
+      ...(optStr(a.description) !== undefined ? { description: optStr(a.description) } : {}),
+      ...(optStr(a.path) !== undefined ? { path: optStr(a.path) } : {}),
+      ...(optStr(a.fingerprint) !== undefined ? { fingerprint: optStr(a.fingerprint) } : {}),
+      method: str(a.method),
+      host: str(a.host),
+      changesData: a.changesData === true,
+      hostApproved: a.hostApproved === true,
+      definitionApproved: a.definitionApproved === true,
+      keys: (Array.isArray(a.keys) ? a.keys : []).filter(isRecord).map((k) => ({ name: str(k.name), granted: k.granted === true, stored: k.stored === true })),
+      ready: a.ready === true,
+    })),
+    approver: { hosts: v.approver.hosts === true, keys: v.approver.keys === true },
+    waiting: { hosts: list(waiting.hosts), keys: list(waiting.keys) },
+  };
+}
+
+/** The fingerprints an approval call names, by action; null when the input has none or one is not text. */
+export function readFingerprints(input: unknown): Record<string, string> | null {
+  const raw = isRecord(input) && isRecord(input.fingerprints) ? input.fingerprints : null;
+  if (!raw) return null;
+  const out: Record<string, string> = {};
+  for (const [name, value] of Object.entries(raw)) {
+    if (typeof value !== "string") return null;
+    out[name] = value;
+  }
+  return out;
+}
+
+/**
+ * True when the actions a card displayed are exactly the ones the call
+ * approves: the same names with the same fingerprints, and at least one.
+ * What is shown is then what is approved.
+ */
+export function fingerprintsMatch(displayed: Array<{ action: string; fingerprint: string }>, expected: Record<string, string> | null): boolean {
+  if (!expected) return false;
+  const names = Object.keys(expected);
+  if (names.length === 0 || names.length !== displayed.length) return false;
+  const shown = new Map(displayed.map((d) => [d.action, d.fingerprint]));
+  return shown.size === displayed.length && names.every((n) => shown.get(n) === expected[n]);
 }
 
 /** The progress a run tool reports while it works (a preliminary output), or null. */

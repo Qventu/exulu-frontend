@@ -31,8 +31,10 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
+import type { Agent } from "@/types/models/agent";
 
 import { CreateProjectApprovalSummary } from "./create-project-card";
+import { ChangeDataSummary } from "./integration-approval";
 import { getInputSummary } from "./tool-call-group-data";
 
 export interface ToolCallApprovalProps {
@@ -40,12 +42,15 @@ export interface ToolCallApprovalProps {
   addToolApprovalResponse: ChatAddToolApproveResponseFunction;
   /** Persist pre-approval via the controller (stable localStorage key). */
   onApproveForChat: (toolId: string) => void;
+  /** The chat's agent: its skills say which skill a request action belongs to. */
+  agent?: Agent;
 }
 
 export const ToolCallApproval = ({
   part,
   addToolApprovalResponse,
   onApproveForChat,
+  agent,
 }: ToolCallApprovalProps) => {
   const t = useTranslations("chat");
 
@@ -105,6 +110,10 @@ export const ToolCallApproval = ({
     // create_project always asks: the summary names what is approved and
     // "allow for this chat" is not offered (the backend ignores it anyway).
     const isCreateProject = toolId === "tool-create_project";
+    // A request action that changes data in another system always asks (the
+    // backend ignores "allow for this chat" for it): the card says where and
+    // with which values, and offers Allow once or Deny.
+    const isChangeData = toolId === "tool-run_skill_action";
 
     return (
       <Card className="mt-3 border-border bg-card" data-demo-id="chat-tool-approval">
@@ -116,10 +125,10 @@ export const ToolCallApproval = ({
             />
             <div className="min-w-0 space-y-1">
               <CardTitle className="text-base font-medium">
-                {t("approval.title", { tool: toolName })}
+                {isChangeData ? t("approval.changeDataTitle") : t("approval.title", { tool: toolName })}
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                {t(web ? "approval.scope" : "approval.description")}
+                {isChangeData ? t("approval.changeDataDescription") : t(web ? "approval.scope" : "approval.description")}
               </p>
             </div>
           </div>
@@ -127,6 +136,8 @@ export const ToolCallApproval = ({
         <CardContent className="space-y-3">
           {isCreateProject ? (
             <CreateProjectApprovalSummary input={part.input} />
+          ) : isChangeData ? (
+            <ChangeDataSummary input={part.input} agent={agent} />
           ) : inputSummary && (
             <p className={cn("break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground", !web && "line-clamp-3")}>
               {inputSummary}
@@ -141,7 +152,7 @@ export const ToolCallApproval = ({
             >
               {t("approval.allowOnce")}
             </Button>
-            {!isCreateProject && (
+            {!isCreateProject && !isChangeData && (
               <Button
                 variant="outline"
                 className="h-11 sm:h-9 sm:flex-1"

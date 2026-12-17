@@ -125,6 +125,7 @@ const OPEN_KEYS: Partial<Record<SidekickResource["type"], string>> = {
   eval_set: "op.openEvalSet",
   eval_run: "op.openEvalRun",
   routine: "op.openRoutine",
+  skill: "op.openSkill",
 };
 
 /** A link styled as a small outline button, opening a page of the app. */

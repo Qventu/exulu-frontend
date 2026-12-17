@@ -92,6 +92,7 @@ import { isSkillToolPart } from "./skill-card-data";
 import { RecalledMemories } from "./recalled-memories";
 import { OpenProjectLink, SessionProjectContext } from "./create-project-card";
 import { describeCreateProjectInput } from "../lib/create-project";
+import { isSkillRequestRefused, SkillRequestRefused } from "./integration-approval";
 import { ToolCallApproval } from "./tool-call-approval";
 import { ToolCallApprovalGroup } from "./tool-call-approval-group";
 import { summarizeToolGroup } from "./tool-call-group-data";
@@ -227,8 +228,14 @@ function makeUntypedToolPart(
           part={untypedToolPart}
           addToolApprovalResponse={addToolApprovalResponse}
           onApproveForChat={onApproveForChat}
+          agent={_agent}
         />
       );
+    }
+
+    // A request action the platform refused: plain words, not a collapsed trace.
+    if (isSkillRequestRefused(untypedToolPart)) {
+      return <SkillRequestRefused key={callId} part={untypedToolPart} />;
     }
 
     // Auth short-circuits (spec §2.2): render the credential form / connect

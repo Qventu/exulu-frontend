@@ -9,6 +9,8 @@ const LABEL_KEYS: Record<string, string> = {
   [SIDEKICK_TOOL_NAMES.read]: "tools.read",
   [SIDEKICK_TOOL_NAMES.playbook]: "tools.playbook",
   [SIDEKICK_TOOL_NAMES.settingsRead]: "tools.settingsRead",
+  [SIDEKICK_TOOL_NAMES.integrationRequests]: "tools.integrationRequests",
+  [SIDEKICK_TOOL_NAMES.integrationTest]: "tools.integrationTest",
 };
 
 /** The message key for a raw tool name ("sidekick_read"), or null. */
@@ -26,6 +28,7 @@ const WORKING_LABEL_KEYS: Record<string, string> = {
   // Its header says what it read; while it runs the line says it is reading.
   [SIDEKICK_TOOL_NAMES.settingsRead]: "tools.settingsReadWorking",
   [SIDEKICK_TOOL_NAMES.settingsSet]: "tools.settingsSet",
+  [SIDEKICK_TOOL_NAMES.integrationDecide]: "tools.integrationDecide",
   [SIDEKICK_TOOL_NAMES.agentCreate]: "tools.agentCreate",
   [SIDEKICK_TOOL_NAMES.agentUpdate]: "tools.agentUpdate",
   [SIDEKICK_TOOL_NAMES.evalSetSave]: "tools.evalSetSave",

@@ -72,6 +72,7 @@ import {
   sidekickOpKind,
   type Translator,
 } from "./sidekick-op-card-data";
+import { IntegrationDecideApproval, IntegrationDecidedResult, IntegrationNothingApproved } from "./integration-approval";
 import { EvalRunView, RoutineRunView, RunInterruptedView } from "./sidekick-run-views";
 
 export interface SidekickOpCardProps {
@@ -173,6 +174,10 @@ export function SidekickOpCard({ part, addToolApprovalResponse, streaming = fals
 
   // --- awaiting approval ----------------------------------------------------------
   const approvalId = (part as { approval?: { id?: string } }).approval?.id;
+  // Approving an integration is the review of what it connects to: its own card.
+  if (kind === "integrationDecide") {
+    return <IntegrationDecideApproval input={input} approvalId={approvalId} respond={addToolApprovalResponse} />;
+  }
   const { title, lines, warnings } = describeOp(kind, input, tr, names);
   // The trigger's current state decides what an e-mail trigger call approves:
   // Allow waits for it. A failed lookup does not block (the card says so).
@@ -265,7 +270,11 @@ function OpResult({ output }: { output: SidekickOpOutput }) {
       return <ResultBox tone="neutral" lead={t("op.noAccessLead")} text={output.result} />;
     case "sidekick_error":
       return <ResultBox tone="error" lead={t("op.errorLead")} text={output.result} />;
+    case "sidekick_unchanged":
+    case "sidekick_changed_meanwhile":
+      return <IntegrationNothingApproved meanwhile={output.type === "sidekick_changed_meanwhile"} result={output.result} />;
     case "sidekick_changed": {
+      if (output.resource.type === "skill" && output.changed.length > 0) return <IntegrationDecidedResult output={output} />;
       const name = output.resource.label || output.resource.id;
       // Nothing written: neutral, and the backend's text says why.
       const unchanged = output.changed.length === 0;

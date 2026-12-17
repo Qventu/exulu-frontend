@@ -14,3 +14,17 @@ describe("the Sidekick's settings tools", () => {
     expect(sidekickToolLabelKey("sidekick_settings_set")).toBeNull();
   });
 });
+
+describe("the Sidekick's integration tools", () => {
+  test("the list and the test call are read-only labels, with working labels", () => {
+    expect(sidekickToolLabelKey("sidekick_integration_requests")).toBe("tools.integrationRequests");
+    expect(sidekickToolLabelKey("sidekick_integration_test")).toBe("tools.integrationTest");
+    expect(sidekickWorkingLabelKey("sidekick_integration_requests")).toBe("tools.integrationRequests");
+    expect(sidekickWorkingLabelKey("sidekick_integration_test")).toBe("tools.integrationTest");
+  });
+
+  test("the approve tool has a card, so only a working label", () => {
+    expect(sidekickToolLabelKey("sidekick_integration_decide")).toBeNull();
+    expect(sidekickWorkingLabelKey("sidekick_integration_decide")).toBe("tools.integrationDecide");
+  });
+});
