@@ -13,10 +13,7 @@ vi.mock("next/navigation", () => ({
 const mocks = vi.hoisted(() => ({
   review: null as unknown,
   reviewState: "ready" as "ready" | "loading" | "error",
-  skills: [] as Array<{ id: string; name: string }>,
-  skillState: "ready" as "ready" | "loading" | "error",
   refetchReview: vi.fn(),
-  refetchSkill: vi.fn(),
   calls: [] as Array<{ op: string; variables: unknown }>,
 }));
 
@@ -27,12 +24,6 @@ vi.mock("@apollo/client", async (importOriginal) => {
     useQuery: vi.fn((query: unknown, options?: { skip?: boolean; variables?: unknown }) => {
       const op = (query as { definitions?: Array<{ name?: { value?: string } }> })?.definitions?.[0]?.name?.value ?? "";
       if (options?.skip) return { data: undefined, loading: false };
-      if (op === "ChatSkillByName") {
-        mocks.calls.push({ op, variables: options?.variables });
-        if (mocks.skillState === "loading") return { data: undefined, loading: true, refetch: mocks.refetchSkill };
-        if (mocks.skillState === "error") return { data: undefined, loading: false, error: new Error("x"), refetch: mocks.refetchSkill };
-        return { data: { skillsPagination: { items: mocks.skills } }, loading: false, refetch: mocks.refetchSkill };
-      }
       if (op === "SkillRequestReview") {
         mocks.calls.push({ op, variables: options?.variables });
         if (mocks.reviewState === "loading") return { data: undefined, loading: true, refetch: mocks.refetchReview };
@@ -48,6 +39,7 @@ import { UserContext } from "@/app/(application)/authenticated";
 import { ConfigContext, type ConfigContextType } from "@/components/shell/config-context";
 import { SidekickProvider } from "@/components/sidekick/sidekick-provider";
 import { resetChangeTracking } from "@/lib/sidekick/change-tracking";
+import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { SidekickOpCard } from "./sidekick-op-card";
@@ -105,11 +97,8 @@ beforeEach(() => {
   resetChangeTracking();
   mocks.review = review([state()]);
   mocks.reviewState = "ready";
-  mocks.skills = [];
-  mocks.skillState = "ready";
   mocks.calls = [];
   mocks.refetchReview.mockClear();
-  mocks.refetchSkill.mockClear();
 });
 afterEach(cleanup);
 
@@ -149,19 +138,24 @@ describe("approve an integration: the card", () => {
     expect(mocks.calls.some((c) => c.op === "ChatSkillByName")).toBe(false);
   });
 
-  test("a skill named by name is looked up by exact name first", () => {
-    mocks.skills = [{ id: ID, name: "crm" }];
+  test("a skill named by name is asked for by exact name in one round trip", () => {
     renderCard(decide({ skill: "crm" }));
-    expect(mocks.calls).toContainEqual({ op: "ChatSkillByName", variables: { name: "crm" } });
-    expect(mocks.calls).toContainEqual({ op: "SkillRequestReview", variables: { skillId: ID } });
+    expect(mocks.calls).toEqual([{ op: "SkillRequestReview", variables: { skillName: "crm" } }]);
     expect((screen.getByRole("button", { name: "Allow" }) as HTMLButtonElement).disabled).toBe(false);
   });
 
-  test("a name that matches no skill is a failed lookup: Allow stays off, Deny works", () => {
-    mocks.skills = [];
+  test("a name the backend does not know has no review: Allow stays off, Deny works", () => {
+    mocks.review = null;
     renderCard(decide({ skill: "ghost" }));
     expect((screen.getByRole("button", { name: "Allow" }) as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByRole("button", { name: "Deny" }) as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByText("This skill has no request actions to approve.")).toBeTruthy();
+  });
+
+  test("an answer that is not a review is a failed lookup, not a crash", () => {
+    mocks.review = { actions: "junk" };
+    renderCard(decide({}));
+    expect((screen.getByRole("button", { name: "Allow" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText(/could not be checked/)).toBeTruthy();
   });
 
@@ -214,14 +208,40 @@ describe("approve an integration: the card", () => {
   });
 
   test("hidden characters in the skill name are made visible", () => {
-    mocks.skills = [{ id: ID, name: "crm‮evil" }];
     renderCard(decide({ skill: "crm‮evil" }));
     expect(screen.getByText(/crm‹U\+202E›evil/)).toBeTruthy();
   });
 
-  test("a deny decision says nothing will be approved", () => {
-    renderCard(decide({ decision: "deny" }));
+  test("a deny decision is a plain card: no review is asked, Confirm approves the call without a reason, Deny denies it", () => {
+    mocks.review = review([state(), state({ action: "other", fingerprint: "fp-other" })]);
+    const respond = vi.fn();
+    renderCard(decide({ decision: "deny", fingerprints: { update_deal: "fp-OLD" } }), respond);
+    expect(screen.getByText("The Sidekick proposes to leave this unapproved.")).toBeTruthy();
     expect(screen.getByText("This turns the requests down. Nothing is approved.")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    expect(mocks.calls).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true });
+    expect(respond.mock.calls[0][0]).not.toHaveProperty("reason");
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    expect(respond).toHaveBeenLastCalledWith({ id: "ap-1", approved: false });
+  });
+
+  test("the deny card speaks German", () => {
+    render(
+      <NextIntlClientProvider locale="de" messages={de}>
+        <UserContext.Provider value={{ user: ADMIN }}>
+          <ConfigContext.Provider value={CONFIG}>
+            <SidekickProvider user={ADMIN}>
+              <SidekickOpCard part={decide({ decision: "deny" })} addToolApprovalResponse={vi.fn()} />
+            </SidekickProvider>
+          </ConfigContext.Provider>
+        </UserContext.Provider>
+      </NextIntlClientProvider>,
+    );
+    expect(screen.getByText("Der Sidekick schlägt vor, dies nicht freizugeben.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Bestätigen" })).toBeTruthy();
   });
 });
 
@@ -252,6 +272,16 @@ describe("approve an integration: the result", () => {
     renderCard(done({ type: "sidekick_unchanged", result: "There was nothing you could approve here." }));
     expect(screen.getByText("Nothing was approved.")).toBeTruthy();
     expect(screen.getByText("There was nothing you could approve here.")).toBeTruthy();
+  });
+
+  test("the backend's words are shown with hidden characters made visible", () => {
+    renderCard(done({ type: "sidekick_unchanged", result: "Nothing\u{E0041} was\u00AD approved." }));
+    expect(screen.getByText("Nothing‹U+E0041› was‹U+00AD› approved.")).toBeTruthy();
+    cleanup();
+    renderCard(
+      done({ type: "sidekick_changed", action: "updated", resource: { type: "skill", id: ID, label: "crm" }, changed: ["hosts"], result: "Reviewed\u{E0041}\u00AD." }),
+    );
+    expect(screen.getByText("Reviewed‹U+E0041›‹U+00AD›.")).toBeTruthy();
   });
 
   test("a skill that changed meanwhile approves nothing", () => {

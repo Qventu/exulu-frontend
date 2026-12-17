@@ -10,6 +10,9 @@ const mocks = vi.hoisted(() => ({
   error: null as unknown,
   refetch: vi.fn(),
   queryVars: [] as unknown[],
+  idCalls: [] as unknown[],
+  skills: [] as Array<{ id: string; name: string }>,
+  diffs: vi.fn(),
   files: vi.fn(),
   file: vi.fn(),
   respond: vi.fn(),
@@ -20,8 +23,13 @@ vi.mock("@apollo/client", async (importOriginal) => {
   return {
     ...actual,
     useMutation: vi.fn(() => [vi.fn(), { loading: false }]),
-    useQuery: vi.fn((_q: unknown, options?: { skip?: boolean; variables?: unknown }) => {
+    useQuery: vi.fn((q: unknown, options?: { skip?: boolean; variables?: unknown }) => {
       if (options?.skip) return { data: undefined, loading: false, refetch: mocks.refetch };
+      const op = (q as { definitions?: Array<{ name?: { value?: string } }> })?.definitions?.[0]?.name?.value ?? "";
+      if (op === "ChatSkillByName") {
+        mocks.idCalls.push(options?.variables);
+        return { data: { skillsPagination: { items: mocks.skills } }, loading: false, refetch: mocks.refetch };
+      }
       mocks.queryVars.push(options?.variables);
       if (mocks.loading) return { data: undefined, loading: true, refetch: mocks.refetch };
       if (mocks.error) return { data: undefined, loading: false, error: mocks.error, refetch: mocks.refetch };
@@ -30,9 +38,14 @@ vi.mock("@apollo/client", async (importOriginal) => {
     useApolloClient: vi.fn(() => ({ query: vi.fn() })),
   };
 });
+vi.mock("./skill-card-data", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("./skill-card-data")>();
+  return { ...actual, lineDiff: (a: string, b: string) => (mocks.diffs(), actual.lineDiff(a, b)) };
+});
 vi.mock("@/lib/api/skills", () => ({ skillsApi: { files: mocks.files, file: mocks.file } }));
 
 import { UserContext } from "@/app/(application)/authenticated";
+import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { SkillCard } from "./skill-card";
@@ -43,9 +56,12 @@ afterEach(() => {
   mocks.loading = false;
   mocks.error = null;
   mocks.queryVars = [];
+  mocks.idCalls = [];
+  mocks.skills = [];
 });
 beforeEach(() => {
   mocks.respond.mockClear();
+  mocks.diffs.mockClear();
   mocks.refetch.mockClear();
   mocks.files.mockReset();
   mocks.file.mockReset();
@@ -80,6 +96,11 @@ const wrap = (p: DynamicToolUIPart, agent: unknown = { id: "a1", name: "Support"
     </UserContext.Provider>
   </NextIntlClientProvider>
 );
+/** The button's own click handler, called directly: what a stale click or a keyboard submit would reach, which React's disabled check would not stop. */
+const forceClick = (button: HTMLButtonElement) => {
+  const key = Object.keys(button).find((k) => k.startsWith("__reactProps"));
+  (button as unknown as Record<string, { onClick: () => void }>)[key!].onClick();
+};
 const approve = () => screen.getByRole("button", { name: /Create skill|Publish version/ }) as HTMLButtonElement;
 const updateTree = (paths: string[]) => ({ version: 1, tree: { type: "folder", children: paths.map((p, i) => ({ type: "file", path: `/${p}`, key: `k${i}` })) } });
 
@@ -160,7 +181,7 @@ describe("review: a review that is not clean never looks clean", () => {
   });
 
   test("an actions.yaml the server rejects says the skill will be refused and disables approve", () => {
-    mocks.error = Object.assign(new Error("x"), { graphQLErrors: [{ message: "line 3: unknown field" }] });
+    mocks.error = Object.assign(new Error("x"), { graphQLErrors: [{ message: "actions.yaml is not valid: line 3: unknown field" }] });
     render(wrap(part(createInput)));
     expect(screen.getByText("actions.yaml is not valid and the skill will be refused: line 3: unknown field")).toBeTruthy();
     expect(approve().disabled).toBe(true);
@@ -350,5 +371,199 @@ describe("review: after the save", () => {
     render(wrap(done(null)));
     expect(screen.queryByText(/ready to use/)).toBeNull();
     expect(screen.getByText(/Skill “Crm” created/)).toBeTruthy();
+  });
+});
+
+describe("review: the approval carries what the card displayed", () => {
+  const reasonOf = () => JSON.parse(mocks.respond.mock.calls[0][0].reason);
+
+  test("create with actions.yaml sends exactly the displayed fingerprints, action by action", () => {
+    mocks.review = review([state(), state({ action: "add_note", fingerprint: "fp-note" })]);
+    render(wrap(part(createInput)));
+    fireEvent.click(approve());
+    expect(mocks.respond).toHaveBeenCalledTimes(1);
+    expect(mocks.respond.mock.calls[0][0]).toMatchObject({ id: "ap", approved: true });
+    expect(reasonOf().reviewed).toEqual({ find_contact: "fp-find", add_note: "fp-note" });
+  });
+
+  test("an update with a new actions.yaml sends them too", () => {
+    mocks.files.mockResolvedValue(updateTree([]));
+    mocks.review = review([state()]);
+    render(wrap(part({ skill: ID, files: [{ path: "actions.yaml", content: YAML }] }, "update")));
+    fireEvent.click(approve());
+    expect(reasonOf()).toMatchObject({ kind: "update", reviewed: { find_contact: "fp-find" } });
+  });
+
+  test("a file with no request actions (a null review) sends an empty set, not nothing", () => {
+    mocks.review = null;
+    render(wrap(part(createInput)));
+    fireEvent.click(approve());
+    expect(reasonOf().reviewed).toEqual({});
+  });
+
+  test("an action an older server sent without a fingerprint is not claimed as reviewed", () => {
+    mocks.review = review([state({ fingerprint: undefined })]);
+    render(wrap(part(createInput)));
+    fireEvent.click(approve());
+    expect(reasonOf().reviewed).toEqual({});
+  });
+
+  test("no actions.yaml in the proposal (create, stored update, removal): no reviewed key at all", () => {
+    mocks.files.mockResolvedValue(updateTree(["SKILL.md"]));
+    mocks.file.mockResolvedValue({ url: "u", key: "k0", content: "body" });
+    mocks.review = review([state()]);
+    render(wrap(part({ name: "Plain", description: "d", files: [{ path: "SKILL.md", content: "hi" }] })));
+    fireEvent.click(approve());
+    expect(reasonOf()).not.toHaveProperty("reviewed");
+    cleanup();
+    mocks.respond.mockClear();
+    render(wrap(part({ skill: ID, files: [{ path: "SKILL.md", content: "body" }] }, "update")));
+    fireEvent.click(approve());
+    expect(reasonOf()).not.toHaveProperty("reviewed");
+    cleanup();
+    mocks.respond.mockClear();
+    render(wrap(part({ skill: ID, deletePaths: ["actions.yaml"] }, "update")));
+    fireEvent.click(approve());
+    expect(reasonOf()).not.toHaveProperty("reviewed");
+  });
+
+  test("declining sends no decision at all", () => {
+    mocks.review = review([state()]);
+    render(wrap(part(createInput)));
+    fireEvent.click(screen.getByRole("button", { name: "Don't create" }));
+    expect(mocks.respond.mock.calls[0][0].approved).toBe(false);
+  });
+
+  test.each([
+    ["loading", () => (mocks.loading = true)],
+    ["failed", () => (mocks.error = Object.assign(new Error("down"), { graphQLErrors: [] }))],
+    ["invalid", () => (mocks.error = Object.assign(new Error("x"), { graphQLErrors: [{ message: "actions.yaml is not valid: bad" }] }))],
+  ])("nothing is sent while the review is %s, even when the handler is reached anyway", (_n, setup) => {
+    setup();
+    render(wrap(part(createInput)));
+    expect(approve().disabled).toBe(true);
+    forceClick(approve());
+    expect(mocks.respond).not.toHaveBeenCalled();
+  });
+
+  test("nothing is sent while two files share a path", () => {
+    mocks.review = review([state()]);
+    render(wrap(part({ ...createInput, files: [...createInput.files, { path: "./actions.yaml", content: "x" }] })));
+    expect(approve().disabled).toBe(true);
+    forceClick(approve());
+    expect(mocks.respond).not.toHaveBeenCalled();
+  });
+});
+
+describe("review: an update in the Sidekick panel, whose own agent does not hold the skill", () => {
+  const SIDEKICK = { id: "sk", name: "Sidekick", rights_mode: "public", skills: [] };
+  const update = (name: string) => part({ skill: name, files: [{ path: "SKILL.md", content: "new body" }] }, "update");
+
+  test("the review is asked of the backend by the exact name, not looked up among the agent's skills", () => {
+    mocks.skills = [{ id: ID, name: "crm" }];
+    mocks.files.mockResolvedValue(updateTree(["SKILL.md"]));
+    mocks.file.mockResolvedValue({ url: "u", key: "k0", content: "old body" });
+    mocks.review = review([state()]);
+    render(wrap(update("crm"), SIDEKICK));
+    expect(mocks.queryVars).toContainEqual({ skillName: "crm" });
+    expect(screen.getByText("Already saved (this approval does not change it)")).toBeTruthy();
+  });
+
+  test("the previous version is found through one exact-name lookup and shown as a diff", async () => {
+    mocks.skills = [{ id: ID, name: "crm" }];
+    mocks.files.mockResolvedValue(updateTree(["SKILL.md"]));
+    mocks.file.mockResolvedValue({ url: "u", key: "k0", content: "old body" });
+    render(wrap(update("crm"), SIDEKICK));
+    expect(mocks.idCalls).toContainEqual({ name: "crm" });
+    await waitFor(() => expect(mocks.files).toHaveBeenCalledWith(ID));
+    fireEvent.click(await screen.findByRole("button", { name: /SKILL\.md/ }));
+    expect(screen.getByText("old body").closest("[data-diff]")?.getAttribute("data-diff")).toBe("remove");
+  });
+
+  test("another skill whose name differs only in case is not taken for it", () => {
+    mocks.skills = [{ id: ID, name: "CRM" }];
+    render(wrap(update("crm"), SIDEKICK));
+    expect(screen.getByText("No comparison available: the previous version could not be loaded. The files below are shown in full.")).toBeTruthy();
+    expect(mocks.files).not.toHaveBeenCalled();
+  });
+
+  test("two skills with that exact name are not guessed between", () => {
+    mocks.skills = [{ id: ID, name: "crm" }, { id: "22222222-2222-4222-8222-222222222222", name: "crm" }];
+    render(wrap(update("crm"), SIDEKICK));
+    expect(screen.getByText(/No comparison available/)).toBeTruthy();
+    expect(mocks.files).not.toHaveBeenCalled();
+  });
+
+  test("with a new actions.yaml the review is asked by name, with the file", () => {
+    mocks.review = review([state()]);
+    render(wrap(part({ skill: "crm", files: [{ path: "actions.yaml", content: YAML }] }, "update"), SIDEKICK));
+    expect(mocks.queryVars).toContainEqual({ skillName: "crm", actionsYaml: YAML });
+  });
+});
+
+describe("review: what the server says about the file", () => {
+  test("only the backend's own verdict is shown as one, without its lead repeated in German", () => {
+    mocks.error = Object.assign(new Error("x"), { graphQLErrors: [{ message: "actions.yaml is not valid: Zeile 3: unbekanntes Feld" }] });
+    render(
+      <NextIntlClientProvider locale="de" messages={de}>
+        <UserContext.Provider value={{ user: { id: 1, super_admin: true } } as never}>
+          <SkillCard part={part(createInput)} agent={{ id: "a1", name: "Support", rights_mode: "private" } as never} sessionId="s1" addToolApprovalResponse={mocks.respond} />
+        </UserContext.Provider>
+      </NextIntlClientProvider>,
+    );
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toBe("actions.yaml ist nicht gültig, und der Skill wird abgelehnt: Zeile 3: unbekanntes Feld");
+    expect(alert.textContent).not.toContain("is not valid");
+  });
+
+  test("any other error, even one that mentions the file, is “could not be checked” with Try again", () => {
+    mocks.error = Object.assign(new Error("x"), { graphQLErrors: [{ message: "Cannot read properties of undefined (reading 'actions.yaml')" }] });
+    render(wrap(part(createInput)));
+    expect(screen.getByText(/could not be checked/)).toBeTruthy();
+    expect(screen.queryByText(/is not valid/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+
+  test("an access error is “could not be checked”, not a verdict", () => {
+    mocks.error = Object.assign(new Error("x"), { graphQLErrors: [{ message: "Authentication required to review a skill's request actions." }] });
+    render(wrap(part(createInput)));
+    expect(screen.getByText(/could not be checked/)).toBeTruthy();
+  });
+
+  test("an answer that is not a review is “could not be checked”, never a crash", () => {
+    mocks.review = { actions: "junk" };
+    render(wrap(part(createInput)));
+    expect(screen.getByText(/could not be checked/)).toBeTruthy();
+    expect(approve().disabled).toBe(true);
+  });
+});
+
+describe("review: the already saved view", () => {
+  const withoutYaml = { skill: ID, files: [{ path: "SKILL.md", content: "body" }] };
+
+  test("a failed check says so with Try again, and approving the files stays possible", () => {
+    mocks.files.mockResolvedValue(updateTree(["SKILL.md"]));
+    mocks.file.mockResolvedValue({ url: "u", key: "k0", content: "body" });
+    mocks.error = Object.assign(new Error("down"), { graphQLErrors: [] });
+    render(wrap(part(withoutYaml, "update")));
+    expect(screen.getByText(/could not be checked/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(mocks.refetch).toHaveBeenCalled();
+    expect(approve().disabled).toBe(false);
+  });
+});
+
+describe("review: the diff of an open file is not computed again on every render", () => {
+  test("re-rendering the card with the same text does not run the diff again", async () => {
+    mocks.files.mockResolvedValue(updateTree(["SKILL.md"]));
+    mocks.file.mockResolvedValue({ url: "u", key: "k0", content: "keep\nold" });
+    const input = { skill: ID, files: [{ path: "SKILL.md", content: "keep\nnew" }] };
+    const view = render(wrap(part(input, "update")));
+    fireEvent.click(await screen.findByRole("button", { name: /SKILL\.md/ }));
+    const runs = mocks.diffs.mock.calls.length;
+    expect(runs).toBeGreaterThan(0);
+    view.rerender(wrap(part(input, "update")));
+    view.rerender(wrap(part(input, "update")));
+    expect(mocks.diffs.mock.calls.length).toBe(runs);
   });
 });

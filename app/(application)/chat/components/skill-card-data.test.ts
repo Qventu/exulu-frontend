@@ -86,3 +86,10 @@ describe("skillResolvedState requests", () => {
     expect((s as { requests?: unknown }).requests).toBeUndefined();
   });
 });
+
+describe("skillResolvedState: a malformed requests block", () => {
+  it("is left out instead of crashing the card", () => {
+    const part = { type: "tool-skill_create", state: "output-available", output: { type: "skill_created", skillId: "s", name: "n", version: 1, rights_mode: "private", requests: { actions: [null, 5] } } };
+    expect(skillResolvedState(part as never)).not.toHaveProperty("requests");
+  });
+});

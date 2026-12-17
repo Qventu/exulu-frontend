@@ -32,12 +32,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { sessionFilesApi } from "@/lib/api/session-files";
+import { displayedFingerprints } from "@/lib/skills/review-display";
 import { cn } from "@/lib/utils";
 import type { Agent } from "@/types/models/agent";
 
 import { ENABLE_SKILL_ON_AGENT } from "../queries";
 import { DECLINED_REASON, type RbacGrant, type RightsMode } from "./memory-card-data";
-import { RequestConnections, RequestOutcome, resolveSkillId, ReviewGate, SkillFilesReview, useSkillReview } from "./skill-request-review";
+import { RequestConnections, RequestOutcome, ReviewGate, SkillFilesReview, useSkillIdByName, useSkillReview } from "./skill-request-review";
 import { agentSkillRefs, canEditAgent, encodeSkillDecision, skillProposalFromPart, skillResolvedState, type SkillDecision } from "./skill-card-data";
 
 export interface SkillCardProps {
@@ -63,8 +64,11 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
   const isUpdate = proposal?.kind === "update";
   const canEdit = !hideEnableOnAgent && canEditAgent(agent as any, user);
   const agentSkills = React.useMemo(() => agentSkillRefs(agent), [agent]);
-  const previousSkillId = React.useMemo(() => (isUpdate && proposal ? resolveSkillId(proposal.name, agentSkills) : null), [isUpdate, proposal, agentSkills]);
-  const reviewState = useSkillReview(proposal, previousSkillId, resolved.status === "pending");
+  // The skill an update names is found by the backend by its exact name (the agent hosting this chat
+  // may be the Sidekick, which does not hold it); the id is only for reading the previous version.
+  const pending = resolved.status === "pending";
+  const previous = useSkillIdByName(isUpdate ? (proposal?.name ?? "") : "", pending && isUpdate);
+  const reviewState = useSkillReview(proposal, pending);
 
   const [state, setState] = React.useState<Edits>(() => ({
     name: proposal?.name ?? "",
@@ -101,8 +105,13 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
 
   const decide = (approved: boolean) => {
     if (!approvalId || !proposal) return;
+    // Approving needs the review the person saw: not while it loads, failed or the files clash.
+    if (approved && reviewState.blocked) return;
+    // What the card displayed of the request actions, only when it displayed the file's review.
+    const reviewed =
+      reviewState.mode === "proposed" ? { reviewed: Object.fromEntries(displayedFingerprints(reviewState.review ?? { actions: [] }).map((d) => [d.action, d.fingerprint])) } : {};
     const decision: SkillDecision = isUpdate
-      ? { v: 1, kind: "update", ...(state.label.trim() ? { label: state.label.trim() } : {}), ...(state.description.trim() && state.description !== proposal.description ? { description: state.description.trim() } : {}), ...(state.enableOnAgent ? { enableOnAgent: true } : {}) }
+      ? { v: 1, kind: "update", ...(state.label.trim() ? { label: state.label.trim() } : {}), ...(state.description.trim() && state.description !== proposal.description ? { description: state.description.trim() } : {}), ...(state.enableOnAgent ? { enableOnAgent: true } : {}), ...reviewed }
       : {
           v: 1,
           kind: "create",
@@ -111,6 +120,7 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
           rights_mode: state.rights_mode,
           ...(state.rights_mode === "users" ? { rbac: { users: state.users } } : state.rights_mode === "roles" ? { rbac: { roles: state.roles } } : state.rights_mode === "teams" ? { rbac: { teams: state.teams } } : {}),
           ...(state.enableOnAgent ? { enableOnAgent: true } : {}),
+          ...reviewed,
         };
     addToolApprovalResponse({ id: approvalId, approved, reason: approved ? encodeSkillDecision(decision) : DECLINED_REASON });
   };
@@ -187,7 +197,7 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
             <Input id={`skill-label-${part.toolCallId}`} value={state.label} onChange={editText("label")} placeholder={t("skillAuthor.versionLabelPlaceholder")} />
           </div>
         )}
-        <SkillFilesReview proposal={proposal} skillId={previousSkillId} />
+        <SkillFilesReview proposal={proposal} skillId={previous.id} resolving={previous.resolving} />
         <RequestConnections state={reviewState} />
         {!isUpdate && (
           <div className="space-y-1.5">

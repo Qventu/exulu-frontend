@@ -1715,7 +1715,7 @@
       "valuesLabel": "Werte, die gesendet werden",
       "noValues": "Es werden keine Werte gesendet.",
       "lookingUp": "Die Adresse wird nachgeschlagen …",
-      "lookupFailed": "Die Adresse konnte nicht nachgeschlagen werden. Prüfen Sie die Werte unten.",
+      "lookupFailed": "Die Adresse konnte nicht nachgeschlagen werden. Prüfen Sie die Werte unten, bevor Sie dies erlauben.",
       "refusedLead": "Die Aktion wurde nicht ausgeführt."
     },
     "attach": {
@@ -2206,7 +2206,7 @@
       "reloadFailed": "Skills konnten nicht neu geladen werden",
       "review": {
         "connectsTo": "Womit sich der Skill verbindet",
-        "declaredReadOnly": "Als schreibgeschützt angegeben: Prüfen Sie, dass nichts verändert wird",
+        "declaredReadOnly": "Als nur lesend angegeben: Prüfen Sie, dass nichts verändert wird",
         "hostApproved": "freigegeben",
         "hostNew": "neu: braucht einen Super-Admin",
         "keyReady": "bereit",
@@ -7288,6 +7288,8 @@
         "title": "Eine Verbindung freigeben",
         "skill": "Skill",
         "denyNote": "Damit werden die Anfragen abgelehnt. Es wird nichts freigegeben.",
+        "denyProposal": "Der Sidekick schlägt vor, dies nicht freizugeben.",
+        "confirm": "Bestätigen",
         "noActions": "Dieser Skill hat keine Anfrage-Aktionen, die freigegeben werden könnten.",
         "mismatch": "Dieser Skill hat sich geändert, nachdem er aufgelistet wurde. Bitten Sie den Sidekick, erneut aufzulisten, was wartet.",
         "approvesAll": "Wenn Sie zustimmen, werden neue Adressen freigegeben und die Schlüssel zugewiesen.",

@@ -86,6 +86,7 @@ import { LiveToolCallsContext, liveToolCallKey, liveToolCallSet } from "./sideki
 import { SidekickOpCard } from "./sidekick-op-card";
 import { SidekickSecretCard } from "./sidekick-secret-card";
 import { isSidekickSecretPart } from "./sidekick-secret-card-data";
+import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
 import { isSidekickOpPart } from "./sidekick-op-card-data";
 import { SkillCard } from "./skill-card";
 import { isSkillToolPart } from "./skill-card-data";
@@ -191,7 +192,10 @@ function makeUntypedToolPart(
     }
     // Its eval and routine card (test sets, test runs, routines, schedule,
     // run, e-mail trigger) likewise; outside the panel the generic rendering.
-    if (sidekickSurface && isSidekickOpPart(untypedToolPart)) {
+    // Approving an integration is the exception: that call is a security
+    // decision, so it always gets its own card (the generic one would offer
+    // "allow for this chat" and send no reason).
+    if ((sidekickSurface || (untypedToolPart?.type as string) === SIDEKICK_OP_PARTS.integrationDecide) && isSidekickOpPart(untypedToolPart)) {
       return (
         <SidekickOpCard
           key={callId}

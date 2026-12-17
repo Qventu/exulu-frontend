@@ -8,9 +8,9 @@
 import { cronWordsKey } from "@/components/sidekick/cron-wording";
 import type { EmailTriggerRef, OpRefIds, OpRefNames, RoutineSettingsRef } from "@/components/sidekick/use-op-refs";
 import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
+import { readRequestReview } from "@/lib/skills/request-review";
 import { webSearchProviderLabel } from "@/lib/web-search-providers";
 import type {
-  SidekickRequestReview,
   SidekickCaseState,
   SidekickOpOutput,
   SidekickProgress,
@@ -529,12 +529,13 @@ export function readOpOutput(part: unknown): SidekickOpOutput | null {
     case "sidekick_changed": {
       const resource = readResource(o.resource);
       if (!resource) return null;
+      const requests = readRequestReview(o.requests);
       return {
         type: "sidekick_changed",
         action: o.action === "created" ? "created" : "updated",
         resource,
         changed: Array.isArray(o.changed) ? o.changed.map(String) : [],
-        ...(readRequestReview(o.requests) ? { requests: readRequestReview(o.requests)! } : {}),
+        ...(requests ? { requests } : {}),
         result,
       };
     }
@@ -599,30 +600,6 @@ export function readOpOutput(part: unknown): SidekickOpOutput | null {
     default:
       return null;
   }
-}
-
-/** The review a save or approval result carries, or null when it is absent or not that shape. */
-function readRequestReview(v: unknown): SidekickRequestReview | null {
-  if (!isRecord(v) || !Array.isArray(v.actions) || !isRecord(v.approver)) return null;
-  const waiting = isRecord(v.waiting) ? v.waiting : {};
-  const list = (x: unknown) => (Array.isArray(x) ? x.map(String) : []);
-  return {
-    actions: v.actions.filter(isRecord).map((a) => ({
-      action: str(a.action),
-      ...(optStr(a.description) !== undefined ? { description: optStr(a.description) } : {}),
-      ...(optStr(a.path) !== undefined ? { path: optStr(a.path) } : {}),
-      ...(optStr(a.fingerprint) !== undefined ? { fingerprint: optStr(a.fingerprint) } : {}),
-      method: str(a.method),
-      host: str(a.host),
-      changesData: a.changesData === true,
-      hostApproved: a.hostApproved === true,
-      definitionApproved: a.definitionApproved === true,
-      keys: (Array.isArray(a.keys) ? a.keys : []).filter(isRecord).map((k) => ({ name: str(k.name), granted: k.granted === true, stored: k.stored === true })),
-      ready: a.ready === true,
-    })),
-    approver: { hosts: v.approver.hosts === true, keys: v.approver.keys === true },
-    waiting: { hosts: list(waiting.hosts), keys: list(waiting.keys) },
-  };
 }
 
 /** The fingerprints an approval call names, by action; null when the input has none or one is not text. */

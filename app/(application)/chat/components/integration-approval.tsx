@@ -3,92 +3,40 @@
 /**
  * The two cards that ask before a skill's request actions are trusted or used:
  *
- *   IntegrationDecideApproval  the Sidekick's "Approve an integration". It
- *       loads the skill's review, renders the per-action blocks (the same ones
- *       the skill card shows) and lets Allow through only when the actions it
- *       displayed are exactly the ones the call approves (same names, same
- *       fingerprints): what is shown is what is approved. While the review
- *       loads or failed, or when the skill changed after it was listed, Allow
- *       stays off; Deny never does.
- *   ChangeDataApproval         the generic approval of `run_skill_action` for
- *       an action that changes data in another system: which address, and the
- *       values that will be sent. Allow once or Deny only.
+ *   IntegrationDecideApproval  the Sidekick's "Approve an integration". It asks
+ *       the backend for the review of the skill the call names (by id, or by
+ *       its exact name: one round trip, no lookup among the agent's skills),
+ *       renders the per-action blocks (the same ones the skill card shows) and
+ *       lets Allow through only when the actions it displayed are exactly the
+ *       ones the call approves (same names, same fingerprints): what is shown
+ *       is what is approved. While the review loads or failed, or when the
+ *       skill changed after it was listed, Allow stays off; Deny never does.
+ *       A call that only leaves things unapproved (`decision: "deny"`) needs
+ *       no review: a plain card with Confirm and Deny.
+ *   ChangeDataApproval         the approval of `run_skill_action` for an
+ *       action that changes data in another system: which address, and the
+ *       values that will be sent, with Allow once and Deny. The address comes
+ *       from the same review query (by the skill's name); Allow waits for it,
+ *       and when it cannot be found Allow stays possible behind a clear warning.
  *
  * Both read the backend's skillRequestReview; neither parses actions.yaml.
  */
 
-import { useQuery } from "@apollo/client";
 import type { DynamicToolUIPart } from "ai";
 import { useTranslations } from "next-intl";
 
 import { AlertTriangle, CheckCircle2, Info, ShieldAlert } from "@/components/icons";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { isDeclaredReadOnly, readRequestReview, type RequestReview } from "@/lib/skills/request-review";
 import { displayedFingerprints, revealHidden } from "@/lib/skills/review-display";
 import type { SidekickOpOutput } from "@/lib/sidekick/types";
 
-import { GET_CHAT_SKILL_BY_NAME, SKILL_REQUEST_REVIEW, SKILL_REQUEST_REVIEW_BY_NAME } from "../queries";
 import { JumpButton, ResultBox } from "./sidekick-card-parts";
 import { fingerprintsMatch, readFingerprints } from "./sidekick-op-card-data";
-import type { RequestReview } from "./skill-card-data";
-import { RequestConnections, RequestOutcome, type SkillReview } from "./skill-request-review";
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+import { RequestConnections, RequestOutcome, skillRef, useRequestReview, type SkillReview } from "./skill-request-review";
 
 const asText = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : typeof v === "object" ? JSON.stringify(v) : String(v));
-
-/** The skill's review: loading, failed, or ready (null review: the skill has no request actions). */
-type ReviewLookup = { status: "loading" | "failed" | "ready"; review: RequestReview | null; retry: () => void };
-
-function useReviewOf(skillId: string | null, enabled = true): ReviewLookup & { queried: boolean } {
-  const queried = enabled && !!skillId;
-  const { data, loading, error, refetch } = useQuery<{ skillRequestReview: RequestReview | null }>(SKILL_REQUEST_REVIEW, {
-    skip: !queried,
-    fetchPolicy: "network-only",
-    variables: { skillId },
-  });
-  return {
-    queried,
-    status: loading ? "loading" : error ? "failed" : "ready",
-    review: !loading && !error ? (data?.skillRequestReview ?? null) : null,
-    retry: () => void refetch(),
-  };
-}
-
-/** The review of a skill by its name, asked of the backend directly. */
-function useReviewByName(name: string): ReviewLookup & { queried: boolean } {
-  const queried = name.trim() !== "";
-  const { data, loading, error, refetch } = useQuery<{ skillRequestReview: RequestReview | null }>(SKILL_REQUEST_REVIEW_BY_NAME, {
-    skip: !queried,
-    fetchPolicy: "network-only",
-    variables: { skillName: name.trim() },
-  });
-  return {
-    queried,
-    status: loading ? "loading" : error ? "failed" : "ready",
-    review: !loading && !error ? (data?.skillRequestReview ?? null) : null,
-    retry: () => void refetch(),
-  };
-}
-
-/** The review of the skill a call names, by id or by exact name (one lookup by name when it is not an id). */
-function useNamedSkillReview(reference: string): ReviewLookup {
-  const isId = UUID.test(reference.trim());
-  const byName = useQuery<{ skillsPagination?: { items?: Array<{ id: string; name: string }> } }>(GET_CHAT_SKILL_BY_NAME, {
-    skip: isId || reference.trim() === "",
-    fetchPolicy: "network-only",
-    variables: { name: reference.trim() },
-  });
-  const items = byName.data?.skillsPagination?.items ?? [];
-  const skillId = isId ? reference.trim() : items.length === 1 ? items[0].id : null;
-  const review = useReviewOf(skillId);
-  if (!isId) {
-    if (byName.loading) return { status: "loading", review: null, retry: () => void byName.refetch?.() };
-    // No match, several matches or a failed lookup: nothing is shown as approved.
-    if (byName.error || !skillId) return { status: "failed", review: null, retry: () => void byName.refetch?.() };
-  }
-  return review;
-}
 
 /**
  * What the person was shown, for the backend: the fingerprint of every action
@@ -117,7 +65,9 @@ export function IntegrationDecideApproval({ input, approvalId, respond }: Integr
   const tChat = useTranslations("chat");
   const tr = useTranslations("chat.skillAuthor.review");
   const skill = asText(input.skill);
-  const lookup = useNamedSkillReview(skill);
+  const leaves = input.decision === "deny";
+  // A call that leaves things unapproved approves nothing, so there is nothing to show or to gate.
+  const lookup = useRequestReview(skillRef(skill), !leaves && skill !== "");
   const { review } = lookup;
 
   const matches = lookup.status === "ready" && !!review && fingerprintsMatch(displayedFingerprints(review), readFingerprints(input));
@@ -126,6 +76,40 @@ export function IntegrationDecideApproval({ input, approvalId, respond }: Integr
     lookup.status === "ready" && review
       ? { mode: "proposed", status: "ready", review, invalid: null, duplicates: [], blocked: false, retry: lookup.retry }
       : null;
+
+  if (leaves) {
+    return (
+      <Card className="mt-3 border-border bg-card">
+        <CardHeader className="pb-3">
+          <div className="flex items-start gap-2">
+            <ShieldAlert aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+            <div className="min-w-0 space-y-1">
+              <CardTitle className="text-base font-medium">{t("op.integration.title")}</CardTitle>
+              <p className="text-sm text-muted-foreground">{t("op.description")}</p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <p className="text-sm break-words">
+            <span className="text-muted-foreground">{t("op.integration.skill")} </span>
+            <span className="font-medium">{revealHidden(skill)}</span>
+          </p>
+          <p className="text-sm">{t("op.integration.denyProposal")}</p>
+          <p className="text-sm text-muted-foreground">{t("op.integration.denyNote")}</p>
+          {approvalId && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button className="h-11 sm:h-9 sm:flex-1" onClick={() => respond({ id: approvalId, approved: true })}>
+                {t("op.integration.confirm")}
+              </Button>
+              <Button variant="outline" className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1" onClick={() => respond({ id: approvalId, approved: false })}>
+                {tChat("approval.deny")}
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card className="mt-3 border-border bg-card">
@@ -143,7 +127,6 @@ export function IntegrationDecideApproval({ input, approvalId, respond }: Integr
           <span className="text-muted-foreground">{t("op.integration.skill")} </span>
           <span className="font-medium">{revealHidden(skill)}</span>
         </p>
-        {input.decision === "deny" && <p className="text-sm text-muted-foreground">{t("op.integration.denyNote")}</p>}
         {lookup.status === "loading" && (
           <p role="status" className="text-sm text-muted-foreground">
             {tr("checking")}
@@ -210,8 +193,8 @@ export function IntegrationDecidedResult({ output }: { output: Extract<SidekickO
               ))}
             </ul>
           )}
-          {output.requests && <RequestOutcome review={output.requests as unknown as RequestReview} />}
-          {output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>}
+          {output.requests && <RequestOutcome review={output.requests} />}
+          {output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{revealHidden(output.result)}</p>}
         </div>
       </div>
       <JumpButton resource={output.resource} />
@@ -227,7 +210,7 @@ export function IntegrationNothingApproved({ meanwhile, result }: { meanwhile: b
       <Info aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
       <div className="min-w-0 space-y-1">
         <p className="text-sm font-medium">{t(meanwhile ? "op.integration.changedMeanwhile" : "op.integration.nothingApproved")}</p>
-        {result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{result}</p>}
+        {result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{revealHidden(result)}</p>}
       </div>
     </div>
   );
@@ -237,8 +220,21 @@ export function IntegrationNothingApproved({ meanwhile, result }: { meanwhile: b
 // run_skill_action that changes data
 // ---------------------------------------------------------------------------
 
-/** What an action that changes data will do: where, and with which values. Rendered inside the generic approval card. */
-export function ChangeDataSummary({ input }: { input: unknown }) {
+/**
+ * The approval of an action that changes data in another system: where, with which values, and the
+ * buttons. Allow once waits for the address to be looked up. When it cannot be found (the lookup
+ * failed, or the skill does not list the action) Allow stays possible, behind a warning that says
+ * to check the values; a failed lookup can be tried again.
+ */
+export function ChangeDataApproval({
+  input,
+  approvalId,
+  respond,
+}: {
+  input: unknown;
+  approvalId: string | undefined;
+  respond: (response: { id: string; approved: boolean }) => void;
+}) {
   const t = useTranslations("chat.approval");
   const tr = useTranslations("chat.skillAuthor.review");
   const i = typeof input === "object" && input !== null && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
@@ -246,9 +242,10 @@ export function ChangeDataSummary({ input }: { input: unknown }) {
   const actionName = asText(i.action);
   const values = typeof i.inputs === "object" && i.inputs !== null && !Array.isArray(i.inputs) ? Object.entries(i.inputs as Record<string, unknown>) : [];
 
-  // The backend finds the skill by the name the call gives.
-  const lookup = useReviewByName(skill);
+  // The backend finds the skill by the name (or id) the call gives.
+  const lookup = useRequestReview(skillRef(skill), skill !== "");
   const action = lookup.review?.actions.find((a) => a.action === actionName);
+  const loading = lookup.queried && lookup.status === "loading";
 
   return (
     <div className="space-y-3 text-sm">
@@ -258,7 +255,7 @@ export function ChangeDataSummary({ input }: { input: unknown }) {
         <dt className="text-muted-foreground">{t("actionLabel")}</dt>
         <dd className="min-w-0 break-words">{revealHidden(actionName)}</dd>
       </dl>
-      {lookup.queried && lookup.status === "loading" && (
+      {loading && (
         <p role="status" className="text-muted-foreground">
           {t("lookingUp")}
         </p>
@@ -267,19 +264,25 @@ export function ChangeDataSummary({ input }: { input: unknown }) {
         <div className="space-y-1 rounded-md border p-2">
           {action.description?.trim() && <p className="font-medium break-words">{revealHidden(action.description.trim())}</p>}
           <code className="block break-all text-xs">{revealHidden(`${action.method} ${action.host}${action.path ?? ""}`)}</code>
-          {(action.declaredReadOnly ?? (action.method === "POST" && !action.changesData)) && (
-            <p className="text-xs text-muted-foreground">{tr("declaredReadOnly")}</p>
-          )}
+          {isDeclaredReadOnly(action) && <p className="text-xs text-muted-foreground">{tr("declaredReadOnly")}</p>}
           <p className="flex items-start gap-1.5 break-words">
             <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
             <span>{revealHidden(tr(action.changesData ? "changesAt" : "readsFrom", { host: action.host }))}</span>
           </p>
         </div>
       ) : (
-        lookup.status !== "loading" && (
-          <p role="status" className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2">
-            {t("lookupFailed")}
-          </p>
+        !loading && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning bg-warning/10 px-3 py-2">
+            <span className="flex min-w-0 items-start gap-1.5">
+              <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+              <span>{t("lookupFailed")}</span>
+            </span>
+            {lookup.queried && lookup.status === "failed" && (
+              <Button type="button" size="sm" variant="outline" onClick={lookup.retry}>
+                {tr("tryAgain")}
+              </Button>
+            )}
+          </div>
         )
       )}
       <div className="space-y-1">
@@ -299,6 +302,16 @@ export function ChangeDataSummary({ input }: { input: unknown }) {
           </dl>
         )}
       </div>
+      {approvalId && (
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button className="h-11 sm:h-9 sm:flex-1" disabled={loading} onClick={() => respond({ id: approvalId, approved: true })}>
+            {t("allowOnce")}
+          </Button>
+          <Button variant="outline" className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1" onClick={() => respond({ id: approvalId, approved: false })}>
+            {t("deny")}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

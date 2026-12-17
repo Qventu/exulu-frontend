@@ -23,20 +23,69 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { skillsApi } from "@/lib/api/skills";
-import { duplicatePaths, normalizeSkillPath, revealHidden } from "@/lib/skills/review-display";
+import { duplicatePaths, normalizeSkillPath, revealHidden, UUID } from "@/lib/skills/review-display";
+import { isDeclaredReadOnly, readRequestReview, type RequestReview } from "@/lib/skills/request-review";
 import { cn } from "@/lib/utils";
 
-import { SKILL_REQUEST_REVIEW } from "../queries";
-import { lineDiff, type RequestReview, type SkillProposal } from "./skill-card-data";
+import { GET_CHAT_SKILL_BY_NAME, SKILL_REQUEST_REVIEW } from "../queries";
+import { lineDiff, type SkillProposal } from "./skill-card-data";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const ACTIONS_FILE = "actions.yaml";
+/** The backend's lead for a file it rejects; what follows is the reason. */
+const INVALID_PREFIX = "actions.yaml is not valid: ";
 
-/** The skill an update refers to: its id as given, or looked up by name among the agent's skills. */
-export function resolveSkillId(reference: string, agentSkills: Array<{ id: string; name: string }>): string | null {
-  if (UUID.test(reference)) return reference;
-  const wanted = reference.trim().toLowerCase();
-  return agentSkills.find((s) => s.name.trim().toLowerCase() === wanted)?.id ?? null;
+/** How a skill is named to the backend: by id when the reference is one, else by its exact name. */
+export const skillRef = (reference: string): { skillId: string } | { skillName: string } => (UUID.test(reference) ? { skillId: reference } : { skillName: reference });
+
+/** The review of a skill: loading, failed (also when the answer is not a review), or ready (null: no request actions). */
+export type ReviewLookup = {
+  status: "loading" | "failed" | "ready";
+  review: RequestReview | null;
+  /** The GraphQL error messages of a failure. */
+  messages: string[];
+  retry: () => void;
+};
+
+/**
+ * The one review query: the saved skill (by id or exact name), a file not saved
+ * yet (`actionsYaml`), or both. Nothing is asked while `enabled` is false.
+ */
+export function useRequestReview(variables: { skillId?: string; skillName?: string; actionsYaml?: string }, enabled: boolean): ReviewLookup & { queried: boolean } {
+  const { data, loading, error, refetch } = useQuery<{ skillRequestReview: unknown }>(SKILL_REQUEST_REVIEW, {
+    skip: !enabled,
+    fetchPolicy: "network-only",
+    notifyOnNetworkStatusChange: true,
+    variables,
+  });
+  const raw = data?.skillRequestReview ?? null;
+  const read = React.useMemo(() => readRequestReview(raw), [raw]);
+  const malformed = raw !== null && read === null;
+  const messages = ((error as { graphQLErrors?: Array<{ message?: string }> } | undefined)?.graphQLErrors ?? []).flatMap((e) => (e.message ? [e.message] : []));
+  return {
+    queried: enabled,
+    status: loading ? "loading" : error || malformed ? "failed" : "ready",
+    review: !loading && !error ? read : null,
+    messages,
+    retry: () => void refetch(),
+  };
+}
+
+/**
+ * The id of the skill an update names, for the file API (the previous version): the
+ * reference itself when it is an id, else the one skill whose name is exactly it
+ * (case-sensitive, like the backend). Anything else is unresolved.
+ */
+export function useSkillIdByName(reference: string, enabled: boolean): { id: string | null; resolving: boolean } {
+  const isId = UUID.test(reference);
+  const { data, loading } = useQuery<{ skillsPagination?: { items?: Array<{ id: string; name: string }> } }>(GET_CHAT_SKILL_BY_NAME, {
+    skip: !enabled || isId || reference === "",
+    fetchPolicy: "network-only",
+    variables: { name: reference },
+  });
+  if (!enabled || reference === "") return { id: null, resolving: false };
+  if (isId) return { id: reference, resolving: false };
+  const exact = (data?.skillsPagination?.items ?? []).filter((s) => s.name === reference);
+  return { id: exact.length === 1 ? exact[0].id : null, resolving: loading };
 }
 
 /**
@@ -50,7 +99,7 @@ export type SkillReview = {
   mode: ReviewMode;
   status: "idle" | "loading" | "error" | "ready";
   review: RequestReview | null;
-  /** The server rejected the file: its message. */
+  /** The server rejected the file: the reason it gave (after its fixed lead). */
   invalid: string | null;
   duplicates: string[];
   /** Approve must stay disabled: the person has not seen what they would approve. */
@@ -58,30 +107,26 @@ export type SkillReview = {
   retry: () => void;
 };
 
-export function useSkillReview(proposal: SkillProposal | null, skillId: string | null, enabled: boolean): SkillReview {
+export function useSkillReview(proposal: SkillProposal | null, enabled: boolean): SkillReview {
   const yaml = proposal?.files.find((f) => normalizeSkillPath(f.path) === ACTIONS_FILE)?.content;
   const deletes = !!proposal?.deletePaths.some((p) => normalizeSkillPath(p) === ACTIONS_FILE);
   const isUpdate = proposal?.kind === "update";
-  const mode: ReviewMode = !enabled || !proposal ? "none" : yaml !== undefined ? "proposed" : deletes && isUpdate ? "removed" : isUpdate && skillId ? "stored" : "none";
-  const { data, loading, error, refetch } = useQuery<{ skillRequestReview: RequestReview | null }>(SKILL_REQUEST_REVIEW, {
-    skip: mode === "none" || mode === "removed",
-    fetchPolicy: "network-only",
-    variables: mode === "stored" ? { skillId } : { ...(isUpdate && skillId ? { skillId } : {}), actionsYaml: yaml },
-  });
+  const reference = isUpdate ? (proposal?.name ?? "") : "";
+  const mode: ReviewMode = !enabled || !proposal ? "none" : yaml !== undefined ? "proposed" : deletes && isUpdate ? "removed" : isUpdate && reference !== "" ? "stored" : "none";
+  const lookup = useRequestReview(mode === "stored" ? skillRef(reference) : { ...(isUpdate && reference !== "" ? skillRef(reference) : {}), actionsYaml: yaml }, mode === "proposed" || mode === "stored");
   const duplicates = proposal ? duplicatePaths(proposal.files.map((f) => f.path)) : [];
   const queried = mode === "proposed" || mode === "stored";
-  const status: SkillReview["status"] = !queried ? "idle" : loading ? "loading" : error ? "error" : "ready";
-  const graphQLErrors = (error as { graphQLErrors?: Array<{ message?: string }> } | undefined)?.graphQLErrors ?? [];
-  // Access and sign-in failures are not a verdict on the file.
-  const verdict = graphQLErrors.find((e) => e.message && !/access|authenticat/i.test(e.message));
+  const status: SkillReview["status"] = !queried ? "idle" : lookup.status === "loading" ? "loading" : lookup.status === "failed" ? "error" : "ready";
+  // Only the backend's own verdict on the file is shown as one; any other failure could not be checked.
+  const verdict = lookup.messages.find((m) => m.startsWith(INVALID_PREFIX));
   return {
     mode,
     status,
-    review: status === "ready" ? (data?.skillRequestReview ?? null) : null,
-    invalid: status === "error" && mode === "proposed" && verdict?.message ? verdict.message : null,
+    review: status === "ready" ? lookup.review : null,
+    invalid: status === "error" && mode === "proposed" && verdict !== undefined ? verdict.slice(INVALID_PREFIX.length) : null,
     duplicates,
     blocked: duplicates.length > 0 || (mode === "proposed" && (status === "loading" || status === "error")),
-    retry: () => void refetch(),
+    retry: lookup.retry,
   };
 }
 
@@ -166,7 +211,7 @@ function ActionBlock({ review, action, showDefinition }: { review: RequestReview
       <p className="break-words">
         <Hidden>{t(action.changesData ? "changesAt" : "readsFrom", { host: action.host })}</Hidden>
       </p>
-      {action.method === "POST" && !action.changesData && <p className="text-xs text-muted-foreground">{t("declaredReadOnly")}</p>}
+      {isDeclaredReadOnly(action) && <p className="text-xs text-muted-foreground">{t("declaredReadOnly")}</p>}
       <p className="text-xs text-muted-foreground">
         <span>{t("address")} </span>
         <span className={cn(!action.hostApproved && "font-medium text-foreground")}>{action.hostApproved ? t("hostApproved") : t("hostNew")}</span>
@@ -184,6 +229,17 @@ export function RequestConnections({ state }: { state: SkillReview }) {
   if (state.mode !== "proposed" && state.mode !== "stored") return null;
   const stored = state.mode === "stored";
   if (state.status === "loading") return stored ? <p role="status" className="text-sm text-muted-foreground">{t("checking")}</p> : null;
+  // The saved connections could not be read: say so rather than show nothing (approving the files stays possible).
+  if (stored && state.status === "error") {
+    return (
+      <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 px-3 py-2 text-sm">
+        <span>{t("unavailable")}</span>
+        <Button type="button" size="sm" variant="outline" onClick={state.retry}>
+          {t("tryAgain")}
+        </Button>
+      </div>
+    );
+  }
   if (!state.review) return null;
   return (
     <div className="space-y-2 rounded-md border p-3 text-sm">
@@ -207,8 +263,8 @@ export function ReviewGate({ state }: { state: SkillReview }) {
   if (state.mode === "proposed" && state.status === "error") {
     notes.push(
       <div key="error" role="alert" className={cn(warn, "flex flex-wrap items-center justify-between gap-2")}>
-        <span>{state.invalid ? t("invalid", { message: revealHidden(state.invalid) }) : t("unavailable")}</span>
-        {!state.invalid && (
+        <span>{state.invalid !== null ? t("invalid", { message: revealHidden(state.invalid) }) : t("unavailable")}</span>
+        {state.invalid === null && (
           <Button type="button" size="sm" variant="outline" onClick={state.retry}>
             {t("tryAgain")}
           </Button>
@@ -257,7 +313,7 @@ export function RequestOutcome({ review }: { review: RequestReview }) {
 
 function FileText({ text, previous }: { text: string; previous?: string }) {
   const t = useTranslations("chat.skillAuthor.review");
-  const lines = previous === undefined ? null : lineDiff(previous, text);
+  const lines = React.useMemo(() => (previous === undefined ? null : lineDiff(previous, text)), [previous, text]);
   return (
     <pre className="max-h-96 overflow-auto border-t bg-muted/30 p-2 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
       {lines
@@ -280,11 +336,13 @@ function FileText({ text, previous }: { text: string; previous?: string }) {
 }
 
 /** Every proposed file, collapsed by default, with its full text; on an update, a diff and "Unchanged" rows. */
-export function SkillFilesReview({ proposal, skillId }: { proposal: SkillProposal; skillId: string | null }) {
+export function SkillFilesReview({ proposal, skillId, resolving = false }: { proposal: SkillProposal; skillId: string | null; resolving?: boolean }) {
   const t = useTranslations("chat.skillAuthor");
   const [open, setOpen] = React.useState<Record<string, boolean>>({});
   const isUpdate = proposal.kind === "update";
-  const previous = usePreviousFiles(skillId, proposal.files.map((f) => f.path), isUpdate);
+  const found = usePreviousFiles(skillId, proposal.files.map((f) => f.path), isUpdate);
+  // The skill's id is still being looked up: the comparison is not unavailable yet.
+  const previous: PreviousVersion = resolving && !skillId ? { status: "loading", files: {} } : found;
   if (proposal.files.length === 0 && proposal.deletePaths.length === 0) return null;
   return (
     <div className="space-y-1.5">

@@ -6,16 +6,22 @@
  */
 import type { DynamicToolUIPart } from "ai";
 
+import { readRequestReview, type RequestReview } from "@/lib/skills/request-review";
 import type { Agent } from "@/types/models/agent";
 
 import type { RbacGrant, RightsMode } from "./memory-card-data";
 
+export type { RequestReview };
+
 export const SKILL_TOOL_PART_TYPES = { create: "tool-skill_create", update: "tool-skill_update" } as const;
 export type SkillKind = keyof typeof SKILL_TOOL_PART_TYPES;
 
+/** What the card showed of the skill's request actions: action name to fingerprint. The backend applies a review only for exactly that set. */
+export type ReviewedActions = Record<string, string>;
+
 export type SkillDecision =
-  | { v: 1; kind: "create"; name: string; description: string; rights_mode: RightsMode; rbac?: { users?: RbacGrant[]; roles?: RbacGrant[]; teams?: RbacGrant[] }; enableOnAgent?: boolean }
-  | { v: 1; kind: "update"; label?: string; description?: string; enableOnAgent?: boolean };
+  | { v: 1; kind: "create"; name: string; description: string; rights_mode: RightsMode; rbac?: { users?: RbacGrant[]; roles?: RbacGrant[]; teams?: RbacGrant[] }; enableOnAgent?: boolean; reviewed?: ReviewedActions }
+  | { v: 1; kind: "update"; label?: string; description?: string; enableOnAgent?: boolean; reviewed?: ReviewedActions };
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
@@ -53,33 +59,6 @@ export function skillProposalFromPart(part: DynamicToolUIPart | Record<string, u
   const deletePaths = Array.isArray(input.deletePaths) ? (input.deletePaths as unknown[]).filter((p): p is string => typeof p === "string") : [];
   return { kind, name: kind === "create" ? str("name") : str("skill"), description: str("description"), files, deletePaths, label: str("label") };
 }
-
-/**
- * What the backend's skillRequestReview query returns (and what a save puts in
- * the tool output as `requests`): per action the host, the key states and
- * whether it is ready, plus what this person may approve and what still waits.
- * Names and states only; a key value never travels here.
- */
-export type RequestReview = {
-  actions: Array<{
-    action: string;
-    /** The author's description and the URL's path as written; an older server sends neither. */
-    description?: string;
-    path?: string;
-    fingerprint?: string;
-    /** A POST declared read-only; an older server omits it (then: POST and not changesData). */
-    declaredReadOnly?: boolean;
-    method: string;
-    host: string;
-    changesData: boolean;
-    hostApproved: boolean;
-    definitionApproved: boolean;
-    keys: Array<{ name: string; granted: boolean; stored: boolean }>;
-    ready: boolean;
-  }>;
-  approver: { hosts: boolean; keys: boolean };
-  waiting: { hosts: string[]; keys: string[] };
-};
 
 export type DiffLine = { kind: "same" | "add" | "remove"; text: string };
 
@@ -125,7 +104,8 @@ export function skillResolvedState(part: DynamicToolUIPart | Record<string, unkn
   if (!output) return approval && approval.approved === false ? { status: "declined" } : { status: "working" };
   switch (output.type) {
     case "skill_created":
-    case "skill_updated":
+    case "skill_updated": {
+      const requests = readRequestReview(output.requests);
       return {
         status: output.type === "skill_created" ? "created" : "updated",
         skillId: String(output.skillId ?? ""),
@@ -133,8 +113,9 @@ export function skillResolvedState(part: DynamicToolUIPart | Record<string, unkn
         version: Number(output.version ?? 1),
         rights_mode: (output.rights_mode as RightsMode) ?? "private",
         enableOnAgent: output.enableOnAgent === true,
-        ...(isRecord(output.requests) ? { requests: output.requests as unknown as RequestReview } : {}),
+        ...(requests ? { requests } : {}),
       };
+    }
     case "skill_no_access":
       return { status: "no_access", skill: String(output.skill ?? "") };
     default:

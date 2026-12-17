@@ -33,7 +33,7 @@ import {
 import { cn } from "@/lib/utils";
 
 import { CreateProjectApprovalSummary } from "./create-project-card";
-import { ChangeDataSummary } from "./integration-approval";
+import { ChangeDataApproval } from "./integration-approval";
 import { getInputSummary } from "./tool-call-group-data";
 
 export interface ToolCallApprovalProps {
@@ -133,43 +133,45 @@ export const ToolCallApproval = ({
           {isCreateProject ? (
             <CreateProjectApprovalSummary input={part.input} />
           ) : isChangeData ? (
-            <ChangeDataSummary input={part.input} />
+            <ChangeDataApproval input={part.input} approvalId={approvalId} respond={addToolApprovalResponse} />
           ) : inputSummary && (
             <p className={cn("break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground", !web && "line-clamp-3")}>
               {inputSummary}
             </p>
           )}
-          <div className="flex flex-col gap-2 sm:flex-row">
-            <Button
-              className="h-11 sm:h-9 sm:flex-1"
-              onClick={() =>
-                addToolApprovalResponse({ id: approvalId, approved: true })
-              }
-            >
-              {t("approval.allowOnce")}
-            </Button>
-            {!isCreateProject && !isChangeData && (
+          {!isChangeData && (
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button
+                className="h-11 sm:h-9 sm:flex-1"
+                onClick={() =>
+                  addToolApprovalResponse({ id: approvalId, approved: true })
+                }
+              >
+                {t("approval.allowOnce")}
+              </Button>
+              {!isCreateProject && (
+                <Button
+                  variant="outline"
+                  className="h-11 sm:h-9 sm:flex-1"
+                  onClick={() => {
+                    onApproveForChat(toolId);
+                    addToolApprovalResponse({ id: approvalId, approved: true });
+                  }}
+                >
+                  {t("approval.allowForChat")}
+                </Button>
+              )}
               <Button
                 variant="outline"
-                className="h-11 sm:h-9 sm:flex-1"
-                onClick={() => {
-                  onApproveForChat(toolId);
-                  addToolApprovalResponse({ id: approvalId, approved: true });
-                }}
+                className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1"
+                onClick={() =>
+                  addToolApprovalResponse({ id: approvalId, approved: false })
+                }
               >
-                {t("approval.allowForChat")}
+                {t("approval.deny")}
               </Button>
-            )}
-            <Button
-              variant="outline"
-              className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1"
-              onClick={() =>
-                addToolApprovalResponse({ id: approvalId, approved: false })
-              }
-            >
-              {t("approval.deny")}
-            </Button>
-          </div>
+            </div>
+          )}
         </CardContent>
       </Card>
     );

@@ -1715,7 +1715,7 @@
       "valuesLabel": "Values that will be sent",
       "noValues": "No values are sent.",
       "lookingUp": "Looking up the address…",
-      "lookupFailed": "The address could not be looked up. Check the values below.",
+      "lookupFailed": "The address could not be looked up. Check the values below before you allow this.",
       "refusedLead": "The action was not run."
     },
     "attach": {
@@ -7288,6 +7288,8 @@
         "title": "Approve an integration",
         "skill": "Skill",
         "denyNote": "This turns the requests down. Nothing is approved.",
+        "denyProposal": "The Sidekick proposes to leave this unapproved.",
+        "confirm": "Confirm",
         "noActions": "This skill has no request actions to approve.",
         "mismatch": "This skill changed after it was listed. Ask the Sidekick to list what is waiting again.",
         "approvesAll": "When you allow this, new addresses are approved and the keys are granted.",

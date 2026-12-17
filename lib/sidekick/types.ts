@@ -3,6 +3,8 @@
  * Mirrors the backend shapes exactly; later frontend tasks import from here.
  */
 
+import type { RequestReview } from "@/lib/skills/request-review";
+
 export type SidekickEntityType =
   | "agent"
   | "skill"
@@ -54,25 +56,6 @@ export type SidekickResource =
 
 export type SidekickCaseState = "waiting" | "running" | "passed" | "failed" | "error";
 
-/** What the backend's skillRequestReview returns, as the approval tool's result carries it. */
-export type SidekickRequestReview = {
-  actions: Array<{
-    action: string;
-    description?: string;
-    path?: string;
-    fingerprint?: string;
-    method: string;
-    host: string;
-    changesData: boolean;
-    hostApproved: boolean;
-    definitionApproved: boolean;
-    keys: Array<{ name: string; granted: boolean; stored: boolean }>;
-    ready: boolean;
-  }>;
-  approver: { hosts: boolean; keys: boolean };
-  waiting: { hosts: string[]; keys: string[] };
-};
-
 /** The final output of the eval and routine tools (the agent tools keep `SidekickChangeOutput`). */
 export type SidekickOpOutput =
   | {
@@ -81,7 +64,7 @@ export type SidekickOpOutput =
       resource: SidekickResource;
       changed: string[];
       /** The approval tool's review of the skill after the decision (names and states only). */
-      requests?: SidekickRequestReview;
+      requests?: RequestReview;
       result: string;
     }
   | { type: "sidekick_unchanged"; result: string }

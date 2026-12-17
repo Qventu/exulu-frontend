@@ -51,7 +51,8 @@ it.each(["single", "grouped"])(
         ),
       ),
     );
-    expect(screen.getByText(/Perplexity/)).toBeTruthy();
+    expect(screen.getByText(messages.chat.approval.scope)).toBeTruthy();
+    expect(screen.queryByText(/Perplexity/)).toBeNull();
     const count = mode === "single" ? 1 : parts.length;
     expect(screen.getAllByText(/Query number/)).toHaveLength(count);
     fireEvent.click(screen.getByRole("button", { name: messages.chat.approval.allowForChat }));
