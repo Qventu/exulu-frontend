@@ -18,12 +18,18 @@ export const sidekickToolLabelKey = (rawToolName: string): string | null =>
  * What the working edge's status line says while a tool runs (keys in the
  * `sidekick` namespace). The read-only tools reuse their header labels; the
  * two change tools have a card of their own, so their labels are only used
- * here.
+ * here. The eval and routine tools' labels are also their card's working line.
  */
 const WORKING_LABEL_KEYS: Record<string, string> = {
   ...LABEL_KEYS,
   [SIDEKICK_TOOL_NAMES.agentCreate]: "tools.agentCreate",
   [SIDEKICK_TOOL_NAMES.agentUpdate]: "tools.agentUpdate",
+  [SIDEKICK_TOOL_NAMES.evalSetSave]: "tools.evalSetSave",
+  [SIDEKICK_TOOL_NAMES.evalRun]: "tools.evalRun",
+  [SIDEKICK_TOOL_NAMES.routineSave]: "tools.routineSave",
+  [SIDEKICK_TOOL_NAMES.routineSchedule]: "tools.routineSchedule",
+  [SIDEKICK_TOOL_NAMES.routineRun]: "tools.routineRun",
+  [SIDEKICK_TOOL_NAMES.routineEmailTrigger]: "tools.routineEmailTrigger",
 };
 
 /** The message key for a running tool ("sidekick_agent_update"), or null. */

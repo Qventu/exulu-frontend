@@ -10,8 +10,24 @@ export const SIDEKICK_TOOL_NAMES = {
   playbook: "sidekick_playbook",
   agentCreate: "sidekick_agent_create",
   agentUpdate: "sidekick_agent_update",
+  evalSetSave: "sidekick_eval_set_save",
+  evalRun: "sidekick_eval_run",
+  routineSave: "sidekick_routine_save",
+  routineSchedule: "sidekick_routine_schedule",
+  routineRun: "sidekick_routine_run",
+  routineEmailTrigger: "sidekick_routine_email_trigger",
 } as const;
 
 /** The message part types of the two change tools. */
 export const SIDEKICK_AGENT_CREATE_PART = `tool-${SIDEKICK_TOOL_NAMES.agentCreate}` as const;
 export const SIDEKICK_AGENT_UPDATE_PART = `tool-${SIDEKICK_TOOL_NAMES.agentUpdate}` as const;
+
+/** The message part types of the eval and routine tools (the op card's parts). */
+export const SIDEKICK_OP_PARTS = {
+  evalSetSave: `tool-${SIDEKICK_TOOL_NAMES.evalSetSave}`,
+  evalRun: `tool-${SIDEKICK_TOOL_NAMES.evalRun}`,
+  routineSave: `tool-${SIDEKICK_TOOL_NAMES.routineSave}`,
+  routineSchedule: `tool-${SIDEKICK_TOOL_NAMES.routineSchedule}`,
+  routineRun: `tool-${SIDEKICK_TOOL_NAMES.routineRun}`,
+  routineEmailTrigger: `tool-${SIDEKICK_TOOL_NAMES.routineEmailTrigger}`,
+} as const;

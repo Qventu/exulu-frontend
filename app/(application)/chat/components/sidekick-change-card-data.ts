@@ -11,6 +11,8 @@ import {
 } from "@/lib/sidekick/tool-names";
 import type { SidekickChangeOutput } from "@/lib/sidekick/types";
 
+import { formatValue, MAX_RAW_VALUE, rawValue } from "./sidekick-card-lines";
+
 export const SIDEKICK_CHANGE_PART_TYPES = {
   create: SIDEKICK_AGENT_CREATE_PART,
   update: SIDEKICK_AGENT_UPDATE_PART,
@@ -229,25 +231,11 @@ export const changedLabels = (changed: string[], agents: Tr): string[] =>
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : String(v));
 
-/** Any value as text: strings as they are, everything else as compact JSON. */
-export const formatValue = (v: unknown): string => {
-  if (typeof v === "string") return v;
-  if (v === undefined) return "";
-  try {
-    return JSON.stringify(v) ?? String(v);
-  } catch {
-    return String(v);
-  }
-};
-
-/** Longer raw values are shortened in the row; the whole value stays reachable. */
-export const MAX_RAW_VALUE = 160;
+export { formatValue, MAX_RAW_VALUE };
 
 const rawLine = (id: string, value: unknown): ChangeLine => {
-  const full = formatValue(value);
-  return full.length > MAX_RAW_VALUE
-    ? { id, label: id, after: `${full.slice(0, MAX_RAW_VALUE)}…`, full }
-    : { id, label: id, after: full };
+  const { text, full } = rawValue(value);
+  return full !== undefined ? { id, label: id, after: text, full } : { id, label: id, after: text };
 };
 
 const entries = (record: Record<string, unknown>): string =>

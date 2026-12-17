@@ -49,6 +49,15 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   "tool-skill_update",
   "tool-sidekick_agent_create",
   "tool-sidekick_agent_update",
+  // The Sidekick's eval and routine card (sidekick-op-card.tsx): each call
+  // asks on its own (no "allow for this chat"), and its result carries a
+  // jump button or a schedule that must stay visible.
+  "tool-sidekick_eval_set_save",
+  "tool-sidekick_eval_run",
+  "tool-sidekick_routine_save",
+  "tool-sidekick_routine_schedule",
+  "tool-sidekick_routine_run",
+  "tool-sidekick_routine_email_trigger",
 ] as const;
 
 const EXCLUDED = new Set<string>(GROUPING_EXCLUDED_TOOL_TYPES);

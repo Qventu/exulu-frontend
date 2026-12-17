@@ -39,7 +39,7 @@ import Link from "next/link";
 import * as React from "react";
 
 import { UserContext } from "@/app/(application)/authenticated";
-import { CheckCircle2, ExternalLink, Loader2, Pencil, ShieldAlert, XCircle } from "@/components/icons";
+import { CheckCircle2, ExternalLink, Loader2, Pencil, ShieldAlert } from "@/components/icons";
 import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { useAgentChangeRefs } from "@/components/sidekick/use-agent-change-refs";
 import { Button } from "@/components/ui/button";
@@ -47,8 +47,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { sidekickUpdateApprovalKeys } from "@/lib/sidekick/approval-keys";
 import { shouldEmitChange } from "@/lib/sidekick/change-tracking";
 import { resourceHref } from "@/lib/sidekick/resource-href";
-import { cn } from "@/lib/utils";
 
+import { ChangeRow, ResultBox, StatusLine } from "./sidekick-card-parts";
 import {
   changedLabels,
   describeChanges,
@@ -58,7 +58,6 @@ import {
   readChangeRequest,
   touchesAccess,
   type AgentBefore,
-  type ChangeLine,
   type Tr,
 } from "./sidekick-change-card-data";
 
@@ -305,104 +304,5 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function ChangeRow({ line, loadingBefore }: { line: ChangeLine; loadingBefore: boolean }) {
-  const t = useTranslations("sidekick");
-  if (line.long) {
-    return (
-      <div className="space-y-1.5 px-3 py-2">
-        <dt className="font-medium">{line.label}</dt>
-        <dd className="space-y-1.5">
-          {line.before !== undefined ? (
-            <TextBlock caption={t("change.before")} text={line.before || t("change.empty")} muted />
-          ) : loadingBefore ? (
-            <p className="text-xs text-muted-foreground">{t("change.loadingCurrent")}</p>
-          ) : null}
-          <TextBlock caption={line.before !== undefined ? t("change.after") : undefined} text={line.after || t("change.empty")} />
-        </dd>
-      </div>
-    );
-  }
-  const showBefore = line.before !== undefined && line.before !== line.after;
-  return (
-    <div className="flex flex-col gap-0.5 px-3 py-2 sm:flex-row sm:gap-3">
-      <dt className="shrink-0 font-medium sm:w-40">{line.label}</dt>
-      <dd className="min-w-0 break-words text-muted-foreground">
-        {showBefore && (
-          <>
-            <span className="sr-only">{t("change.was")} </span>
-            <span className="line-through">{line.before}</span>
-            <span aria-hidden="true"> → </span>
-            <span className="sr-only">, {t("change.now")} </span>
-          </>
-        )}
-        <span className="text-foreground">{line.after}</span>
-        {line.full !== undefined && (
-          <details className="mt-1">
-            <summary className="cursor-pointer text-xs">{t("change.showAll")}</summary>
-            <pre className="mt-1 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-md border border-border bg-muted/40 px-2 py-1.5 text-xs">
-              {line.full}
-            </pre>
-          </details>
-        )}
-      </dd>
-    </div>
-  );
-}
-
-function TextBlock({ caption, text, muted }: { caption?: string; text: string; muted?: boolean }) {
-  return (
-    <div>
-      {caption && <p className="text-xs text-muted-foreground">{caption}</p>}
-      <p
-        className={cn(
-          "max-h-40 overflow-y-auto whitespace-pre-wrap break-words rounded-md border border-border px-2 py-1.5 text-xs",
-          muted ? "bg-muted/40 text-muted-foreground" : "bg-background",
-        )}
-      >
-        {text}
-      </p>
-    </div>
-  );
-}
-
-function StatusLine({ icon, text }: { icon: "spinner" | "denied"; text: string }) {
-  return (
-    <div role="status" className="my-2 flex items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm text-muted-foreground">
-      {icon === "spinner" ? (
-        <Loader2 aria-hidden="true" className="size-4 animate-spin" />
-      ) : (
-        <XCircle aria-hidden="true" className="size-4 text-destructive" />
-      )}
-      {text}
-    </div>
-  );
-}
-
-/** A localised lead line; the backend's own text (written for the model) below it. */
-function ResultBox({
-  tone,
-  lead,
-  text,
-  children,
-}: {
-  tone: "error" | "neutral";
-  lead: string;
-  text: string;
-  children?: React.ReactNode;
-}) {
-  return (
-    <div
-      className={cn(
-        "my-2 space-y-2 rounded-lg border px-4 py-3 text-sm",
-        tone === "error" ? "border-destructive/40" : "border-border",
-      )}
-    >
-      <p className="font-medium">{lead}</p>
-      {text && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{text}</p>}
-      {children}
-    </div>
   );
 }

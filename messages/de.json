@@ -7150,13 +7150,115 @@
       "read": "Schlägt etwas nach",
       "playbook": "Liest die Methode",
       "agentCreate": "Bereitet einen neuen Agenten vor",
-      "agentUpdate": "Bereitet eine Änderung vor"
+      "agentUpdate": "Bereitet eine Änderung vor",
+      "evalSetSave": "Speichert das Test-Set",
+      "evalRun": "Führt die Tests aus",
+      "routineSave": "Speichert die Routine",
+      "routineSchedule": "Setzt den Zeitplan",
+      "routineRun": "Führt die Routine aus",
+      "routineEmailTrigger": "Setzt den E-Mail-Auslöser"
     },
     "working": {
       "thinking": "Denkt nach…",
       "tool": "{label}…",
       "otherTool": "Arbeitet…",
       "approval": "Wartet auf Ihre Freigabe"
+    },
+    "op": {
+      "description": "Der Sidekick möchte Folgendes tun. Nichts geschieht, bevor Sie es erlauben.",
+      "allow": "Erlauben",
+      "preparing": "Wird vorbereitet…",
+      "denied": "Nicht ausgeführt: Sie haben abgelehnt.",
+      "errorLead": "Das konnte nicht ausgeführt werden.",
+      "noAccessLead": "Nicht ausgeführt: Sie haben keinen Zugriff darauf.",
+      "unknownResult": "Der Sidekick ist fertig, aber diese Karte kann das Ergebnis nicht lesen.",
+      "readingSchedule": "Liest den Zeitplan",
+      "name": "Name",
+      "agent": "Agent",
+      "runsAs": "Läuft als",
+      "you": "Sie",
+      "kept": "Bleibt, wie es ist",
+      "openEvalSet": "Test-Set öffnen",
+      "openEvalRun": "Testergebnisse öffnen",
+      "openRoutine": "Routine öffnen",
+      "evalSet": {
+        "createTitle": "Das Test-Set „{name}“ anlegen?",
+        "updateTitle": "Das Test-Set „{name}“ ändern?",
+        "set": "Test-Set",
+        "case": "Fall {number}: {name}",
+        "question": "Frage: {text}",
+        "expected": "Erwartete Antwort: {text}",
+        "caseDescription": "Notiz: {text}",
+        "existingCase": "Ändert einen bestehenden Fall."
+      },
+      "evalRun": {
+        "title": "Die Tests in „{set}“ mit „{agent}“ ausführen?",
+        "cases": "Fälle",
+        "allCases": "Alle Fälle im Set",
+        "someCases": "{count, plural, one {# ausgewählter Fall} other {# ausgewählte Fälle}}",
+        "passMark": "Bestehensgrenze",
+        "passMarkValue": "{value} von 100",
+        "passMarkDefault": "{value} von 100 (Standard)",
+        "savedRun": "Lauf-Einstellungen",
+        "savedRunValue": "Verwendet den gespeicherten Lauf {id}",
+        "judgePrompt": "Anweisungen für die Bewertung",
+        "warnJudge": "Bewertet wird mit dem Modell des Agenten selbst.",
+        "warnCost": "Jeder Fall kostet mindestens zwei Modellaufrufe: die Antwort des Agenten und ihre Bewertung.",
+        "warnTools": "Während des Laufs darf der Agent alle seine Tools nutzen, ohne jemanden zu fragen."
+      },
+      "routine": {
+        "createTitle": "Die Routine „{name}“ anlegen?",
+        "updateTitle": "Die Routine „{name}“ ändern?",
+        "routine": "Routine",
+        "step": "Schritt {number}",
+        "queue": "Warteschlange",
+        "queueAuto": "Nicht angegeben: die einzige Warteschlange der Instanz, falls es genau eine gibt",
+        "autoApprove": "Tools automatisch erlaubt",
+        "autoApproveYes": "Ja: während eines Laufs nutzt der Agent seine Tools, ohne jemanden zu fragen.",
+        "autoApproveNo": "Nein: ein Lauf hält an und wartet, wenn ein Tool eine Freigabe braucht.",
+        "warnAutoApprove": "Die Läufe dieser Routine nutzen die Tools des Agenten, ohne jemanden zu fragen, auch wenn niemand zusieht."
+      },
+      "schedule": {
+        "setTitle": "„{name}“ planen?",
+        "removeTitle": "Den Zeitplan von „{name}“ entfernen?",
+        "readTitle": "Den Zeitplan von „{name}“ lesen",
+        "schedule": "Zeitplan",
+        "inWords": "In Worten",
+        "timezone": "Zeitzone",
+        "serverTime": "Die Zeit des Servers",
+        "remove": "Den Zeitplan entfernen",
+        "readLead": "Zeitplan von „{name}“",
+        "setLead": "Zeitplan für „{name}“ gesetzt",
+        "removedLead": "Zeitplan von „{name}“ entfernt",
+        "none": "Kein Zeitplan",
+        "next": "Nächster Lauf:",
+        "inZone": "(Serverzeit, {zone})"
+      },
+      "cronPreset": {
+        "daily": "Jeden Tag um 00:00",
+        "hourly": "Jede Stunde",
+        "weekdays": "Werktags um 09:00",
+        "every15": "Alle 15 Minuten",
+        "every30": "Alle 30 Minuten",
+        "weekly": "Wöchentlich sonntags um 00:00",
+        "monthly": "Monatlich am 1. um 09:00"
+      },
+      "run": {
+        "title": "„{name}“ jetzt ausführen?",
+        "when": "Wann",
+        "now": "Jetzt, einmal",
+        "variables": "Variablen",
+        "noVariables": "Keine"
+      },
+      "email": {
+        "onTitle": "Den E-Mail-Auslöser von „{name}“ einschalten?",
+        "offTitle": "Den E-Mail-Auslöser von „{name}“ ausschalten?",
+        "trigger": "E-Mail-Auslöser",
+        "senders": "Wer senden darf",
+        "sendersKept": "Bleibt, wie es ist",
+        "anyone": "Alle"
+      },
+      "descriptionLabel": "Beschreibung"
     }
   }
 }

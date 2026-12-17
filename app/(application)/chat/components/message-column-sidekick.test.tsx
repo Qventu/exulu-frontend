@@ -106,6 +106,48 @@ describe("MessageColumn: Sidekick parts", () => {
   });
 });
 
+describe("MessageColumn: Sidekick eval and routine parts", () => {
+  const routineRun = (id: string) => ({
+    type: "tool-sidekick_routine_run",
+    toolCallId: id,
+    state: "approval-requested",
+    input: { routineId: `r-${id}` },
+    approval: { id: `ap-${id}` },
+  });
+  const withParts = (parts: unknown[]) =>
+    ({
+      ...(controller as object),
+      messages: [
+        { id: "u1", role: "user", parts: [{ type: "text", text: "run them" }] },
+        { id: "m1", role: "assistant", metadata: {}, parts },
+      ],
+    }) as never;
+  const opColumn = (shell: Partial<ChatShellContextValue> | null) => (
+    <NextIntlClientProvider locale="en" messages={en}>
+      <UserContext.Provider value={USER as never}>
+        <ChatShellContext.Provider value={shell as ChatShellContextValue | null}>
+          <MessageColumn controller={withParts([routineRun("c1"), routineRun("c2")])} />
+        </ChatShellContext.Provider>
+      </UserContext.Provider>
+    </NextIntlClientProvider>
+  );
+
+  it("in the Sidekick panel, two op calls in a row each get their own card", () => {
+    render(opColumn({ sidekickSurface: true }));
+    expect(screen.getByText("Run “r-c1” now?")).toBeTruthy();
+    expect(screen.getByText("Run “r-c2” now?")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Allow" })).toHaveLength(2);
+    expect(screen.queryByText("Allow for this chat")).toBeNull();
+  });
+
+  it("outside the panel, an op part falls back to the generic rendering", () => {
+    render(opColumn(null));
+    expect(screen.queryByText("Run “r-c1” now?")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+    expect(screen.getAllByText("Run sidekick routine run?").length).toBeGreaterThan(0);
+  });
+});
+
 describe("MessageColumn: skill-authoring parts are never grouped", () => {
   const skillPart = (id: string, extra: Record<string, unknown> = {}) => ({
     type: "tool-skill_create",

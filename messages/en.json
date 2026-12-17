@@ -7150,13 +7150,115 @@
       "read": "Looking something up",
       "playbook": "Reading the method",
       "agentCreate": "Preparing a new agent",
-      "agentUpdate": "Preparing a change"
+      "agentUpdate": "Preparing a change",
+      "evalSetSave": "Saving the test set",
+      "evalRun": "Running the tests",
+      "routineSave": "Saving the routine",
+      "routineSchedule": "Setting the schedule",
+      "routineRun": "Running the routine",
+      "routineEmailTrigger": "Setting the e-mail trigger"
     },
     "working": {
       "thinking": "Thinking…",
       "tool": "{label}…",
       "otherTool": "Working…",
       "approval": "Waiting for your approval"
+    },
+    "op": {
+      "description": "The Sidekick wants to do this. Nothing happens until you allow it.",
+      "allow": "Allow",
+      "preparing": "Preparing…",
+      "denied": "Not done: you denied it.",
+      "errorLead": "This could not be done.",
+      "noAccessLead": "Not done: you don't have access to this.",
+      "unknownResult": "The Sidekick finished, but this card can't read the result.",
+      "readingSchedule": "Reading the schedule",
+      "name": "Name",
+      "agent": "Agent",
+      "runsAs": "Runs as",
+      "you": "You",
+      "kept": "Kept as it is",
+      "openEvalSet": "Open test set",
+      "openEvalRun": "Open test results",
+      "openRoutine": "Open routine",
+      "evalSet": {
+        "createTitle": "Create the test set “{name}”?",
+        "updateTitle": "Update the test set “{name}”?",
+        "set": "Test set",
+        "case": "Case {number}: {name}",
+        "question": "Question: {text}",
+        "expected": "Expected answer: {text}",
+        "caseDescription": "Note: {text}",
+        "existingCase": "Updates an existing case."
+      },
+      "evalRun": {
+        "title": "Run the tests in “{set}” on “{agent}”?",
+        "cases": "Cases",
+        "allCases": "All cases in the set",
+        "someCases": "{count, plural, one {# selected case} other {# selected cases}}",
+        "passMark": "Pass mark",
+        "passMarkValue": "{value} of 100",
+        "passMarkDefault": "{value} of 100 (default)",
+        "savedRun": "Run settings",
+        "savedRunValue": "Reuses the saved run {id}",
+        "judgePrompt": "Judge instructions",
+        "warnJudge": "The judge is the agent's own model.",
+        "warnCost": "Each case costs at least two model calls: the agent's answer and the judge's score.",
+        "warnTools": "During the run the agent may use all its tools without asking anyone."
+      },
+      "routine": {
+        "createTitle": "Create the routine “{name}”?",
+        "updateTitle": "Update the routine “{name}”?",
+        "routine": "Routine",
+        "step": "Step {number}",
+        "queue": "Queue",
+        "queueAuto": "Not given: the instance's only queue, if it has exactly one",
+        "autoApprove": "Tools approved automatically",
+        "autoApproveYes": "Yes: during a run the agent uses its tools without asking anyone.",
+        "autoApproveNo": "No: a run stops and waits when a tool needs approval.",
+        "warnAutoApprove": "This routine's runs will use the agent's tools without asking anyone, also when nobody is watching."
+      },
+      "schedule": {
+        "setTitle": "Schedule “{name}”?",
+        "removeTitle": "Remove the schedule of “{name}”?",
+        "readTitle": "Read the schedule of “{name}”",
+        "schedule": "Schedule",
+        "inWords": "In words",
+        "timezone": "Time zone",
+        "serverTime": "The server's time",
+        "remove": "Remove the schedule",
+        "readLead": "Schedule of “{name}”",
+        "setLead": "Schedule set for “{name}”",
+        "removedLead": "Schedule removed from “{name}”",
+        "none": "No schedule",
+        "next": "Next run:",
+        "inZone": "(server time, {zone})"
+      },
+      "cronPreset": {
+        "daily": "Every day at 00:00",
+        "hourly": "Every hour",
+        "weekdays": "Weekdays at 09:00",
+        "every15": "Every 15 minutes",
+        "every30": "Every 30 minutes",
+        "weekly": "Weekly on Sunday at 00:00",
+        "monthly": "Monthly on the 1st at 09:00"
+      },
+      "run": {
+        "title": "Run “{name}” now?",
+        "when": "When",
+        "now": "Now, once",
+        "variables": "Variables",
+        "noVariables": "None"
+      },
+      "email": {
+        "onTitle": "Turn on the e-mail trigger of “{name}”?",
+        "offTitle": "Turn off the e-mail trigger of “{name}”?",
+        "trigger": "E-mail trigger",
+        "senders": "Who may send",
+        "sendersKept": "Kept as they are",
+        "anyone": "Anyone"
+      },
+      "descriptionLabel": "Description"
     }
   }
 }

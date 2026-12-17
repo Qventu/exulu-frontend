@@ -82,6 +82,8 @@ import { isMemoryToolPart } from "./memory-card-data";
 import { MemoryStack } from "./memory-stack";
 import { SidekickChangeCard } from "./sidekick-change-card";
 import { isSidekickChangePart } from "./sidekick-change-card-data";
+import { SidekickOpCard } from "./sidekick-op-card";
+import { isSidekickOpPart } from "./sidekick-op-card-data";
 import { SkillCard } from "./skill-card";
 import { isSkillToolPart } from "./skill-card-data";
 import { RecalledMemories } from "./recalled-memories";
@@ -169,6 +171,11 @@ function makeUntypedToolPart(
           onApproveForChat={onApproveForChat}
         />
       );
+    }
+    // Its eval and routine card (test sets, test runs, routines, schedule,
+    // run, e-mail trigger) likewise; outside the panel the generic rendering.
+    if (sidekickSurface && isSidekickOpPart(untypedToolPart)) {
+      return <SidekickOpCard key={callId} part={untypedToolPart} addToolApprovalResponse={addToolApprovalResponse} />;
     }
 
     // Memory cards (spec §4.1) replace the generic approval card for

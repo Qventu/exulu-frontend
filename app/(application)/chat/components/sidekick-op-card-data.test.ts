@@ -1,0 +1,316 @@
+import { createTranslator } from "next-intl";
+import { describe, expect, test } from "vitest";
+
+import en from "@/messages/en.json";
+
+import {
+  describeOp,
+  isScheduleRead,
+  isSidekickOpPart,
+  readOpOutput,
+  readOpProgress,
+  sidekickOpKind,
+  type OpKind,
+} from "./sidekick-op-card-data";
+
+const t = createTranslator({ locale: "en", messages: en, namespace: "sidekick" }) as unknown as (
+  key: string,
+  values?: Record<string, string | number>,
+) => string;
+
+const lineText = (kind: OpKind, input: unknown, names = {}) =>
+  describeOp(kind, input, t, names)
+    .lines.map((l) => `${l.label} | ${l.value}`)
+    .join("\n");
+
+describe("isSidekickOpPart", () => {
+  test.each([
+    "tool-sidekick_eval_set_save",
+    "tool-sidekick_eval_run",
+    "tool-sidekick_routine_save",
+    "tool-sidekick_routine_schedule",
+    "tool-sidekick_routine_run",
+    "tool-sidekick_routine_email_trigger",
+  ])("%s is an op part", (type) => {
+    expect(isSidekickOpPart({ type })).toBe(true);
+  });
+
+  test.each(["tool-sidekick_agent_create", "tool-sidekick_agent_update", "tool-sidekick_read", "tool-routine_run", "text"])(
+    "%s is not",
+    (type) => {
+      expect(isSidekickOpPart({ type })).toBe(false);
+    },
+  );
+
+  test("the kind of each part type", () => {
+    expect(sidekickOpKind({ type: "tool-sidekick_routine_email_trigger" })).toBe("routineEmailTrigger");
+    expect(sidekickOpKind({ type: "tool-sidekick_agent_update" })).toBeNull();
+  });
+});
+
+describe("isScheduleRead", () => {
+  test("neither cron nor remove is a read", () => {
+    expect(isScheduleRead("routineSchedule", { routineId: "r1" })).toBe(true);
+    expect(isScheduleRead("routineSchedule", { routineId: "r1", remove: false })).toBe(true);
+  });
+  test("a cron or a remove is not", () => {
+    expect(isScheduleRead("routineSchedule", { routineId: "r1", cron: "0 9 * * 1-5" })).toBe(false);
+    expect(isScheduleRead("routineSchedule", { routineId: "r1", remove: true })).toBe(false);
+    expect(isScheduleRead("routineRun", { routineId: "r1" })).toBe(false);
+  });
+});
+
+describe("describeOp", () => {
+  test("a test set lists every case's question and expected answer", () => {
+    const op = describeOp(
+      "evalSetSave",
+      {
+        name: "Refunds",
+        cases: [
+          { name: "Late refund", question: "Can I get a refund after 40 days?", expected: "No, 30 days at most." },
+          { name: "Broken item", question: "My kettle broke, what now?", expected: "Offer a replacement." },
+        ],
+      },
+      t,
+    );
+    expect(op.title).toBe("Create the test set “Refunds”?");
+    const text = op.lines.map((l) => l.value).join("\n");
+    expect(text).toContain("Can I get a refund after 40 days?");
+    expect(text).toContain("No, 30 days at most.");
+    expect(text).toContain("My kettle broke, what now?");
+    expect(text).toContain("Offer a replacement.");
+    expect(op.lines.map((l) => l.label)).toEqual(expect.arrayContaining(["Case 1: Late refund", "Case 2: Broken item"]));
+    expect(op.warnings).toEqual([]);
+  });
+
+  test("an update of a test set names the set it changes", () => {
+    const op = describeOp("evalSetSave", { evalSetId: "s1", name: "Refunds", cases: [] }, t, { evalSet: "Old name" });
+    expect(op.title).toBe("Update the test set “Refunds”?");
+    expect(lineText("evalSetSave", { evalSetId: "s1", name: "Refunds", cases: [] }, { evalSet: "Old name" })).toContain(
+      "Test set | Old name",
+    );
+  });
+
+  test("a test run states the three warnings", () => {
+    const op = describeOp("evalRun", { evalSetId: "s1", agentId: "a1" }, t);
+    expect(op.warnings).toEqual([
+      "The judge is the agent's own model.",
+      "Each case costs at least two model calls: the agent's answer and the judge's score.",
+      "During the run the agent may use all its tools without asking anyone.",
+    ]);
+  });
+
+  test("a test run shows the raw ids until names resolve, then the names", () => {
+    const input = { evalSetId: "s1", agentId: "a1", caseIds: ["c1", "c2"], passThreshold: 80 };
+    expect(describeOp("evalRun", input, t).title).toBe("Run the tests in “s1” on “a1”?");
+    const text = lineText("evalRun", input, { agent: "Support", evalSet: "Refunds" });
+    expect(text).toContain("Agent | Support");
+    expect(text).toContain("Test set | Refunds");
+    expect(text).toContain("Cases | 2 selected cases");
+    expect(text).toContain("Pass mark | 80 of 100");
+  });
+
+  test("a test run without cases or pass mark runs all cases at the default mark", () => {
+    const text = lineText("evalRun", { evalSetId: "s1", agentId: "a1" });
+    expect(text).toContain("Cases | All cases in the set");
+    expect(text).toContain("Pass mark | 70 of 100 (default)");
+  });
+
+  test("a routine with automatic approval says so and warns", () => {
+    const op = describeOp(
+      "routineSave",
+      { name: "Weekly digest", agentId: "a1", steps: ["Summarise {topic}", "Mail it"], queue: "default", autoApproveTools: true },
+      t,
+    );
+    expect(op.title).toBe("Create the routine “Weekly digest”?");
+    const text = op.lines.map((l) => `${l.label} | ${l.value}`).join("\n");
+    expect(text).toContain("Step 1 | Summarise {topic}");
+    expect(text).toContain("Step 2 | Mail it");
+    expect(text).toContain("Queue | default");
+    expect(text).toContain("Tools approved automatically | Yes");
+    expect(op.warnings.join(" ")).toContain("without asking anyone");
+  });
+
+  test("a routine without automatic approval says what that means, and has no warning", () => {
+    const op = describeOp("routineSave", { name: "Digest", agentId: "a1", steps: ["x"] }, t);
+    expect(op.lines.find((l) => l.id === "autoApproveTools")?.value).toBe(
+      "No: a run stops and waits when a tool needs approval.",
+    );
+    expect(op.warnings).toEqual([]);
+  });
+
+  test("a schedule shows the cron, its words, the server time and who it runs as", () => {
+    const text = lineText("routineSchedule", { routineId: "r1", cron: "0 9 * * 1-5" }, { routine: "Digest" });
+    expect(describeOp("routineSchedule", { routineId: "r1", cron: "0 9 * * 1-5" }, t, { routine: "Digest" }).title).toBe(
+      "Schedule “Digest”?",
+    );
+    expect(text).toContain("Schedule | 0 9 * * 1-5");
+    expect(text).toContain("In words | Weekdays at 09:00");
+    expect(text).toContain("Time zone | The server's time");
+    expect(text).toContain("Runs as | You");
+  });
+
+  test("a cron without a preset has no words line", () => {
+    expect(lineText("routineSchedule", { routineId: "r1", cron: "5 4 * * *" })).not.toContain("In words");
+  });
+
+  test("removing the schedule says so", () => {
+    const op = describeOp("routineSchedule", { routineId: "r1", remove: true }, t);
+    expect(op.title).toBe("Remove the schedule of “r1”?");
+    expect(op.lines.map((l) => l.value)).toContain("Remove the schedule");
+  });
+
+  test("a run once says it runs now, as you, with its variables", () => {
+    const text = lineText("routineRun", { routineId: "r1", variables: { topic: "Pricing" } });
+    expect(text).toContain("When | Now, once");
+    expect(text).toContain("Runs as | You");
+    expect(text).toContain("topic | Pricing");
+  });
+
+  test("an e-mail trigger says on or off and who may send", () => {
+    expect(lineText("routineEmailTrigger", { routineId: "r1", enabled: true, allowedSenders: ["a@x.com", "*@y.com"] })).toContain(
+      "Who may send | a@x.com, *@y.com",
+    );
+    expect(lineText("routineEmailTrigger", { routineId: "r1", enabled: false })).toContain("E-mail trigger | Off");
+    expect(lineText("routineEmailTrigger", { routineId: "r1", enabled: true })).toContain("Who may send | Kept as they are");
+    expect(lineText("routineEmailTrigger", { routineId: "r1", enabled: true, allowedSenders: [] })).toContain(
+      "Who may send | Anyone",
+    );
+  });
+
+  test("an unknown input key becomes a raw line", () => {
+    const op = describeOp("routineRun", { routineId: "r1", priority: "high", extra: { a: 1 } }, t);
+    expect(op.lines).toEqual(
+      expect.arrayContaining([
+        { id: "priority", label: "priority", value: "high" },
+        { id: "extra", label: "extra", value: '{"a":1}' },
+      ]),
+    );
+  });
+
+  test("an unknown key inside a test case becomes a raw line", () => {
+    const op = describeOp("evalSetSave", { name: "S", cases: [{ name: "a", question: "q", expected: "e", weight: 3 }] }, t);
+    expect(op.lines).toContainEqual({ id: "cases.0.weight", label: "cases.0.weight", value: "3" });
+  });
+});
+
+describe("readOpOutput", () => {
+  const final = (output: unknown) => ({ type: "tool-sidekick_routine_save", state: "output-available", output });
+
+  test("a routine change", () => {
+    expect(
+      readOpOutput(
+        final({
+          type: "sidekick_changed",
+          action: "created",
+          resource: { type: "routine", id: "r1", label: "Digest" },
+          changed: ["name"],
+          result: "Created.",
+        }),
+      ),
+    ).toEqual({
+      type: "sidekick_changed",
+      action: "created",
+      resource: { type: "routine", id: "r1", label: "Digest" },
+      changed: ["name"],
+      result: "Created.",
+    });
+  });
+
+  test("an eval run resource keeps its set id; a stringified output is read", () => {
+    const out = readOpOutput(
+      final(
+        JSON.stringify({
+          type: "sidekick_eval_results",
+          resource: { type: "eval_run", id: "e1", label: "Run", evalSetId: "s1" },
+          passThreshold: 70,
+          total: 1,
+          passed: 1,
+          failed: 0,
+          errored: 0,
+          open: 0,
+          cases: [{ id: "c1", name: "a", state: "passed", score: 90, question: "q", expected: "e", answer: "x" }],
+          result: "1 of 1 passed.",
+        }),
+      ),
+    );
+    expect(out?.type).toBe("sidekick_eval_results");
+    expect(out && "resource" in out ? out.resource : null).toEqual({ type: "eval_run", id: "e1", label: "Run", evalSetId: "s1" });
+  });
+
+  test("a schedule", () => {
+    expect(
+      readOpOutput(
+        final({
+          type: "sidekick_schedule",
+          action: "read",
+          resource: { type: "routine", id: "r1", label: "Digest" },
+          schedule: null,
+          next: null,
+          timezone: "Europe/Berlin",
+          result: "No schedule.",
+        }),
+      ),
+    ).toMatchObject({ type: "sidekick_schedule", action: "read", schedule: null, timezone: "Europe/Berlin" });
+  });
+
+  test("errors and no access", () => {
+    expect(readOpOutput(final({ type: "sidekick_error", result: "Nope" }))).toEqual({ type: "sidekick_error", result: "Nope" });
+    expect(readOpOutput(final({ type: "sidekick_no_access", result: "No" }))).toEqual({ type: "sidekick_no_access", result: "No" });
+  });
+
+  test("a preliminary output is not a final output", () => {
+    expect(
+      readOpOutput({ state: "output-available", preliminary: true, output: { type: "sidekick_error", result: "x" } }),
+    ).toBeNull();
+  });
+
+  test("an unknown type, or no output yet, is null", () => {
+    expect(readOpOutput(final({ type: "something_else" }))).toBeNull();
+    expect(readOpOutput({ state: "input-available" })).toBeNull();
+  });
+});
+
+describe("readOpProgress", () => {
+  test("an eval progress", () => {
+    expect(
+      readOpProgress({
+        state: "output-available",
+        preliminary: true,
+        output: {
+          type: "sidekick_eval_progress",
+          evalRunId: "e1",
+          evalSetId: "s1",
+          total: 2,
+          done: 1,
+          cases: [
+            { id: "c1", name: "a", state: "passed", score: 80 },
+            { id: "c2", name: "b", state: "running" },
+          ],
+        },
+      }),
+    ).toEqual({
+      type: "sidekick_eval_progress",
+      evalRunId: "e1",
+      evalSetId: "s1",
+      total: 2,
+      done: 1,
+      cases: [
+        { id: "c1", name: "a", state: "passed", score: 80 },
+        { id: "c2", name: "b", state: "running" },
+      ],
+    });
+  });
+
+  test("a routine progress", () => {
+    expect(
+      readOpProgress({ state: "output-available", preliminary: true, output: { type: "sidekick_routine_progress", routineId: "r1", state: "active" } }),
+    ).toEqual({ type: "sidekick_routine_progress", routineId: "r1", state: "active" });
+  });
+
+  test("a final output is not progress", () => {
+    expect(
+      readOpProgress({ state: "output-available", output: { type: "sidekick_routine_progress", routineId: "r1", state: "active" } }),
+    ).toBeNull();
+  });
+});

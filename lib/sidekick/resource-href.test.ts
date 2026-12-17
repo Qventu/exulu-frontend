@@ -21,6 +21,15 @@ describe("resourceHref", () => {
     expect(resourceHref({ type: "agent", id: "" })).toBeNull();
   });
 
+  test("an eval run opens its test set", () => {
+    expect(resourceHref({ type: "eval_run", id: "r1", evalSetId: "s1" })).toBe("/evals/s1");
+  });
+
+  test("an eval run without its test set has no page", () => {
+    expect(resourceHref({ type: "eval_run", id: "r1" })).toBeNull();
+    expect(resourceHref({ type: "eval_run", id: "r1", evalSetId: "" })).toBeNull();
+  });
+
   test("the id is encoded as one path segment", () => {
     expect(resourceHref({ type: "agent", id: "a/b c" })).toBe("/agents/edit/a%2Fb%20c");
   });
