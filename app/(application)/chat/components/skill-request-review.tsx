@@ -2,14 +2,17 @@
 
 /**
  * The review half of the skill card. Approving the card is the review of what
- * a skill connects to, so this shows in plain words which service addresses
- * its request actions call (reads or changes data), which stored keys they
- * use, what this person's own approval will and will not do, and the full text
- * of every file (a line diff against the previous version on an update).
+ * a skill connects to, so this shows in plain words, per action, which address
+ * it calls (reads or changes data) and which stored keys it sends there, what
+ * this person's own approval will and will not do, and the full text of every
+ * file (a line diff against the previous version on an update).
+ *
+ * The card never looks clean when it could not check: while the review loads,
+ * when it failed, or when two files share a path, approving is disabled.
  *
  * The action list comes from the backend's skillRequestReview query, not from
- * parsing actions.yaml here: the server is the one that decides host and key
- * states, and no YAML parser is a frontend dependency.
+ * parsing actions.yaml here: the server decides host and key states, and no
+ * YAML parser is a frontend dependency.
  */
 
 import { useQuery } from "@apollo/client";
@@ -17,8 +20,10 @@ import { ChevronDown, ChevronRight } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
+import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { skillsApi } from "@/lib/api/skills";
+import { duplicatePaths, normalizeSkillPath, revealHidden } from "@/lib/skills/review-display";
 import { cn } from "@/lib/utils";
 
 import { SKILL_REQUEST_REVIEW } from "../queries";
@@ -34,34 +39,70 @@ export function resolveSkillId(reference: string, agentSkills: Array<{ id: strin
   return agentSkills.find((s) => s.name.trim().toLowerCase() === wanted)?.id ?? null;
 }
 
-/** The backend's review of the proposed request actions; skipped unless `enabled` and there is something to review. */
-export function useSkillRequestReview(proposal: SkillProposal | null, skillId: string | null, enabled: boolean) {
-  const actionsYaml = proposal?.files.find((f) => f.path === ACTIONS_FILE)?.content;
-  const relevant = enabled && !!proposal && (actionsYaml !== undefined || (proposal.kind === "update" && !!skillId));
-  const { data, error } = useQuery<{ skillRequestReview: RequestReview | null }>(SKILL_REQUEST_REVIEW, {
-    skip: !relevant,
+/**
+ * proposed: the proposal carries an actions.yaml, so approving reviews it.
+ * stored:   an update without one; the saved actions stay as they are.
+ * removed:  an update that deletes actions.yaml.
+ */
+export type ReviewMode = "proposed" | "stored" | "removed" | "none";
+
+export type SkillReview = {
+  mode: ReviewMode;
+  status: "idle" | "loading" | "error" | "ready";
+  review: RequestReview | null;
+  /** The server rejected the file: its message. */
+  invalid: string | null;
+  duplicates: string[];
+  /** Approve must stay disabled: the person has not seen what they would approve. */
+  blocked: boolean;
+  retry: () => void;
+};
+
+export function useSkillReview(proposal: SkillProposal | null, skillId: string | null, enabled: boolean): SkillReview {
+  const yaml = proposal?.files.find((f) => normalizeSkillPath(f.path) === ACTIONS_FILE)?.content;
+  const deletes = !!proposal?.deletePaths.some((p) => normalizeSkillPath(p) === ACTIONS_FILE);
+  const isUpdate = proposal?.kind === "update";
+  const mode: ReviewMode = !enabled || !proposal ? "none" : yaml !== undefined ? "proposed" : deletes && isUpdate ? "removed" : isUpdate && skillId ? "stored" : "none";
+  const { data, loading, error, refetch } = useQuery<{ skillRequestReview: RequestReview | null }>(SKILL_REQUEST_REVIEW, {
+    skip: mode === "none" || mode === "removed",
     fetchPolicy: "network-only",
-    variables: { ...(skillId && proposal?.kind === "update" ? { skillId } : {}), ...(actionsYaml !== undefined ? { actionsYaml } : {}) },
+    variables: mode === "stored" ? { skillId } : { ...(isUpdate && skillId ? { skillId } : {}), actionsYaml: yaml },
   });
-  return { review: relevant ? (data?.skillRequestReview ?? null) : null, failed: relevant && !!error };
+  const duplicates = proposal ? duplicatePaths(proposal.files.map((f) => f.path)) : [];
+  const queried = mode === "proposed" || mode === "stored";
+  const status: SkillReview["status"] = !queried ? "idle" : loading ? "loading" : error ? "error" : "ready";
+  const graphQLErrors = (error as { graphQLErrors?: Array<{ message?: string }> } | undefined)?.graphQLErrors ?? [];
+  // Access and sign-in failures are not a verdict on the file.
+  const verdict = graphQLErrors.find((e) => e.message && !/access|authenticat/i.test(e.message));
+  return {
+    mode,
+    status,
+    review: status === "ready" ? (data?.skillRequestReview ?? null) : null,
+    invalid: status === "error" && mode === "proposed" && verdict?.message ? verdict.message : null,
+    duplicates,
+    blocked: duplicates.length > 0 || (mode === "proposed" && (status === "loading" || status === "error")),
+    retry: () => void refetch(),
+  };
 }
 
 type Previous = { state: "new" } | { state: "existing"; content: string | null };
+type PreviousVersion = { status: "unresolved" | "loading" | "loaded" | "failed"; files: Record<string, Previous> };
 
 /** The previous version's text of each proposed file: one tree call, then one file call per proposed file. */
-function usePreviousFiles(skillId: string | null, paths: string[], enabled: boolean): Record<string, Previous> {
-  const [previous, setPrevious] = React.useState<Record<string, Previous>>({});
-  const wanted = paths.join("\n");
+function usePreviousFiles(skillId: string | null, paths: string[], enabled: boolean): PreviousVersion {
+  const [result, setResult] = React.useState<PreviousVersion>({ status: "loading", files: {} });
+  const wanted = paths.map(normalizeSkillPath).join("\n");
   React.useEffect(() => {
     if (!enabled || !skillId) return;
     let cancelled = false;
+    setResult({ status: "loading", files: {} });
     (async () => {
       try {
         const tree = (await skillsApi.files(skillId)) as { tree?: unknown };
         const nodes: Array<{ path: string; key: string }> = [];
         const walk = (n: unknown) => {
           const node = n as { type?: string; path?: string; key?: string; children?: unknown[] };
-          if (node?.type === "file" && node.path && node.key) nodes.push({ path: node.path.replace(/^\//, ""), key: node.key });
+          if (node?.type === "file" && node.path && node.key) nodes.push({ path: normalizeSkillPath(node.path), key: node.key });
           node?.children?.forEach(walk);
         };
         walk(tree.tree);
@@ -73,104 +114,142 @@ function usePreviousFiles(skillId: string | null, paths: string[], enabled: bool
             return [path, { state: "existing", content: typeof out.content === "string" ? out.content : null }];
           }),
         );
-        if (!cancelled) setPrevious(Object.fromEntries(entries));
+        if (!cancelled) setResult({ status: "loaded", files: Object.fromEntries(entries) });
       } catch {
-        // The previous version is context, not a gate: without it the full text is shown.
+        if (!cancelled) setResult({ status: "failed", files: {} });
       }
     })();
     return () => {
       cancelled = true;
     };
   }, [enabled, skillId, wanted]);
-  return previous;
+  if (!enabled) return { status: "loaded", files: {} };
+  return skillId ? result : { status: "unresolved", files: {} };
 }
 
-const hostRows = (review: RequestReview) => {
-  const seen = new Map<string, boolean>();
-  for (const a of review.actions) seen.set(a.host, (seen.get(a.host) ?? true) && a.hostApproved);
-  return [...seen].map(([host, approved]) => ({ host, approved }));
-};
+const Hidden = ({ children }: { children: string }) => <>{revealHidden(children)}</>;
 
-const keyRows = (review: RequestReview) => {
-  const seen = new Map<string, { granted: boolean; stored: boolean }>();
-  for (const a of review.actions) {
-    for (const k of a.keys) {
-      const prev = seen.get(k.name);
-      seen.set(k.name, { granted: (prev?.granted ?? true) && k.granted, stored: (prev?.stored ?? true) && k.stored });
-    }
-  }
-  return [...seen].map(([name, state]) => ({ name, ...state }));
-};
-
-export function RequestConnections({ review }: { review: RequestReview }) {
+function KeyList({ review, action, label }: { review: RequestReview; action: RequestReview["actions"][number]; label: string }) {
   const t = useTranslations("chat.skillAuthor.review");
-  const hosts = hostRows(review);
-  const keys = keyRows(review);
+  if (action.keys.length === 0) return null;
   return (
-    <div className="space-y-3 rounded-md border p-3 text-sm">
-      <p className="font-medium">{t("connectsTo")}</p>
-      <ul className="space-y-1.5">
-        {review.actions.map((a) => (
-          <li key={a.action}>
-            <span>{t(a.changesData ? "actionChanges" : "actionReads", { name: a.action, host: a.host })}</span>
-            {a.method === "POST" && !a.changesData && <p className="text-xs text-muted-foreground">{t("declaredReadOnly")}</p>}
+    <ul aria-label={label} className="space-y-1 pl-3">
+      {action.keys.map((k) => {
+        const states = [
+          k.granted && k.stored ? t("keyReady") : null,
+          !k.granted ? (review.approver.keys ? t("keyWillBeGranted") : t("keyNeedsManager")) : null,
+          !k.stored ? t("keyNotStored") : null,
+        ].filter(Boolean);
+        return (
+          <li key={k.name} className="flex flex-wrap items-baseline gap-x-2">
+            <code className="break-all">
+              <Hidden>{k.name}</Hidden>
+            </code>
+            <span className="text-xs text-muted-foreground">{states.join(" · ")}</span>
           </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+function ActionBlock({ review, action, showDefinition }: { review: RequestReview; action: RequestReview["actions"][number]; showDefinition: boolean }) {
+  const t = useTranslations("chat.skillAuthor.review");
+  return (
+    <li aria-label={revealHidden(action.action)} className="space-y-1 rounded-md border p-2">
+      <p className="font-medium break-words">
+        <Hidden>{action.description?.trim() || action.action}</Hidden>
+      </p>
+      <code className="block break-all text-xs" title={action.fingerprint}>
+        <Hidden>{`${action.method} ${action.host}${action.path ?? ""}`}</Hidden>
+      </code>
+      <p className="break-words">
+        <Hidden>{t(action.changesData ? "changesAt" : "readsFrom", { host: action.host })}</Hidden>
+      </p>
+      {action.method === "POST" && !action.changesData && <p className="text-xs text-muted-foreground">{t("declaredReadOnly")}</p>}
+      <p className="text-xs text-muted-foreground">
+        <span>{t("address")} </span>
+        <span className={cn(!action.hostApproved && "font-medium text-foreground")}>{action.hostApproved ? t("hostApproved") : t("hostNew")}</span>
+      </p>
+      <KeyList review={review} action={action} label={t("keysOf", { name: revealHidden(action.action) })} />
+      {showDefinition && !action.definitionApproved && <p className="text-xs font-medium">{t("needsReview")}</p>}
+    </li>
+  );
+}
+
+/** What the skill connects to (proposed) or what is already saved and stays as it is (stored). */
+export function RequestConnections({ state }: { state: SkillReview }) {
+  const t = useTranslations("chat.skillAuthor.review");
+  if (state.mode === "removed") return <p className="rounded-md border border-destructive/40 px-3 py-2 text-sm">{t("removesActions")}</p>;
+  if (state.mode !== "proposed" && state.mode !== "stored") return null;
+  const stored = state.mode === "stored";
+  if (state.status === "loading") return stored ? <p role="status" className="text-sm text-muted-foreground">{t("checking")}</p> : null;
+  if (!state.review) return null;
+  return (
+    <div className="space-y-2 rounded-md border p-3 text-sm">
+      <p className="font-medium">{stored ? t("alreadySaved") : t("connectsTo")}</p>
+      <ul className="space-y-2">
+        {state.review.actions.map((a) => (
+          <ActionBlock key={a.action} review={state.review!} action={a} showDefinition={stored} />
         ))}
       </ul>
-      <div className="space-y-1">
-        <p className="text-xs font-medium text-muted-foreground">{t("addresses")}</p>
-        <ul aria-label={t("addresses")} className="space-y-1">
-          {hosts.map((h) => (
-            <li key={h.host} className="flex flex-wrap items-center gap-x-2">
-              <code className="break-all">{h.host}</code>
-              <span className={cn("text-xs", h.approved ? "text-muted-foreground" : "font-medium")}>{h.approved ? t("hostApproved") : t("hostNew")}</span>
-            </li>
-          ))}
-        </ul>
-      </div>
-      {keys.length > 0 && (
-        <div className="space-y-1">
-          <p className="text-xs font-medium text-muted-foreground">{t("keys")}</p>
-          <ul aria-label={t("keys")} className="space-y-1">
-            {keys.map((k) => (
-              <li key={k.name} className="flex flex-wrap items-center gap-x-2">
-                <code className="break-all">{k.name}</code>
-                <span className="text-xs text-muted-foreground">
-                  {[k.granted && k.stored ? t("keyReady") : null, !k.granted ? (review.approver.keys ? t("keyWillBeGranted") : t("keyNeedsManager")) : null, !k.stored ? t("keyNotStored") : null]
-                    .filter(Boolean)
-                    .join(" · ")}
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
     </div>
   );
 }
 
-/** What this person's approval does, from the server's read of their rights. */
-export function ApprovalLine({ approver }: { approver: RequestReview["approver"] }) {
+/** Directly above the buttons: why approving is disabled, or what this person's approval does. */
+export function ReviewGate({ state }: { state: SkillReview }) {
   const t = useTranslations("chat.skillAuthor.review");
-  return <p className="text-sm text-muted-foreground">{approver.hosts ? t("approvesAll") : approver.keys ? t("approvesKeys") : t("approvesSkillOnly")}</p>;
+  const warn = "rounded-md border border-destructive/40 px-3 py-2 text-sm";
+  const notes: React.ReactNode[] = [];
+  for (const path of state.duplicates) notes.push(<p key={`dup-${path}`} role="alert" className={warn}>{t("duplicatePath", { path: revealHidden(path) })}</p>);
+  if (state.mode === "proposed" && state.status === "loading") notes.push(<p key="loading" role="status" className="text-sm text-muted-foreground">{t("checking")}</p>);
+  if (state.mode === "proposed" && state.status === "error") {
+    notes.push(
+      <div key="error" role="alert" className={cn(warn, "flex flex-wrap items-center justify-between gap-2")}>
+        <span>{state.invalid ? t("invalid", { message: revealHidden(state.invalid) }) : t("unavailable")}</span>
+        {!state.invalid && (
+          <Button type="button" size="sm" variant="outline" onClick={state.retry}>
+            {t("tryAgain")}
+          </Button>
+        )}
+      </div>,
+    );
+  }
+  if (state.mode === "proposed" && state.status === "ready") {
+    notes.push(
+      state.review ? (
+        <p key="line" className="text-sm text-muted-foreground">{state.review.approver.hosts ? t("approvesAll") : state.review.approver.keys ? t("approvesKeys") : t("approvesSkillOnly")}</p>
+      ) : (
+        <p key="none" className="text-sm text-muted-foreground">{t("noRequestActions")}</p>
+      ),
+    );
+  }
+  if (state.mode === "stored") notes.push(<p key="stored" className="text-sm text-muted-foreground">{t("approvesFilesOnly")}</p>);
+  return notes.length > 0 ? <div className="space-y-2">{notes}</div> : null;
 }
 
-/** After the save: what is ready and what waits for whom. */
+/** After the save: what is ready and what waits for whom, per action. */
 export function RequestOutcome({ review }: { review: RequestReview }) {
   const t = useTranslations("chat.skillAuthor.review");
   const ready = review.actions.filter((a) => a.ready).length;
-  const notStored = [...new Set(review.actions.flatMap((a) => a.keys.filter((k) => !k.stored).map((k) => k.name)))];
-  const lines = [
-    ...(ready > 0 ? [t("outcomeReady", { count: ready })] : []),
-    ...review.waiting.hosts.map((host) => t("outcomeHostWaits", { host })),
-    ...review.waiting.keys.map((key) => t("outcomeKeyWaits", { key })),
-    ...notStored.map((key) => t("outcomeKeyNotStored", { key })),
-  ];
+  const lines: Array<{ id: string; text: string }> = [];
+  if (ready > 0) lines.push({ id: "ready", text: t("outcomeReady", { count: ready }) });
+  for (const a of review.actions) {
+    if (a.ready) continue;
+    const name = revealHidden(a.action);
+    if (!a.hostApproved) lines.push({ id: `${a.action}:host`, text: t("outcomeHostWaits", { name, host: revealHidden(a.host) }) });
+    for (const k of a.keys) {
+      if (!k.granted) lines.push({ id: `${a.action}:grant:${k.name}`, text: t("outcomeKeyWaits", { name, key: revealHidden(k.name) }) });
+      if (!k.stored) lines.push({ id: `${a.action}:stored:${k.name}`, text: t("outcomeKeyNotStored", { name, key: revealHidden(k.name) }) });
+    }
+    if (!a.definitionApproved) lines.push({ id: `${a.action}:review`, text: t("outcomeNeedsReview", { name }) });
+  }
   if (lines.length === 0) return null;
   return (
     <ul className="space-y-1 text-sm text-muted-foreground">
       {lines.map((l) => (
-        <li key={l}>{l}</li>
+        <li key={l.id}>{l.text}</li>
       ))}
     </ul>
   );
@@ -180,22 +259,22 @@ function FileText({ text, previous }: { text: string; previous?: string }) {
   const t = useTranslations("chat.skillAuthor.review");
   const lines = previous === undefined ? null : lineDiff(previous, text);
   return (
-    <pre className="max-h-96 overflow-auto border-t bg-muted/30 p-2 font-mono text-xs leading-5">
+    <pre className="max-h-96 overflow-auto border-t bg-muted/30 p-2 font-mono text-xs leading-5 whitespace-pre-wrap break-all">
       {lines
         ? lines.map((l, i) => (
             <div
               key={i}
               data-diff={l.kind}
               title={l.kind === "add" ? t("lineAdded") : l.kind === "remove" ? t("lineRemoved") : undefined}
-              className={cn("flex whitespace-pre-wrap break-all", l.kind === "add" && "bg-success/15", l.kind === "remove" && "bg-destructive/15")}
+              className={cn("flex", l.kind === "add" && "bg-success/15", l.kind === "remove" && "bg-destructive/15")}
             >
               <span aria-hidden="true" className="w-4 shrink-0 select-none">
                 {l.kind === "add" ? "+" : l.kind === "remove" ? "−" : " "}
               </span>
-              <span>{l.text}</span>
+              <span className="min-w-0">{revealHidden(l.text.replace(/\r$/, ""))}</span>
             </div>
           ))
-        : text}
+        : revealHidden(text)}
     </pre>
   );
 }
@@ -204,36 +283,41 @@ function FileText({ text, previous }: { text: string; previous?: string }) {
 export function SkillFilesReview({ proposal, skillId }: { proposal: SkillProposal; skillId: string | null }) {
   const t = useTranslations("chat.skillAuthor");
   const [open, setOpen] = React.useState<Record<string, boolean>>({});
-  const previous = usePreviousFiles(skillId, proposal.files.map((f) => f.path), proposal.kind === "update");
+  const isUpdate = proposal.kind === "update";
+  const previous = usePreviousFiles(skillId, proposal.files.map((f) => f.path), isUpdate);
   if (proposal.files.length === 0 && proposal.deletePaths.length === 0) return null;
   return (
     <div className="space-y-1.5">
       <Label>{t("files")}</Label>
+      {isUpdate && previous.status === "loading" && <p role="status" className="text-xs text-muted-foreground">{t("review.loadingPrevious")}</p>}
+      {isUpdate && (previous.status === "failed" || previous.status === "unresolved") && <p className="rounded-md border px-3 py-2 text-xs">{t("review.noComparison")}</p>}
       <ul className="divide-y rounded-md border text-sm">
-        {proposal.files.map((f) => {
-          const prev = previous[f.path];
+        {proposal.files.map((f, index) => {
+          const key = `${index}:${f.path}`;
+          const prev = previous.status === "loaded" ? previous.files[normalizeSkillPath(f.path)] : undefined;
           const unchanged = prev?.state === "existing" && prev.content === f.content;
           const lineCount = f.content === "" ? 0 : f.content.split("\n").length;
+          const name = revealHidden(f.path);
           if (unchanged) {
             return (
-              <li key={f.path} className="flex items-center justify-between gap-3 px-3 py-1.5 text-muted-foreground">
-                <code className="truncate">{f.path}</code>
+              <li key={key} className="flex items-center justify-between gap-3 px-3 py-1.5 text-muted-foreground">
+                <code className="min-w-0 break-all">{name}</code>
                 <span className="shrink-0 text-xs">{t("review.unchanged")}</span>
               </li>
             );
           }
-          const expanded = !!open[f.path];
+          const expanded = !!open[key];
           return (
-            <li key={f.path}>
+            <li key={key}>
               <button
                 type="button"
                 aria-expanded={expanded}
-                aria-label={`${f.path}, ${t("review.lines", { count: lineCount })}`}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-muted/50"
-                onClick={() => setOpen((o) => ({ ...o, [f.path]: !o[f.path] }))}
+                aria-label={`${name}, ${t("review.lines", { count: lineCount })}`}
+                className="flex w-full items-start gap-2 px-3 py-1.5 text-left hover:bg-muted/50"
+                onClick={() => setOpen((o) => ({ ...o, [key]: !o[key] }))}
               >
-                {expanded ? <ChevronDown aria-hidden="true" className="size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="size-4 shrink-0" />}
-                <code className="min-w-0 flex-1 truncate">{f.path}</code>
+                {expanded ? <ChevronDown aria-hidden="true" className="mt-0.5 size-4 shrink-0" /> : <ChevronRight aria-hidden="true" className="mt-0.5 size-4 shrink-0" />}
+                <code className="min-w-0 flex-1 break-all">{name}</code>
                 {prev?.state === "new" && <span className="shrink-0 text-xs text-muted-foreground">{t("review.newFile")}</span>}
                 <span className="shrink-0 text-xs text-muted-foreground">{t("review.lines", { count: lineCount })}</span>
               </button>
@@ -243,7 +327,7 @@ export function SkillFilesReview({ proposal, skillId }: { proposal: SkillProposa
         })}
         {proposal.deletePaths.map((p) => (
           <li key={`del-${p}`} className="flex items-center justify-between gap-3 px-3 py-1.5 text-muted-foreground">
-            <code className="truncate line-through">{p}</code>
+            <code className="min-w-0 break-all line-through">{revealHidden(p)}</code>
             <span className="shrink-0 text-xs">{t("removed")}</span>
           </li>
         ))}

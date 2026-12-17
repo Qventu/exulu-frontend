@@ -37,7 +37,7 @@ import type { Agent } from "@/types/models/agent";
 
 import { ENABLE_SKILL_ON_AGENT } from "../queries";
 import { DECLINED_REASON, type RbacGrant, type RightsMode } from "./memory-card-data";
-import { ApprovalLine, RequestConnections, RequestOutcome, resolveSkillId, SkillFilesReview, useSkillRequestReview } from "./skill-request-review";
+import { RequestConnections, RequestOutcome, resolveSkillId, ReviewGate, SkillFilesReview, useSkillReview } from "./skill-request-review";
 import { agentSkillRefs, canEditAgent, encodeSkillDecision, skillProposalFromPart, skillResolvedState, type SkillDecision } from "./skill-card-data";
 
 export interface SkillCardProps {
@@ -64,7 +64,7 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
   const canEdit = !hideEnableOnAgent && canEditAgent(agent as any, user);
   const agentSkills = React.useMemo(() => agentSkillRefs(agent), [agent]);
   const previousSkillId = React.useMemo(() => (isUpdate && proposal ? resolveSkillId(proposal.name, agentSkills) : null), [isUpdate, proposal, agentSkills]);
-  const { review, failed: reviewFailed } = useSkillRequestReview(proposal, previousSkillId, resolved.status === "pending");
+  const reviewState = useSkillReview(proposal, previousSkillId, resolved.status === "pending");
 
   const [state, setState] = React.useState<Edits>(() => ({
     name: proposal?.name ?? "",
@@ -188,8 +188,7 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
           </div>
         )}
         <SkillFilesReview proposal={proposal} skillId={previousSkillId} />
-        {review && <RequestConnections review={review} />}
-        {reviewFailed && <p role="status" className="rounded-md border border-destructive/40 px-3 py-2 text-sm">{t("skillAuthor.review.unavailable")}</p>}
+        <RequestConnections state={reviewState} />
         {!isUpdate && (
           <div className="space-y-1.5">
             <Label>{t("skillAuthor.whoCanSee")}</Label>
@@ -209,12 +208,12 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
             {isUpdate ? t("skillAuthor.reloadAfter", { agent: agent.name }) : t("skillAuthor.enableOnAgent", { agent: agent.name })}
           </label>
         )}
-        {review && <ApprovalLine approver={review.approver} />}
+        <ReviewGate state={reviewState} />
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => decide(false)}>
             {t("skillAuthor.decline")}
           </Button>
-          <Button type="button" className="h-11 sm:h-9" disabled={(!isUpdate && !state.name.trim()) || subjectsMissing} onClick={() => decide(true)}>
+          <Button type="button" className="h-11 sm:h-9" disabled={(!isUpdate && !state.name.trim()) || subjectsMissing || reviewState.blocked} onClick={() => decide(true)}>
             {isUpdate ? t("skillAuthor.publish") : t("skillAuthor.create")}
           </Button>
         </div>

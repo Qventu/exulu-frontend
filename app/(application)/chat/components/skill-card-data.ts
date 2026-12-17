@@ -63,6 +63,10 @@ export function skillProposalFromPart(part: DynamicToolUIPart | Record<string, u
 export type RequestReview = {
   actions: Array<{
     action: string;
+    /** The author's description and the URL's path as written; an older server sends neither. */
+    description?: string;
+    path?: string;
+    fingerprint?: string;
     method: string;
     host: string;
     changesData: boolean;
