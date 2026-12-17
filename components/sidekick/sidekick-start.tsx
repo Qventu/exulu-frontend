@@ -157,7 +157,15 @@ export function SidekickStart({
   );
 
   return (
-    <div className={`${CHAT_COLUMN} shrink-0 pb-2`}>
+    // Positioned on purpose (`relative z-10`), like the composer's card: with
+    // no messages the message column's scroll container sits below its empty
+    // state and overflows the column's box. That box is positioned, so its
+    // overflow paints over anything unpositioned beneath it and swallowed
+    // every click on these two controls.
+    <div
+      data-slot="sidekick-start"
+      className={`${CHAT_COLUMN} relative z-10 shrink-0 pb-2`}
+    >
       {started ? (
         fields
       ) : (

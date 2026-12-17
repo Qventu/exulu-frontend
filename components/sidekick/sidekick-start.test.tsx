@@ -121,6 +121,17 @@ afterEach(() => {
 });
 
 describe("SidekickStart", () => {
+  // jsdom has no layout or paint order, so this pins the cause, not the
+  // symptom: found in a real browser on 2026-12-17, where neither control
+  // could be clicked. With no messages the message column's scroll container
+  // overflows its positioned box and paints over anything unpositioned
+  // beneath it; the start card must be positioned above it, as the composer is.
+  test.each([0, 2])("stays positioned above the message column (%i messages)", (messages) => {
+    const { container } = show({ recommendedModel: null, messages });
+    const root = container.querySelector('[data-slot="sidekick-start"]')!;
+    expect(root.className.split(" ")).toEqual(expect.arrayContaining(["relative", "z-10"]));
+  });
+
   test("with a recommended model, the picker shows it selected and labelled Recommended", () => {
     show({ recommendedModel: "claude-x" });
     expect(screen.getByRole("heading", { name: "Before you start" })).toBeTruthy();
