@@ -27,8 +27,12 @@ export const normalizeInternetSearchConfig = (config: ToolConfigEntry[]): ToolCo
       next.push({ ...entry, name: "api_key" });
     }
   }
-  if (!next.some((c) => c.name === "provider")) {
+  // A missing row is added, and an empty one (a freshly enabled tool) gets the default.
+  const providerIndex = next.findIndex((c) => c.name === "provider");
+  if (providerIndex === -1) {
     next.push({ name: "provider", type: "string", variable: DEFAULT_WEB_SEARCH_PROVIDER });
+  } else if (!next[providerIndex]!.variable) {
+    next[providerIndex] = { ...next[providerIndex]!, variable: DEFAULT_WEB_SEARCH_PROVIDER };
   }
   return next;
 };

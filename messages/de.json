@@ -1011,7 +1011,7 @@
         "pickerSelected": "{selected} ausgewählt · {addable} verfügbar",
         "pickerAdd": "{count} hinzufügen",
         "automaticSearch": "Websuche ohne Rückfrage",
-        "automaticSearchHint": "Dieser Agent darf für alle Nutzer Suchanfragen ohne Rückfrage an Perplexity senden. Andere Tools und Memory behalten ihre Freigaberegeln. Deaktivieren und speichern Sie die Option, um bei Suchen ohne Freigabe wieder nachzufragen.",
+        "automaticSearchHint": "Dieser Agent darf für alle Nutzer Suchanfragen ohne Rückfrage an den Suchanbieter senden. Andere Tools und Memory behalten ihre Freigaberegeln. Deaktivieren und speichern Sie die Option, um bei Suchen ohne Freigabe wieder nachzufragen.",
         "providerLabel": "Suchanbieter",
         "apiKeyLabel": "API-Schlüssel des Suchanbieters",
         "guide": "Geben Sie dem Agenten eine Aufgabe. Unter Wissen hinterlegen Sie durchsuchbare Daten wie einen Produktkatalog. Ein Skill beschreibt einen wiederholbaren Ablauf und kann Referenzdateien enthalten. Ein Tool führt eine Aktion aus, etwa eine Websuche.",
@@ -1702,9 +1702,9 @@
         "private": "Das Projekt ist zunächst nur für Sie sichtbar."
       },
       "web": "Websuche",
-      "scope": "Suchanfragen gehen an Perplexity. Die Freigabe für diesen Chat gilt in diesem Browser auch für weitere Suchen, bis Sie sie widerrufen.",
+      "scope": "Suchanfragen gehen an den Suchanbieter. Die Freigabe für diesen Chat gilt in diesem Browser auch für weitere Suchen, bis Sie sie widerrufen.",
       "enabled": "Websuche für diesen Chat in diesem Browser erlaubt",
-      "auto": "Dieser Agent kann Suchanfragen ohne Rückfrage an Perplexity senden.",
+      "auto": "Dieser Agent kann Suchanfragen ohne Rückfrage an den Suchanbieter senden.",
       "revoke": "Widerrufen",
       "onceOnly": "Der Browser konnte die Auswahl nicht speichern. Nur die aktuelle Anfrage ist freigegeben.",
       "revokeFailed": "Widerruf fehlgeschlagen. Prüfen Sie vor dem Fortfahren den Browserspeicher."

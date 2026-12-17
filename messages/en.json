@@ -1011,7 +1011,7 @@
         "pickerSelected": "{selected} selected · {addable} available",
         "pickerAdd": "Add {count}",
         "automaticSearch": "Web search without asking",
-        "automaticSearchHint": "When on, this agent can send search queries to Perplexity for everyone who uses it. Other tool and memory approvals are unchanged. Turn it off and save to restore prompts for unapproved searches.",
+        "automaticSearchHint": "When on, this agent can send search queries to the search provider for everyone who uses it. Other tool and memory approvals are unchanged. Turn it off and save to restore prompts for unapproved searches.",
         "providerLabel": "Search provider",
         "apiKeyLabel": "API key of the search provider",
         "guide": "Give an agent a task. Add searchable records such as a product catalogue under Knowledge. A skill describes a repeatable procedure and can include reference files. A tool performs an action, such as a web search.",
@@ -1702,9 +1702,9 @@
         "private": "The project is only visible to you at first."
       },
       "web": "Web search",
-      "scope": "Search queries go to Perplexity. Allowing this chat also covers future searches in this chat in this browser, until you revoke it.",
+      "scope": "Search queries go to the search provider. Allowing this chat also covers future searches in this chat in this browser, until you revoke it.",
       "enabled": "Web search allowed for this chat in this browser",
-      "auto": "This agent can send searches to Perplexity without asking.",
+      "auto": "This agent can send searches to the search provider without asking.",
       "revoke": "Revoke",
       "onceOnly": "Couldn’t save your choice in this browser. Only the current request is approved.",
       "revokeFailed": "Couldn’t revoke permission. Check your browser storage before continuing."

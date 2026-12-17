@@ -30,6 +30,13 @@ describe("normalizeInternetSearchConfig", () => {
     ]);
   });
 
+  test("fills an empty provider row with perplexity and keeps a chosen one", () => {
+    expect(normalizeInternetSearchConfig([{ name: "provider", type: "string", variable: "" }])).toEqual([
+      { name: "provider", type: "string", variable: "perplexity" },
+    ]);
+    expect(normalizeInternetSearchConfig([{ name: "provider", type: "string", variable: "brave" }])[0]?.variable).toBe("brave");
+  });
+
   test("leaves automatic_web_search and search_domain_filter untouched", () => {
     const input: ToolConfigEntry[] = [
       { name: "automatic_web_search", type: "boolean", variable: "true" },

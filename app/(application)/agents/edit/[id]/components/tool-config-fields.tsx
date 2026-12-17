@@ -204,14 +204,15 @@ export function ToolConfigurationElement({
                 />
               </div>
             );
-          default:
+          default: {
+            const isSearchApiKey = tool.id === "internet_search" && configItem.name === "api_key";
             return (
               <div
                 key={configIndex}
                 className="space-y-2 rounded-md border p-3"
               >
-                <div className={tool.id === "internet_search" && configItem.name === "api_key" ? "text-sm font-medium" : "text-sm font-medium capitalize"}>
-                  {tool.id === "internet_search" && configItem.name === "api_key" ? t("apiKeyLabel") : configItem.name.replace(/_/g, " ")}
+                <div className={isSearchApiKey ? "text-sm font-medium" : "text-sm font-medium capitalize"}>
+                  {isSearchApiKey ? t("apiKeyLabel") : configItem.name.replace(/_/g, " ")}
                 </div>
                 {configItem.description && (
                   <TextPreview
@@ -230,6 +231,7 @@ export function ToolConfigurationElement({
                 />
               </div>
             );
+          }
         }
       })}
     </>
