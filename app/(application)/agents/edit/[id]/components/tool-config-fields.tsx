@@ -13,10 +13,12 @@ import * as React from "react";
 import { RerankerSelector } from "@/components/reranker-selector";
 import { TextPreview } from "@/components/custom/text-preview";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ExuluTool } from "@/types/models/tool";
 
+import { DEFAULT_WEB_SEARCH_PROVIDER, WEB_SEARCH_PROVIDERS } from "./internet-search-config";
 import { VariableSelectionElement } from "./variable-selection-element";
 
 export type ToolConfigEntry = {
@@ -53,6 +55,19 @@ export function ToolConfigurationElement({
                 onCheckedChange={value => update(String(value),configItem.name)} />
             </label>
             <p className="text-xs leading-relaxed text-muted-foreground">{t("automaticSearchHint")}</p>
+          </div>;
+        }
+
+        if (tool.id === "internet_search" && configItem.name === "provider") {
+          const provider = String(currentValue || DEFAULT_WEB_SEARCH_PROVIDER);
+          return <div key={configItem.name} className="space-y-2 rounded-md border p-3">
+            <div className="text-sm font-medium">{t("providerLabel")}</div>
+            <Select disabled={!configEntry} value={provider} onValueChange={value => update(value, configItem.name)}>
+              <SelectTrigger aria-label={t("providerLabel")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {WEB_SEARCH_PROVIDERS.map(p => <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>;
         }
 
@@ -195,8 +210,8 @@ export function ToolConfigurationElement({
                 key={configIndex}
                 className="space-y-2 rounded-md border p-3"
               >
-                <div className="text-sm font-medium capitalize">
-                  {configItem.name.replace(/_/g, " ")}
+                <div className={tool.id === "internet_search" && configItem.name === "api_key" ? "text-sm font-medium" : "text-sm font-medium capitalize"}>
+                  {tool.id === "internet_search" && configItem.name === "api_key" ? t("apiKeyLabel") : configItem.name.replace(/_/g, " ")}
                 </div>
                 {configItem.description && (
                   <TextPreview

@@ -22,9 +22,10 @@ import type { ExuluTool } from "@/types/models/tool";
 import { AddItemsDialog, type PickerKind } from "../components/add-items-dialog";
 import { AgentToolWithDetails } from "../components/agent-hierarchy-view";
 import { AgentToolCard } from "../components/agent-tool-card";
+import { normalizeInternetSearchConfig } from "../components/internet-search-config";
 import { KB_EDITOR_TOOL_ID } from "../components/kb-editing/config-schema";
 import { KbEditingConfigPanel } from "../components/kb-editing/kb-editing-config-panel";
-import { ToolConfigurationElement } from "../components/tool-config-fields";
+import { ToolConfigurationElement, type ToolConfigEntry } from "../components/tool-config-fields";
 import type { EditorSectionProps } from "./types";
 
 type SkillRef = { id: string; name: string; description?: string };
@@ -57,12 +58,15 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
   const orphanTools = editor.tools.filter((et) => !byId.has(et.id) && et.id !== "agentic_context_search");
   const enabledSkills: SkillRef[] = editor.skills.map((s) => refs.skills.find((r) => r.id === s.id) ?? s);
 
-  const toolConfigEntry = (tool: ExuluTool): AgentTool => ({
-    id: tool.id,
-    type: tool.type as any,
-    name: tool.name,
-    config: tool.config?.map((c) => ({ name: c.name, variable: "", type: c.type as any })) || [],
-  });
+  const toolConfigEntry = (tool: ExuluTool): AgentTool => {
+    const config = tool.config?.map((c) => ({ name: c.name, variable: "", type: c.type as any })) || [];
+    return {
+      id: tool.id,
+      type: tool.type as any,
+      name: tool.name,
+      config: tool.id === "internet_search" ? (normalizeInternetSearchConfig(config as ToolConfigEntry[]) as AgentTool["config"]) : config,
+    };
+  };
 
   const addTools = (tools: ExuluTool[]) => {
     editor.setTools([...editor.tools, ...tools.map(toolConfigEntry)]);
@@ -80,6 +84,10 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
       // Tools saved before the switch existed do not have a row for it yet.
       if (tool.id === "internet_search" && name === "automatic_web_search" && !config.some(c => c.name === name)) {
         return {...tool, config: [...config, {name, type: "boolean" as const, variable: String(value)}]};
+      }
+      // The provider is seeded when the tool is added, but a row can still be missing.
+      if (tool.id === "internet_search" && name === "provider" && !config.some(c => c.name === name)) {
+        return {...tool, config: [...config, {name, type: "string" as const, variable: String(value)}]};
       }
       return {...tool, config: config.map(c => c.name === name ? {...c, variable:value} : c)};
     }));

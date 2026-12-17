@@ -1012,6 +1012,8 @@
         "pickerAdd": "Add {count}",
         "automaticSearch": "Web search without asking",
         "automaticSearchHint": "When on, this agent can send search queries to Perplexity for everyone who uses it. Other tool and memory approvals are unchanged. Turn it off and save to restore prompts for unapproved searches.",
+        "providerLabel": "Search provider",
+        "apiKeyLabel": "API key of the search provider",
         "guide": "Give an agent a task. Add searchable records such as a product catalogue under Knowledge. A skill describes a repeatable procedure and can include reference files. A tool performs an action, such as a web search.",
         "authorSkills": "Create and edit skills"
       },

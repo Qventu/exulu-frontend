@@ -1012,6 +1012,8 @@
         "pickerAdd": "{count} hinzufügen",
         "automaticSearch": "Websuche ohne Rückfrage",
         "automaticSearchHint": "Dieser Agent darf für alle Nutzer Suchanfragen ohne Rückfrage an Perplexity senden. Andere Tools und Memory behalten ihre Freigaberegeln. Deaktivieren und speichern Sie die Option, um bei Suchen ohne Freigabe wieder nachzufragen.",
+        "providerLabel": "Suchanbieter",
+        "apiKeyLabel": "API-Schlüssel des Suchanbieters",
         "guide": "Geben Sie dem Agenten eine Aufgabe. Unter Wissen hinterlegen Sie durchsuchbare Daten wie einen Produktkatalog. Ein Skill beschreibt einen wiederholbaren Ablauf und kann Referenzdateien enthalten. Ein Tool führt eine Aktion aus, etwa eine Websuche.",
         "authorSkills": "Skills erstellen und bearbeiten"
       },

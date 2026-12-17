@@ -45,7 +45,9 @@ import {
   serializeAgentOptimization,
   type AgentOptimizationSetting,
 } from "./sections/session-optimization-model";
+import { normalizeInternetSearchConfig } from "./components/internet-search-config";
 import { normalizeMemoryConfig, type MemoryConfig } from "./components/memory-section-data";
+import type { ToolConfigEntry } from "./components/tool-config-fields";
 
 import {
   AGENT_FIREWALL_SUPPORTED,
@@ -164,17 +166,22 @@ function defaultFirewall(agent: Agent | undefined): FirewallState {
 export function defaultTools(agent: Agent | undefined): AgentTool[] {
   // Legacy data may arrive as string[] (form.tsx:239-242 comment).
   const raw: any = agent?.tools;
-  if (!raw) return [];
-  if (Array.isArray(raw)) return raw as AgentTool[];
-  if (typeof raw === "string") {
+  let list: AgentTool[] = [];
+  if (Array.isArray(raw)) list = raw as AgentTool[];
+  else if (typeof raw === "string") {
     try {
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed : [];
+      if (Array.isArray(parsed)) list = parsed;
     } catch {
-      return [];
+      list = [];
     }
   }
-  return [];
+  // Web search used to keep its key under `perplexity_api_key`.
+  return list.map((tool) =>
+    tool?.id === "internet_search"
+      ? { ...tool, config: normalizeInternetSearchConfig((tool.config ?? []) as ToolConfigEntry[]) as AgentTool["config"] }
+      : tool,
+  );
 }
 
 function defaultSkills(
