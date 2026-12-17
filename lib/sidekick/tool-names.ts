@@ -16,6 +16,9 @@ export const SIDEKICK_TOOL_NAMES = {
   routineSchedule: "sidekick_routine_schedule",
   routineRun: "sidekick_routine_run",
   routineEmailTrigger: "sidekick_routine_email_trigger",
+  requestSecret: "sidekick_request_secret",
+  settingsRead: "sidekick_settings_read",
+  settingsSet: "sidekick_settings_set",
 } as const;
 
 /** The message part types of the two change tools. */
@@ -31,3 +34,6 @@ export const SIDEKICK_OP_PARTS = {
   routineRun: `tool-${SIDEKICK_TOOL_NAMES.routineRun}`,
   routineEmailTrigger: `tool-${SIDEKICK_TOOL_NAMES.routineEmailTrigger}`,
 } as const;
+
+/** The message part type of the secure key card (sidekick-secret-card.tsx). */
+export const SIDEKICK_SECRET_PART = `tool-${SIDEKICK_TOOL_NAMES.requestSecret}` as const;

@@ -58,6 +58,9 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   "tool-sidekick_routine_schedule",
   "tool-sidekick_routine_run",
   "tool-sidekick_routine_email_trigger",
+  // The Sidekick's secure key card (sidekick-secret-card.tsx): the approval
+  // is the form; it must keep its renderer.
+  "tool-sidekick_request_secret",
 ] as const;
 
 const EXCLUDED = new Set<string>(GROUPING_EXCLUDED_TOOL_TYPES);

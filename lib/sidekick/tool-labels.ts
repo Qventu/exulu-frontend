@@ -30,6 +30,7 @@ const WORKING_LABEL_KEYS: Record<string, string> = {
   [SIDEKICK_TOOL_NAMES.routineSchedule]: "tools.routineSchedule",
   [SIDEKICK_TOOL_NAMES.routineRun]: "tools.routineRun",
   [SIDEKICK_TOOL_NAMES.routineEmailTrigger]: "tools.routineEmailTrigger",
+  [SIDEKICK_TOOL_NAMES.requestSecret]: "tools.requestSecret",
 };
 
 /** The message key for a running tool ("sidekick_agent_update"), or null. */

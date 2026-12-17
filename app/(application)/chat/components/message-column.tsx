@@ -84,6 +84,8 @@ import { SidekickChangeCard } from "./sidekick-change-card";
 import { isSidekickChangePart } from "./sidekick-change-card-data";
 import { LiveToolCallsContext, liveToolCallKey, liveToolCallSet } from "./sidekick-live-calls";
 import { SidekickOpCard } from "./sidekick-op-card";
+import { SidekickSecretCard } from "./sidekick-secret-card";
+import { isSidekickSecretPart } from "./sidekick-secret-card-data";
 import { isSidekickOpPart } from "./sidekick-op-card-data";
 import { SkillCard } from "./skill-card";
 import { isSkillToolPart } from "./skill-card-data";
@@ -171,6 +173,18 @@ function makeUntypedToolPart(
           part={untypedToolPart}
           addToolApprovalResponse={addToolApprovalResponse}
           onApproveForChat={onApproveForChat}
+        />
+      );
+    }
+    // Its secure key card: the approval is the form, and the key goes to the
+    // backend from the card, never through the chat.
+    if (sidekickSurface && isSidekickSecretPart(untypedToolPart)) {
+      return (
+        <SidekickSecretCard
+          key={callId}
+          part={untypedToolPart}
+          sessionId={sessionId}
+          addToolApprovalResponse={addToolApprovalResponse}
         />
       );
     }

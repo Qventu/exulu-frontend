@@ -21,6 +21,7 @@ vi.mock("@apollo/client", async (importOriginal) => {
 });
 
 import { UserContext } from "@/app/(application)/authenticated";
+import { ConfigContext, type ConfigContextType } from "@/components/shell/config-context";
 import { resetChangeTracking } from "@/lib/sidekick/change-tracking";
 import en from "@/messages/en.json";
 
@@ -146,6 +147,49 @@ describe("MessageColumn: Sidekick eval and routine parts", () => {
     expect(screen.queryByText("Run “r-c1” now?")).toBeNull();
     expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
     expect(screen.getAllByText("Run sidekick routine run?").length).toBeGreaterThan(0);
+  });
+});
+
+describe("MessageColumn: the Sidekick's secure key card", () => {
+  const secret = (id: string) => ({
+    type: "tool-sidekick_request_secret",
+    toolCallId: id,
+    state: "approval-requested",
+    input: { purpose: `Purpose ${id}`, suggested_name: "SEARCH_KEY" },
+    approval: { id: `ap-${id}` },
+  });
+  const secretColumn = (shell: Partial<ChatShellContextValue> | null) => (
+    <NextIntlClientProvider locale="en" messages={en}>
+      <UserContext.Provider value={USER as never}>
+        <ConfigContext.Provider value={{ backend: "http://backend" } as ConfigContextType}>
+          <ChatShellContext.Provider value={shell as ChatShellContextValue | null}>
+            <MessageColumn
+              controller={
+                {
+                  ...(controller as object),
+                  messages: [
+                    { id: "u1", role: "user", parts: [{ type: "text", text: "set up search" }] },
+                    { id: "m1", role: "assistant", metadata: {}, parts: [secret("c1"), secret("c2")] },
+                  ],
+                } as never
+              }
+            />
+          </ChatShellContext.Provider>
+        </ConfigContext.Provider>
+      </UserContext.Provider>
+    </NextIntlClientProvider>
+  );
+
+  it("in the Sidekick panel, two key requests in a row each get their own form", () => {
+    render(secretColumn({ sidekickSurface: true }));
+    expect(screen.getAllByText("The Sidekick needs a key")).toHaveLength(2);
+    expect(screen.getAllByLabelText("Key")).toHaveLength(2);
+    expect(screen.queryByText("Allow for this chat")).toBeNull();
+  });
+
+  it("outside the panel, no form is rendered", () => {
+    render(secretColumn(null));
+    expect(screen.queryByLabelText("Key")).toBeNull();
   });
 });
 
