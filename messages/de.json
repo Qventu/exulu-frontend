@@ -7195,16 +7195,17 @@
         "title": "Die Tests in „{set}“ mit „{agent}“ ausführen?",
         "cases": "Fälle",
         "allCases": "Alle Fälle im Set",
-        "someCases": "{count, plural, one {# ausgewählter Fall} other {# ausgewählte Fälle}}",
+        "someCases": "{count, plural, one {# ausgewählter Fall} other {# ausgewählte Fälle}}: {list}",
         "passMark": "Bestehensgrenze",
         "passMarkValue": "{value} von 100",
         "passMarkDefault": "{value} von 100 (Standard)",
         "savedRun": "Lauf-Einstellungen",
         "savedRunValue": "Verwendet den gespeicherten Lauf {id}",
         "judgePrompt": "Anweisungen für die Bewertung",
-        "warnJudge": "Bewertet wird mit dem Modell des Agenten selbst.",
+        "warnJudge": "Das Modell des Agenten bewertet seine eigenen Antworten: Dasselbe Modell antwortet und urteilt, daher können die Bewertungen großzügig ausfallen, und die Bewertung verbraucht das Budget dieses Modells.",
         "warnCost": "Jeder Fall kostet mindestens zwei Modellaufrufe: die Antwort des Agenten und ihre Bewertung.",
-        "warnTools": "Während des Laufs darf der Agent alle seine Tools nutzen, ohne jemanden zu fragen."
+        "warnTools": "Während des Laufs darf der Agent alle seine Tools nutzen, ohne jemanden zu fragen, auch Tools, die etwas senden oder ändern: echte E-Mails, echte Datensätze.",
+        "allCasesCount": "{count, plural, =0 {Alle Fälle im Set (es hat noch keine)} one {Der einzige Fall im Set} other {Alle # Fälle im Set}}"
       },
       "routine": {
         "createTitle": "Die Routine „{name}“ anlegen?",
@@ -7212,7 +7213,7 @@
         "routine": "Routine",
         "step": "Schritt {number}",
         "queue": "Warteschlange",
-        "queueAuto": "Nicht angegeben: die einzige Warteschlange der Instanz, falls es genau eine gibt",
+        "queueAuto": "Nicht angegeben: Die einzige Warteschlange der Instanz wird verwendet. Bei mehreren oder keiner schlägt das Speichern fehl, und der Sidekick fragt, welche verwendet werden soll.",
         "autoApprove": "Tools automatisch erlaubt",
         "autoApproveYes": "Ja: während eines Laufs nutzt der Agent seine Tools, ohne jemanden zu fragen.",
         "autoApproveNo": "Nein: ein Lauf hält an und wartet, wenn ein Tool eine Freigabe braucht.",
@@ -7255,8 +7256,11 @@
         "offTitle": "Den E-Mail-Auslöser von „{name}“ ausschalten?",
         "trigger": "E-Mail-Auslöser",
         "senders": "Wer senden darf",
-        "sendersKept": "Bleibt, wie es ist",
-        "anyone": "Alle"
+        "anyone": "Alle Absender",
+        "anyoneNew": "Alle Absender (der Auslöser ist neu)",
+        "sendersLoading": "Die aktuellen Absender werden geladen…",
+        "sendersFailed": "Die aktuellen Absender konnten nicht geladen werden.",
+        "warnOpen": "Jeder, der die Adresse des Auslösers kennt, kann diese Routine starten."
       },
       "descriptionLabel": "Beschreibung"
     }

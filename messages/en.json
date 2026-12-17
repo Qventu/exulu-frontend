@@ -7195,16 +7195,17 @@
         "title": "Run the tests in “{set}” on “{agent}”?",
         "cases": "Cases",
         "allCases": "All cases in the set",
-        "someCases": "{count, plural, one {# selected case} other {# selected cases}}",
+        "someCases": "{count, plural, one {# selected case} other {# selected cases}}: {list}",
         "passMark": "Pass mark",
         "passMarkValue": "{value} of 100",
         "passMarkDefault": "{value} of 100 (default)",
         "savedRun": "Run settings",
         "savedRunValue": "Reuses the saved run {id}",
         "judgePrompt": "Judge instructions",
-        "warnJudge": "The judge is the agent's own model.",
+        "warnJudge": "The agent's own model grades its answers: the same model that answers also judges, so scores can be generous, and grading spends that model's budget.",
         "warnCost": "Each case costs at least two model calls: the agent's answer and the judge's score.",
-        "warnTools": "During the run the agent may use all its tools without asking anyone."
+        "warnTools": "During the run the agent may use all its tools without asking anyone, including tools that send or change things: real e-mails, real records.",
+        "allCasesCount": "{count, plural, =0 {All cases in the set (it has none yet)} one {The set's only case} other {All # cases in the set}}"
       },
       "routine": {
         "createTitle": "Create the routine “{name}”?",
@@ -7212,7 +7213,7 @@
         "routine": "Routine",
         "step": "Step {number}",
         "queue": "Queue",
-        "queueAuto": "Not given: the instance's only queue, if it has exactly one",
+        "queueAuto": "Not given: the instance's only queue is used. With several queues, or none, saving fails and the Sidekick asks which to use.",
         "autoApprove": "Tools approved automatically",
         "autoApproveYes": "Yes: during a run the agent uses its tools without asking anyone.",
         "autoApproveNo": "No: a run stops and waits when a tool needs approval.",
@@ -7255,8 +7256,11 @@
         "offTitle": "Turn off the e-mail trigger of “{name}”?",
         "trigger": "E-mail trigger",
         "senders": "Who may send",
-        "sendersKept": "Kept as they are",
-        "anyone": "Anyone"
+        "anyone": "Anyone",
+        "anyoneNew": "Anyone (this trigger is new)",
+        "sendersLoading": "Loading the current senders…",
+        "sendersFailed": "The current senders couldn't be loaded.",
+        "warnOpen": "Anyone who knows the trigger's address can start this routine."
       },
       "descriptionLabel": "Description"
     }

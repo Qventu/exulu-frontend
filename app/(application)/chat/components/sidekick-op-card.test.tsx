@@ -16,9 +16,32 @@ vi.mock("@apollo/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@apollo/client")>();
   return {
     ...actual,
-    useQuery: vi.fn((_query: unknown, options?: { skip?: boolean; variables?: { id?: string } }) => {
+    useQuery: vi.fn((_query: unknown, options?: { skip?: boolean; variables?: { id?: string; workflow?: string; filters?: unknown } }) => {
       if (options?.skip) return { data: undefined, loading: false };
       if (lookups.loading) return { data: undefined, loading: true };
+      if (options?.variables?.workflow) {
+        // The routine's triggers (r1 has an e-mail trigger, r2 none).
+        const rows =
+          options.variables.workflow === "r1"
+            ? [{ id: "t1", type: "email", config: { allowed_senders: ["boss@x.com"] } }]
+            : [];
+        return { data: { workflowTriggers: rows }, loading: false };
+      }
+      if (options?.variables?.filters) {
+        return {
+          data: {
+            test_casesPagination: {
+              pageInfo: { itemCount: 3 },
+              items: [
+                { id: "c1", name: "Late refund" },
+                { id: "c2", name: "Broken item" },
+                { id: "c3", name: "Lost parcel" },
+              ],
+            },
+          },
+          loading: false,
+        };
+      }
       const id = options?.variables?.id;
       return {
         data: {
@@ -122,8 +145,51 @@ describe("SidekickOpCard: approval", () => {
         <SidekickOpCard part={part("sidekick_eval_run", { evalSetId: "s1", agentId: "a1" })} addToolApprovalResponse={vi.fn()} />
       </Tree>,
     );
-    expect(screen.getByText("The judge is the agent's own model.")).toBeTruthy();
-    expect(screen.getByText("During the run the agent may use all its tools without asking anyone.")).toBeTruthy();
+    expect(screen.getByText(/The agent's own model grades its answers/)).toBeTruthy();
+    expect(screen.getByText(/including tools that send or change things/)).toBeTruthy();
+    expect(screen.getByText("All 3 cases in the set")).toBeTruthy();
+  });
+
+  test("a test run names its selected cases from the set", () => {
+    render(
+      <Tree>
+        <SidekickOpCard part={part("sidekick_eval_run", { evalSetId: "s1", agentId: "a1", caseIds: ["c2", "c9"] })} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("2 selected cases: Broken item, c9")).toBeTruthy();
+  });
+
+  test("an e-mail trigger without senders shows the routine's current senders", () => {
+    render(
+      <Tree>
+        <SidekickOpCard part={part("sidekick_routine_email_trigger", { routineId: "r1", enabled: true })} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("boss@x.com")).toBeTruthy();
+    expect(screen.queryByText(/can start this routine/)).toBeNull();
+  });
+
+  test("switching on a new e-mail trigger without senders warns that anyone may send", () => {
+    render(
+      <Tree>
+        <SidekickOpCard part={part("sidekick_routine_email_trigger", { routineId: "r2", enabled: true })} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("Anyone (this trigger is new)")).toBeTruthy();
+    expect(screen.getByText("Anyone who knows the trigger's address can start this routine.")).toBeTruthy();
+  });
+
+  test("a schedule read that arrives asking for approval still offers Allow and Deny", () => {
+    const respond = vi.fn();
+    render(
+      <Tree>
+        <SidekickOpCard part={part("sidekick_routine_schedule", { routineId: "r1" })} addToolApprovalResponse={respond} />
+      </Tree>,
+    );
+    expect(screen.getByText("Read the schedule of “Weekly digest”")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true });
+    expect(screen.getByRole("button", { name: "Deny" })).toBeTruthy();
   });
 });
 

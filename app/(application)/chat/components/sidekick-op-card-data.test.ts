@@ -94,9 +94,9 @@ describe("describeOp", () => {
   test("a test run states the three warnings", () => {
     const op = describeOp("evalRun", { evalSetId: "s1", agentId: "a1" }, t);
     expect(op.warnings).toEqual([
-      "The judge is the agent's own model.",
+      "The agent's own model grades its answers: the same model that answers also judges, so scores can be generous, and grading spends that model's budget.",
       "Each case costs at least two model calls: the agent's answer and the judge's score.",
-      "During the run the agent may use all its tools without asking anyone.",
+      "During the run the agent may use all its tools without asking anyone, including tools that send or change things: real e-mails, real records.",
     ]);
   });
 
@@ -106,7 +106,7 @@ describe("describeOp", () => {
     const text = lineText("evalRun", input, { agent: "Support", evalSet: "Refunds" });
     expect(text).toContain("Agent | Support");
     expect(text).toContain("Test set | Refunds");
-    expect(text).toContain("Cases | 2 selected cases");
+    expect(text).toContain("Cases | 2 selected cases: c1, c2");
     expect(text).toContain("Pass mark | 80 of 100");
   });
 
@@ -114,6 +114,16 @@ describe("describeOp", () => {
     const text = lineText("evalRun", { evalSetId: "s1", agentId: "a1" });
     expect(text).toContain("Cases | All cases in the set");
     expect(text).toContain("Pass mark | 70 of 100 (default)");
+  });
+
+  test("a test run counts the set's cases and names the selected ones it can", () => {
+    expect(lineText("evalRun", { evalSetId: "s1", agentId: "a1" }, { caseCount: 4 })).toContain("Cases | All 4 cases in the set");
+    expect(lineText("evalRun", { evalSetId: "s1", agentId: "a1", caseIds: [] }, { caseCount: 4 })).toContain(
+      "Cases | All 4 cases in the set",
+    );
+    expect(
+      lineText("evalRun", { evalSetId: "s1", agentId: "a1", caseIds: ["c1", "c9"] }, { caseCount: 4, caseNames: new Map([["c1", "Late refund"]]) }),
+    ).toContain("Cases | 2 selected cases: Late refund, c9");
   });
 
   test("a routine with automatic approval says so and warns", () => {
@@ -167,15 +177,71 @@ describe("describeOp", () => {
     expect(text).toContain("topic | Pricing");
   });
 
-  test("an e-mail trigger says on or off and who may send", () => {
-    expect(lineText("routineEmailTrigger", { routineId: "r1", enabled: true, allowedSenders: ["a@x.com", "*@y.com"] })).toContain(
-      "Who may send | a@x.com, *@y.com",
-    );
-    expect(lineText("routineEmailTrigger", { routineId: "r1", enabled: false })).toContain("E-mail trigger | Off");
-    expect(lineText("routineEmailTrigger", { routineId: "r1", enabled: true })).toContain("Who may send | Kept as they are");
-    expect(lineText("routineEmailTrigger", { routineId: "r1", enabled: true, allowedSenders: [] })).toContain(
-      "Who may send | Anyone",
-    );
+  describe("an e-mail trigger says on or off and who may send afterwards", () => {
+    const email = (input: Record<string, unknown>, names = {}) => describeOp("routineEmailTrigger", { routineId: "r1", ...input }, t, names);
+    const senders = (op: ReturnType<typeof describeOp>) => op.lines.find((l) => l.id === "allowedSenders")?.value;
+    const OPEN = "Anyone who knows the trigger's address can start this routine.";
+
+    test("a given list", () => {
+      const op = email({ enabled: true, allowedSenders: ["a@x.com", "*@y.com"] });
+      expect(senders(op)).toBe("a@x.com, *@y.com");
+      expect(op.warnings).toEqual([]);
+    });
+
+    test("off", () => {
+      expect(email({ enabled: false }, { emailTrigger: { status: "none" } }).lines[0]).toMatchObject({ label: "E-mail trigger", value: "Off" });
+    });
+
+    test("senders left out, with an existing list: that list", () => {
+      const op = email({ enabled: true }, { emailTrigger: { status: "found", senders: ["boss@x.com"] } });
+      expect(senders(op)).toBe("boss@x.com");
+      expect(op.warnings).toEqual([]);
+    });
+
+    test("senders left out, no trigger yet: anyone, with the warning", () => {
+      const op = email({ enabled: true }, { emailTrigger: { status: "none" } });
+      expect(senders(op)).toBe("Anyone (this trigger is new)");
+      expect(op.warnings).toEqual([OPEN]);
+    });
+
+    test("an explicit empty list: anyone, with the warning", () => {
+      const op = email({ enabled: true, allowedSenders: [] });
+      expect(senders(op)).toBe("Anyone");
+      expect(op.warnings).toEqual([OPEN]);
+    });
+
+    test("open to anyone but switched off: no warning", () => {
+      expect(email({ enabled: false, allowedSenders: [] }).warnings).toEqual([]);
+      expect(email({ enabled: false }, { emailTrigger: { status: "none" } }).warnings).toEqual([]);
+    });
+
+    test("while the trigger loads, and when it cannot be read", () => {
+      expect(senders(email({ enabled: true }))).toBe("Loading the current senders…");
+      expect(senders(email({ enabled: true }, { emailTrigger: { status: "loading" } }))).toBe("Loading the current senders…");
+      const failed = email({ enabled: true }, { emailTrigger: { status: "failed" } });
+      expect(senders(failed)).toBe("The current senders couldn't be loaded.");
+      expect(failed.warnings).toEqual([]);
+    });
+
+    test("an empty sender entry is shown raw", () => {
+      const op = email({ enabled: true, allowedSenders: ["a@x.com", ""] });
+      expect(op.lines.find((l) => l.label === "Who may send")).toBeUndefined();
+      expect(op.lines).toContainEqual({ id: "allowedSenders", label: "allowedSenders", value: '["a@x.com",""]' });
+    });
+  });
+
+  test("a known key with an unexpected type is shown raw", () => {
+    const save = describeOp("routineSave", { name: 42, agentId: "a1", steps: ["x"], queue: ["q1"] }, t);
+    expect(save.lines).toContainEqual({ id: "name", label: "name", value: "42" });
+    expect(save.lines).toContainEqual({ id: "queue", label: "queue", value: '["q1"]' });
+    expect(save.lines.filter((l) => l.id === "name")).toHaveLength(1);
+    const schedule = describeOp("routineSchedule", { routineId: "r1", remove: "yes" }, t);
+    expect(schedule.lines).toContainEqual({ id: "remove", label: "remove", value: "yes" });
+  });
+
+  test("a test case that is not an object is shown raw", () => {
+    const op = describeOp("evalSetSave", { name: "S", cases: ["just a question"] }, t);
+    expect(op.lines).toContainEqual({ id: "cases.0", label: "cases.0", value: "just a question" });
   });
 
   test("an unknown input key becomes a raw line", () => {

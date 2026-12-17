@@ -6,6 +6,7 @@
  * no React, no fetch.
  */
 import { cronWordsKey } from "@/components/sidekick/cron-wording";
+import type { EmailTriggerRef, OpRefIds, OpRefNames } from "@/components/sidekick/use-op-refs";
 import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
 import type {
   SidekickCaseState,
@@ -45,17 +46,22 @@ export const isScheduleRead = (kind: OpKind, input: unknown): boolean => {
   return typeof i.cron !== "string" && i.remove !== true;
 };
 
-/** The ids a call refers to, for the name lookups (use-op-refs.ts). */
-export const opRefIds = (kind: OpKind, input: unknown): { agentId?: string; evalSetId?: string; routineId?: string } => {
+/** What the name lookups need (use-op-refs.ts). */
+export const opRefIds = (kind: OpKind, input: unknown): OpRefIds => {
   const i = isRecord(input) ? input : {};
   const id = (v: unknown) => (typeof v === "string" && v ? v : undefined);
   switch (kind) {
     case "evalSetSave":
       return { evalSetId: id(i.evalSetId) };
     case "evalRun":
-      return { agentId: id(i.agentId), evalSetId: id(i.evalSetId) };
+      // The set's cases: how many run, and the names of selected ones.
+      return { agentId: id(i.agentId), evalSetId: id(i.evalSetId), casesOfSet: id(i.evalSetId) };
     case "routineSave":
       return { agentId: id(i.agentId), routineId: id(i.routineId) };
+    case "routineEmailTrigger":
+      // Without senders the call keeps the trigger's current ones (or a new
+      // trigger's empty list): the card must say which.
+      return { routineId: id(i.routineId), ...(i.allowedSenders === undefined ? { triggerOf: id(i.routineId) } : {}) };
     default:
       return { routineId: id(i.routineId) };
   }
@@ -78,84 +84,110 @@ export type OpLine = {
 
 export type OpDescription = { title: string; lines: OpLine[]; warnings: string[] };
 
-/** Display names for the ids in the call; a missing one shows as the id. */
-export type OpNames = { agent?: string; evalSet?: string; routine?: string };
+/** What the lookups resolved; a missing name shows as the id. */
+export type OpNames = OpRefNames;
 
 /** The pass mark the backend uses when the call gives none. */
 export const DEFAULT_PASS_THRESHOLD = 70;
 
+type Check = (v: unknown) => boolean;
+const isStr: Check = (v) => typeof v === "string";
+const isBool: Check = (v) => typeof v === "boolean";
+const isNum: Check = (v) => typeof v === "number" && Number.isFinite(v);
+const isStrList: Check = (v) => strList(v) !== null;
+/** Sender entries: addresses or *@domain globs; an empty entry is shown raw. */
+const isSenderList: Check = (v) => !!strList(v)?.every((s) => s.trim() !== "");
+
+/** The input keys each tool knows, with the type it expects. Any other key, or a known key of another type, is a raw line. */
+const KNOWN: Record<OpKind, Record<string, Check>> = {
+  evalSetSave: { evalSetId: isStr, name: isStr, description: isStr, cases: Array.isArray },
+  evalRun: { evalSetId: isStr, agentId: isStr, evalRunId: isStr, caseIds: isStrList, passThreshold: isNum, judgePrompt: isStr, name: isStr },
+  routineSave: { routineId: isStr, name: isStr, description: isStr, agentId: isStr, steps: isStrList, queue: isStr, autoApproveTools: isBool },
+  routineSchedule: { routineId: isStr, cron: isStr, remove: isBool },
+  routineRun: { routineId: isStr, variables: isRecord },
+  routineEmailTrigger: { routineId: isStr, enabled: isBool, allowedSenders: isSenderList },
+};
+const CASE_KEYS: Record<string, Check> = { id: isStr, name: isStr, question: isStr, expected: isStr, description: isStr };
+
 /**
  * What the approval card says for each tool: a title, one line per setting,
- * then a raw line for every key the card does not know (nothing is approved
- * unseen), and the warnings the spec asks for.
+ * then a raw line for every key the card does not know or whose value has
+ * an unexpected type (nothing is approved unseen), and the warnings.
  */
 export function describeOp(kind: OpKind, input: unknown, t: Translator, names: OpNames = {}): OpDescription {
   const i = isRecord(input) ? input : {};
   const lines: OpLine[] = [];
   const warnings: string[] = [];
-  const covered = new Set<string>();
-  const cover = (...keys: string[]) => keys.forEach((k) => covered.add(k));
+  const known = KNOWN[kind];
+  /** The value when it has the expected type, else undefined (it is then a raw line). */
+  const ok = (key: string): unknown => (i[key] !== undefined && known[key]?.(i[key]) ? i[key] : undefined);
+  const text = (key: string): string => (typeof ok(key) === "string" ? (ok(key) as string) : "");
   const push = (line: OpLine) => lines.push(line);
-  const text = (key: string) => (typeof i[key] === "string" ? (i[key] as string) : "");
   const routineName = names.routine || text("routineId");
   const agentName = names.agent || text("agentId");
   let title = "";
 
   switch (kind) {
     case "evalSetSave": {
-      cover("evalSetId", "name", "description", "cases");
       const updating = !!text("evalSetId");
       title = t(updating ? "op.evalSet.updateTitle" : "op.evalSet.createTitle", { name: text("name") });
       if (updating) push({ id: "evalSetId", label: t("op.evalSet.set"), value: names.evalSet || text("evalSetId") });
-      push({ id: "name", label: t("op.name"), value: text("name") });
-      if (typeof i.description === "string") push({ id: "description", label: t("op.descriptionLabel"), value: i.description, long: true });
-      const cases = Array.isArray(i.cases) ? i.cases : [];
+      if (ok("name") !== undefined) push({ id: "name", label: t("op.name"), value: text("name") });
+      if (ok("description") !== undefined) push({ id: "description", label: t("op.descriptionLabel"), value: text("description"), long: true });
+      const cases = (ok("cases") as unknown[] | undefined) ?? [];
       cases.forEach((raw, index) => {
-        const c = isRecord(raw) ? raw : {};
-        const parts = [
-          t("op.evalSet.question", { text: str(c.question) }),
-          t("op.evalSet.expected", { text: str(c.expected) }),
-        ];
-        if (typeof c.description === "string" && c.description) parts.push(t("op.evalSet.caseDescription", { text: c.description }));
-        if (typeof c.id === "string" && c.id) parts.push(t("op.evalSet.existingCase"));
+        if (!isRecord(raw)) {
+          push(raw_(`cases.${index}`, raw));
+          return;
+        }
+        const field = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : "");
+        const parts = [t("op.evalSet.question", { text: field("question") }), t("op.evalSet.expected", { text: field("expected") })];
+        if (field("description")) parts.push(t("op.evalSet.caseDescription", { text: field("description") }));
+        if (field("id")) parts.push(t("op.evalSet.existingCase"));
         push({
           id: `cases.${index}`,
-          label: t("op.evalSet.case", { number: index + 1, name: str(c.name) }),
+          label: t("op.evalSet.case", { number: index + 1, name: field("name") }),
           value: parts.join("\n"),
           long: true,
         });
-        for (const [key, value] of Object.entries(c)) {
-          if (value !== undefined && !["id", "name", "question", "expected", "description"].includes(key)) {
-            push(raw_(`cases.${index}.${key}`, value));
-          }
+        for (const [key, value] of Object.entries(raw)) {
+          if (value !== undefined && !CASE_KEYS[key]?.(value)) push(raw_(`cases.${index}.${key}`, value));
         }
       });
-      if (i.cases !== undefined && !Array.isArray(i.cases)) push(raw_("cases", i.cases));
       break;
     }
 
     case "evalRun": {
-      cover("evalSetId", "agentId", "caseIds", "passThreshold", "judgePrompt", "name", "evalRunId");
       const setName = names.evalSet || text("evalSetId");
       title = t("op.evalRun.title", { set: setName, agent: agentName });
-      push({ id: "agentId", label: t("op.agent"), value: agentName });
-      push({ id: "evalSetId", label: t("op.evalSet.set"), value: setName });
-      const caseIds = strList(i.caseIds);
-      push({
-        id: "caseIds",
-        label: t("op.evalRun.cases"),
-        value: caseIds && caseIds.length ? t("op.evalRun.someCases", { count: caseIds.length }) : t("op.evalRun.allCases"),
-      });
-      if (i.caseIds !== undefined && !caseIds) push(raw_("caseIds", i.caseIds));
-      push({
-        id: "passThreshold",
-        label: t("op.evalRun.passMark"),
-        value:
-          typeof i.passThreshold === "number"
-            ? t("op.evalRun.passMarkValue", { value: i.passThreshold })
-            : t("op.evalRun.passMarkDefault", { value: DEFAULT_PASS_THRESHOLD }),
-      });
-      if (i.passThreshold !== undefined && typeof i.passThreshold !== "number") push(raw_("passThreshold", i.passThreshold));
+      if (ok("agentId") !== undefined) push({ id: "agentId", label: t("op.agent"), value: agentName });
+      if (ok("evalSetId") !== undefined) push({ id: "evalSetId", label: t("op.evalSet.set"), value: setName });
+      const caseIds = (ok("caseIds") as string[] | undefined) ?? [];
+      if (ok("caseIds") !== undefined || i.caseIds === undefined) {
+        push({
+          id: "caseIds",
+          label: t("op.evalRun.cases"),
+          // Missing or empty means every case in the set.
+          value: caseIds.length
+            ? t("op.evalRun.someCases", {
+                count: caseIds.length,
+                list: caseIds.map((id) => names.caseNames?.get(id) || id).join(", "),
+              })
+            : names.caseCount !== undefined
+              ? t("op.evalRun.allCasesCount", { count: names.caseCount })
+              : t("op.evalRun.allCases"),
+        });
+      }
+      if (ok("passThreshold") !== undefined || i.passThreshold === undefined) {
+        push({
+          id: "passThreshold",
+          label: t("op.evalRun.passMark"),
+          value:
+            typeof ok("passThreshold") === "number"
+              ? t("op.evalRun.passMarkValue", { value: ok("passThreshold") as number })
+              : t("op.evalRun.passMarkDefault", { value: DEFAULT_PASS_THRESHOLD }),
+        });
+      }
       if (text("name")) push({ id: "name", label: t("op.name"), value: text("name") });
       if (text("evalRunId")) push({ id: "evalRunId", label: t("op.evalRun.savedRun"), value: t("op.evalRun.savedRunValue", { id: text("evalRunId") }) });
       if (text("judgePrompt")) push({ id: "judgePrompt", label: t("op.evalRun.judgePrompt"), value: text("judgePrompt"), long: true });
@@ -164,49 +196,51 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
     }
 
     case "routineSave": {
-      cover("routineId", "name", "description", "agentId", "steps", "queue", "autoApproveTools");
       const updating = !!text("routineId");
       title = t(updating ? "op.routine.updateTitle" : "op.routine.createTitle", { name: text("name") });
       if (updating) push({ id: "routineId", label: t("op.routine.routine"), value: routineName });
-      push({ id: "name", label: t("op.name"), value: text("name") });
-      if (typeof i.description === "string") push({ id: "description", label: t("op.descriptionLabel"), value: i.description, long: true });
-      push({ id: "agentId", label: t("op.agent"), value: agentName });
-      const steps = strList(i.steps);
-      steps?.forEach((step, index) =>
+      if (ok("name") !== undefined) push({ id: "name", label: t("op.name"), value: text("name") });
+      if (ok("description") !== undefined) push({ id: "description", label: t("op.descriptionLabel"), value: text("description"), long: true });
+      if (ok("agentId") !== undefined) push({ id: "agentId", label: t("op.agent"), value: agentName });
+      ((ok("steps") as string[] | undefined) ?? []).forEach((step, index) =>
         push({ id: `steps.${index}`, label: t("op.routine.step", { number: index + 1 }), value: step, long: true }),
       );
-      if (i.steps !== undefined && !steps) push(raw_("steps", i.steps));
-      push({
-        id: "queue",
-        label: t("op.routine.queue"),
-        value: text("queue") || t(updating ? "op.kept" : "op.routine.queueAuto"),
-      });
-      const auto = i.autoApproveTools;
-      push({
-        id: "autoApproveTools",
-        label: t("op.routine.autoApprove"),
-        value:
-          auto === true
-            ? t("op.routine.autoApproveYes")
-            : auto === false || !updating
-              ? t("op.routine.autoApproveNo")
-              : t("op.kept"),
-      });
-      if (auto !== undefined && typeof auto !== "boolean") push(raw_("autoApproveTools", auto));
+      if (ok("queue") !== undefined || i.queue === undefined) {
+        push({
+          id: "queue",
+          label: t("op.routine.queue"),
+          // An update leaves an omitted queue alone; a create picks the only one.
+          value: text("queue") || t(updating ? "op.kept" : "op.routine.queueAuto"),
+        });
+      }
+      const auto = ok("autoApproveTools");
+      if (auto !== undefined || i.autoApproveTools === undefined) {
+        push({
+          id: "autoApproveTools",
+          label: t("op.routine.autoApprove"),
+          value:
+            auto === true
+              ? t("op.routine.autoApproveYes")
+              : auto === false || !updating
+                ? t("op.routine.autoApproveNo")
+                : t("op.kept"),
+        });
+      }
       if (auto === true) warnings.push(t("op.routine.warnAutoApprove"));
       break;
     }
 
     case "routineSchedule": {
-      cover("routineId", "remove");
-      if (i.remove === true) {
+      const cron = ok("cron") as string | undefined;
+      if (ok("remove") === true) {
         title = t("op.schedule.removeTitle", { name: routineName });
         push({ id: "remove", label: t("op.schedule.schedule"), value: t("op.schedule.remove") });
-      } else if (typeof i.cron === "string") {
-        cover("cron");
+        // A cron sent with remove is not what happens: shown raw.
+        if (cron !== undefined) push(raw_("cron", cron));
+      } else if (cron !== undefined) {
         title = t("op.schedule.setTitle", { name: routineName });
-        push({ id: "cron", label: t("op.schedule.schedule"), value: i.cron });
-        const words = cronWordsKey(i.cron);
+        push({ id: "cron", label: t("op.schedule.schedule"), value: cron });
+        const words = cronWordsKey(cron);
         if (words) push({ id: "cron.words", label: t("op.schedule.inWords"), value: t(words) });
         push({ id: "timezone", label: t("op.schedule.timezone"), value: t("op.schedule.serverTime") });
         push({ id: "runsAs", label: t("op.runsAs"), value: t("op.you") });
@@ -217,45 +251,72 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
     }
 
     case "routineRun": {
-      cover("routineId", "variables");
       title = t("op.run.title", { name: routineName });
       push({ id: "when", label: t("op.run.when"), value: t("op.run.now") });
       push({ id: "runsAs", label: t("op.runsAs"), value: t("op.you") });
-      if (isRecord(i.variables) && Object.keys(i.variables).length) {
-        for (const [key, value] of Object.entries(i.variables)) {
+      const variables = ok("variables") as Record<string, unknown> | undefined;
+      if (variables && Object.keys(variables).length) {
+        for (const [key, value] of Object.entries(variables)) {
           const { text: shown, full } = rawValue(value);
           push({ id: `variables.${key}`, label: key, value: shown, ...(full !== undefined ? { full } : {}) });
         }
-      } else if (i.variables === undefined || isRecord(i.variables)) {
+      } else if (variables || i.variables === undefined) {
         push({ id: "variables", label: t("op.run.variables"), value: t("op.run.noVariables") });
-      } else {
-        push(raw_("variables", i.variables));
       }
       break;
     }
 
     case "routineEmailTrigger": {
-      cover("routineId", "enabled", "allowedSenders");
-      const enabled = i.enabled === true;
+      const enabled = ok("enabled") === true;
       title = t(enabled ? "op.email.onTitle" : "op.email.offTitle", { name: routineName });
-      push({ id: "enabled", label: t("op.email.trigger"), value: t(enabled ? "change.on" : "change.off") });
-      if (i.enabled !== undefined && typeof i.enabled !== "boolean") push(raw_("enabled", i.enabled));
-      const senders = strList(i.allowedSenders);
-      push({
-        id: "allowedSenders",
-        label: t("op.email.senders"),
-        value: senders ? (senders.length ? senders.join(", ") : t("op.email.anyone")) : t("op.email.sendersKept"),
-      });
-      if (i.allowedSenders !== undefined && !senders) push(raw_("allowedSenders", i.allowedSenders));
+      if (ok("enabled") !== undefined || i.enabled === undefined) {
+        push({ id: "enabled", label: t("op.email.trigger"), value: t(enabled ? "change.on" : "change.off") });
+      }
+      const outcome = senderOutcome(i.allowedSenders, ok("allowedSenders") as string[] | undefined, names.emailTrigger);
+      if (outcome) {
+        push({
+          id: "allowedSenders",
+          label: t("op.email.senders"),
+          value:
+            outcome.kind === "list"
+              ? outcome.senders.join(", ")
+              : outcome.kind === "anyone"
+                ? t(outcome.isNew ? "op.email.anyoneNew" : "op.email.anyone")
+                : t(outcome.kind === "loading" ? "op.email.sendersLoading" : "op.email.sendersFailed"),
+        });
+        if (enabled && outcome.kind === "anyone") warnings.push(t("op.email.warnOpen"));
+      }
       break;
     }
   }
 
   // Everything no line above speaks for: raw key, raw value.
   for (const [key, value] of Object.entries(i)) {
-    if (value !== undefined && !covered.has(key)) push(raw_(key, value));
+    if (value !== undefined && !known[key]?.(value)) push(raw_(key, value));
   }
   return { title, lines, warnings };
+}
+
+type SenderOutcome =
+  | { kind: "list"; senders: string[] }
+  | { kind: "anyone"; isNew: boolean }
+  | { kind: "loading" }
+  | { kind: "failed" };
+
+/**
+ * Who may send after the call: the given list (empty = anyone); or, when the
+ * call leaves senders out, the trigger's current list, and a new trigger's
+ * empty list (anyone). Null when the given value is malformed (a raw line).
+ */
+function senderOutcome(given: unknown, valid: string[] | undefined, current: EmailTriggerRef | undefined): SenderOutcome | null {
+  if (given !== undefined) {
+    if (!valid) return null;
+    return valid.length ? { kind: "list", senders: valid } : { kind: "anyone", isNew: false };
+  }
+  if (!current || current.status === "loading") return { kind: "loading" };
+  if (current.status === "failed") return { kind: "failed" };
+  if (current.status === "none") return { kind: "anyone", isNew: true };
+  return current.senders.length ? { kind: "list", senders: current.senders } : { kind: "anyone", isNew: false };
 }
 
 function raw_(id: string, value: unknown): OpLine {
