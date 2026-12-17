@@ -81,32 +81,9 @@ const failureKey = (outcome: SecretOutcome | { kind: "no_session" } | null): str
 
 export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }: SidekickSecretCardProps) {
   const t = useTranslations("sidekick");
-  const tChat = useTranslations("chat");
   const config = React.useContext(ConfigContext);
-  const user = React.useContext(UserContext)?.user;
-
-  const input = React.useMemo(() => readSecretInput(part), [part]);
-  const pending = part.state === "approval-requested";
-  const canReadVariables = !!user && can(user, { area: "variables", level: "read" });
-  const offerExisting = input.existingVariableOk && canReadVariables;
-
-  // The typed key: local state only (see the header).
-  const [value, setValue] = React.useState("");
-  const [name, setName] = React.useState(input.suggestedName);
-  const [provider, setProvider] = React.useState<string>(input.providerChoices[0] ?? "");
-  const [useExisting, setUseExisting] = React.useState(false);
-  const [existingName, setExistingName] = React.useState("");
-  const [busy, setBusy] = React.useState(false);
-  const [confirmReplace, setConfirmReplace] = React.useState(false);
-  const [failure, setFailure] = React.useState<SecretOutcome | { kind: "no_session" } | null>(null);
+  // Set once the backend stored the key, while the approval is on its way.
   const [saved, setSaved] = React.useState(false);
-  const submitting = React.useRef(false);
-
-  const { data: variableData } = useQuery<{ variablesPagination?: { items?: Array<{ id: string; name: string }> } }>(
-    GET_VARIABLES_LITE,
-    { variables: { page: 1, limit: 100 }, skip: !(pending && offerExisting && useExisting) },
-  );
-  const variables = variableData?.variablesPagination?.items ?? [];
 
   const toolName = SIDEKICK_TOOL_NAMES.requestSecret;
   const workingKey = sidekickWorkingLabelKey(toolName);
@@ -114,7 +91,6 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
 
   const output = React.useMemo(() => readSecretOutput(part), [part]);
   const preliminary = part.state === "output-available" && (part as { preliminary?: boolean }).preliminary === true;
-  const approvalId = (part as { approval?: { id?: string } }).approval?.id;
 
   if (part.state === "input-streaming") return <StatusLine icon="spinner" text={t("secret.preparing")} />;
 
@@ -144,11 +120,9 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
       />
     );
   }
-  if (!pending) return <StatusLine icon="spinner" text={working} />;
+  if (part.state !== "approval-requested") return <StatusLine icon="spinner" text={working} />;
 
-  // --- awaiting approval -------------------------------------------------------
   if (saved) {
-    // The key is stored; the approval is on its way and the tool finishes next.
     return (
       <div role="status" className="my-2 flex items-center gap-2 rounded-lg border border-border px-4 py-3 text-sm">
         <KeyRound aria-hidden="true" className="size-4 text-muted-foreground" />
@@ -164,15 +138,68 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
     return <StatusLine icon="denied" text={t("secret.badOrigin")} />;
   }
 
+  // The form mounts only now, with the complete input, and unmounts (taking
+  // the typed key with it) once the approval lands.
+  return (
+    <SecretForm
+      part={part}
+      url={url}
+      sessionId={sessionId}
+      addToolApprovalResponse={addToolApprovalResponse}
+      onSaved={() => setSaved(true)}
+    />
+  );
+}
+
+function SecretForm({
+  part,
+  url,
+  sessionId,
+  addToolApprovalResponse,
+  onSaved,
+}: SidekickSecretCardProps & { url: string; onSaved: () => void }) {
+  const t = useTranslations("sidekick");
+  const tChat = useTranslations("chat");
+  const user = React.useContext(UserContext)?.user;
+
+  const input = React.useMemo(() => readSecretInput(part), [part]);
+  const canWrite = !!user && can(user, { area: "variables", level: "write" });
+  const canReadVariables = !!user && can(user, { area: "variables", level: "read" });
+  const offerExisting = input.existingVariableOk && canReadVariables;
+
+  // The typed key: local state only (see the header).
+  const [value, setValue] = React.useState("");
+  const [name, setName] = React.useState(input.suggestedName);
+  const [provider, setProvider] = React.useState<string>(input.providerChoices[0] ?? "");
+  const [useExisting, setUseExisting] = React.useState(!canWrite && offerExisting);
+  const [existingName, setExistingName] = React.useState("");
+  const [busy, setBusy] = React.useState(false);
+  const [confirmReplace, setConfirmReplace] = React.useState(false);
+  const [failure, setFailure] = React.useState<SecretOutcome | { kind: "no_session" } | null>(null);
+  const [expired, setExpired] = React.useState(false);
+  const submitting = React.useRef(false);
+  const denied = React.useRef(false);
+
+  const { data: variableData } = useQuery<{ variablesPagination?: { items?: Array<{ id: string; name: string }> } }>(
+    GET_VARIABLES_LITE,
+    { variables: { page: 1, limit: 100 }, skip: !(offerExisting && useExisting) },
+  );
+  const variables = variableData?.variablesPagination?.items ?? [];
+  const approvalId = (part as { approval?: { id?: string } }).approval?.id;
+
   const effectiveName = useExisting ? existingName : name;
   const nameValid = useExisting ? existingName !== "" : isValidVariableName(name);
   const hasValue = useExisting ? existingName !== "" : value !== "";
-  const expired = failure?.kind === "not_pending";
-  const canSave = !!approvalId && nameValid && hasValue && !busy && !expired;
+  const mayStore = canWrite || useExisting;
+  const canSave = !!approvalId && mayStore && nameValid && hasValue && !busy && !expired;
   const failureText = failureKey(failure);
 
   const post = async (replace: boolean) => {
-    if (!canSave || submitting.current) return;
+    if (!canSave || submitting.current || denied.current) return;
+    if (!sessionId) {
+      setFailure({ kind: "failed" });
+      return;
+    }
     submitting.current = true;
     setBusy(true);
     setFailure(null);
@@ -198,11 +225,14 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
       const answer = mapSecretResponse(response.status, await response.json().catch(() => null));
       if (answer.kind === "stored") {
         setValue("");
-        setSaved(true);
+        onSaved();
         // Only the id: the run route logs its request body.
-        addToolApprovalResponse({ id: approvalId, approved: true });
+        if (!denied.current) addToolApprovalResponse({ id: approvalId, approved: true });
       } else if (answer.kind === "exists") {
         setConfirmReplace(true);
+      } else if (answer.kind === "not_pending") {
+        setValue("");
+        setExpired(true);
       } else {
         setFailure(answer);
       }
@@ -216,9 +246,13 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
   };
 
   const deny = () => {
+    if (submitting.current) return;
+    denied.current = true;
     setValue("");
     if (approvalId) addToolApprovalResponse({ id: approvalId, approved: false });
   };
+
+  const showInputs = !expired && mayStore;
 
   return (
     <Card className="mt-3 border-border bg-card">
@@ -231,7 +265,18 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
       <CardContent className="space-y-3">
         {input.purpose && <TextBlock caption={t("secret.purposeLabel")} text={input.purpose} />}
 
-        {input.providerChoices.length > 0 && (
+        {expired && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("secret.expired")}
+          </p>
+        )}
+        {!expired && !canWrite && (
+          <p role="alert" className="text-sm text-destructive">
+            {t("secret.noAccess")}
+          </p>
+        )}
+
+        {showInputs && input.providerChoices.length > 0 && (
           <div className="space-y-1.5">
             <Label htmlFor={`secret-provider-${part.toolCallId}`}>{t("secret.providerLabel")}</Label>
             <select
@@ -249,11 +294,12 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
           </div>
         )}
 
-        {offerExisting && (
+        {!expired && offerExisting && (
           <div className="flex items-center gap-2">
             <Switch
               id={`secret-existing-${part.toolCallId}`}
               checked={useExisting}
+              disabled={!canWrite}
               onCheckedChange={(checked) => {
                 setUseExisting(checked);
                 setConfirmReplace(false);
@@ -264,7 +310,7 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
           </div>
         )}
 
-        {useExisting ? (
+        {showInputs && useExisting && (
           <div className="space-y-1.5">
             <Label htmlFor={`secret-stored-${part.toolCallId}`}>{t("secret.existingLabel")}</Label>
             <select
@@ -284,7 +330,9 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
               ))}
             </select>
           </div>
-        ) : (
+        )}
+
+        {showInputs && !useExisting && (
           <>
             <div className="space-y-1.5">
               <Label htmlFor={`secret-name-${part.toolCallId}`}>{t("secret.nameLabel")}</Label>
@@ -307,7 +355,12 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
               <Input
                 id={`secret-value-${part.toolCallId}`}
                 type="password"
-                autoComplete="off"
+                // Chrome ignores "off" on password fields; these keep the
+                // key out of every password manager.
+                autoComplete="new-password"
+                data-1p-ignore
+                data-lpignore="true"
+                data-form-type="other"
                 spellCheck={false}
                 value={value}
                 onChange={(event) => setValue(event.target.value)}
@@ -317,7 +370,7 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
           </>
         )}
 
-        {confirmReplace && (
+        {confirmReplace && !expired && (
           <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-warning/40 px-3 py-2">
             <p className="text-sm">{t("secret.replaceQuestion")}</p>
             <div className="flex gap-2">
@@ -331,19 +384,22 @@ export function SidekickSecretCard({ part, sessionId, addToolApprovalResponse }:
           </div>
         )}
 
-        {failureText && (
+        {failureText && !expired && (
           <p role="alert" className="text-sm text-destructive">
             {t(failureText)}
           </p>
         )}
 
         <div className="flex flex-col gap-2 sm:flex-row">
-          <Button className="h-11 sm:h-9 sm:flex-1" disabled={!canSave} aria-busy={busy || undefined} onClick={() => void post(false)}>
-            {busy ? t("secret.saving") : t("secret.save")}
-          </Button>
+          {showInputs && (
+            <Button className="h-11 sm:h-9 sm:flex-1" disabled={!canSave} aria-busy={busy || undefined} onClick={() => void post(false)}>
+              {busy ? t("secret.saving") : t("secret.save")}
+            </Button>
+          )}
           <Button
             variant="outline"
             className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1"
+            disabled={busy}
             onClick={deny}
           >
             {tChat("approval.deny")}

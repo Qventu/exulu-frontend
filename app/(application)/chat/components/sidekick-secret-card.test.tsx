@@ -57,10 +57,11 @@ const part = (input: Record<string, unknown> = {}, extra: Record<string, unknown
 const answer = (status: number, body: unknown) => ({ status, ok: status < 400, json: async () => body });
 const fetchMock = vi.fn();
 
-const renderCard = (p = part(), respond = vi.fn(), tree: { backend?: string; user?: unknown } = {}) => {
+const renderCard = (p = part(), respond = vi.fn(), tree: { backend?: string; user?: unknown; sessionId?: string } = {}) => {
+  const { sessionId = "sess-1", ...rest } = tree;
   render(
-    <Tree {...tree}>
-      <SidekickSecretCard part={p} sessionId="sess-1" addToolApprovalResponse={respond} />
+    <Tree {...rest}>
+      <SidekickSecretCard part={p} sessionId={sessionId} addToolApprovalResponse={respond} />
     </Tree>,
   );
   return respond;
@@ -102,7 +103,10 @@ describe("SidekickSecretCard: saving", () => {
   test("the password input is a password field the browser may not remember", () => {
     renderCard();
     expect(keyInput().type).toBe("password");
-    expect(keyInput().autocomplete).toBe("off");
+    expect(keyInput().autocomplete).toBe("new-password");
+    expect(keyInput().getAttribute("data-1p-ignore")).not.toBeNull();
+    expect(keyInput().getAttribute("data-lpignore")).toBe("true");
+    expect(keyInput().getAttribute("data-form-type")).toBe("other");
   });
 
   test("the password input is empty after a successful save, and the value is not in localStorage", async () => {
@@ -231,7 +235,7 @@ describe("SidekickSecretCard: deny, origin, states", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  test("a backend URL of another origin blocks the form", () => {
+  test("an invalid backend address blocks the form", () => {
     renderCard(part(), vi.fn(), { backend: "not a url" });
     expect(screen.getByText("The key cannot be sent to this address.")).toBeTruthy();
     expect(screen.queryByLabelText("Key")).toBeNull();
@@ -272,5 +276,81 @@ describe("SidekickSecretCard: deny, origin, states", () => {
   test("an approved, running call shows the working line", () => {
     renderCard(part({}, { state: "approval-responded", approval: { id: "ap-1", approved: true } }));
     expect(screen.getByText("Asking for a key…")).toBeTruthy();
+  });
+});
+
+describe("SidekickSecretCard: review fixes", () => {
+  test("a card that mounted while streaming shows the full name and posts the shown provider", async () => {
+    fetchMock.mockResolvedValue(answer(200, { ok: true, variable: "SEARCH_KEY" }));
+    const respond = vi.fn();
+    const view = (p: DynamicToolUIPart) => (
+      <Tree>
+        <SidekickSecretCard part={p} sessionId="sess-1" addToolApprovalResponse={respond} />
+      </Tree>
+    );
+    const { rerender } = render(view(part({ purpose: "Sea", suggested_name: "SEA", provider_choices: undefined }, { state: "input-streaming", approval: undefined })));
+    rerender(view(part()));
+    expect((screen.getByLabelText("Name of the key") as HTMLInputElement).value).toBe("SEARCH_KEY");
+    expect((screen.getByLabelText("Provider") as HTMLSelectElement).value).toBe("tavily");
+    type(keyInput(), "tvly-secret");
+    fireEvent.click(save());
+    await waitFor(() => expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true }));
+    expect(body()).toMatchObject({ name: "SEARCH_KEY", provider: "tavily" });
+  });
+
+  test("Deny is disabled while a save is in flight and a late 200 never approves after a deny", async () => {
+    let finish: (v: unknown) => void = () => {};
+    fetchMock.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    const respond = renderCard();
+    type(keyInput(), "tvly-secret");
+    fireEvent.click(save());
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const deny = screen.getByRole("button", { name: "Deny" }) as HTMLButtonElement;
+    expect(deny.disabled).toBe(true);
+    fireEvent.click(deny);
+    expect(respond).not.toHaveBeenCalled();
+    finish(answer(200, { ok: true, variable: "SEARCH_KEY" }));
+    await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
+    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true });
+  });
+
+  test("without the variables write right the key form is replaced by the no-access text, Deny stays", () => {
+    const respond = renderCard(part(), vi.fn(), { user: { id: 3, super_admin: false, role: { name: "r", variables: "read" } } });
+    expect(screen.getByText(/You cannot store keys on this instance/)).toBeTruthy();
+    expect(screen.queryByLabelText("Key")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: false });
+  });
+
+  test("a reader may still use a stored key when the tool allows it", async () => {
+    fetchMock.mockResolvedValue(answer(200, { ok: true, variable: "BRAVE_KEY" }));
+    const respond = renderCard(part({ existing_variable_ok: true }), vi.fn(), { user: { id: 3, super_admin: false, role: { name: "r", variables: "read" } } });
+    expect(screen.getByText(/You cannot store keys on this instance/)).toBeTruthy();
+    expect(screen.queryByLabelText("Key")).toBeNull();
+    expect((screen.getByRole("switch") as HTMLButtonElement).getAttribute("aria-checked")).toBe("true");
+    fireEvent.change(screen.getByLabelText("Stored key"), { target: { value: "BRAVE_KEY" } });
+    fireEvent.click(save());
+    await waitFor(() => expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true }));
+    expect(body().existing).toBe(true);
+  });
+
+  test("after not_pending the form stays disabled even when the name is edited; only Deny remains", async () => {
+    fetchMock.mockResolvedValue(answer(404, { ok: false, error: "not_pending" }));
+    renderCard();
+    type(keyInput(), "tvly-secret");
+    fireEvent.click(save());
+    await screen.findByText("This request has expired. Ask the Sidekick again.");
+    expect(screen.queryByLabelText("Key")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Save key" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Deny" })).toBeTruthy();
+  });
+
+  test("an empty session id is not posted", async () => {
+    const respond = renderCard(part(), vi.fn(), { sessionId: "" });
+    type(keyInput(), "tvly-secret");
+    fireEvent.click(save());
+    expect(await screen.findByText("The key could not be saved. Try again.")).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(respond).not.toHaveBeenCalled();
   });
 });
