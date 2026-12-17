@@ -37,6 +37,7 @@ import type { Agent } from "@/types/models/agent";
 
 import { ENABLE_SKILL_ON_AGENT } from "../queries";
 import { DECLINED_REASON, type RbacGrant, type RightsMode } from "./memory-card-data";
+import { ApprovalLine, RequestConnections, RequestOutcome, resolveSkillId, SkillFilesReview, useSkillRequestReview } from "./skill-request-review";
 import { agentSkillRefs, canEditAgent, encodeSkillDecision, skillProposalFromPart, skillResolvedState, type SkillDecision } from "./skill-card-data";
 
 export interface SkillCardProps {
@@ -53,8 +54,6 @@ export interface SkillCardProps {
 
 type Edits = { name: string; description: string; label: string; rights_mode: RightsMode; users: RbacGrant[]; roles: RbacGrant[]; teams: RbacGrant[]; enableOnAgent: boolean };
 
-const formatBytes = (n: number) => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`);
-
 export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hideEnableOnAgent = false }: SkillCardProps) {
   const t = useTranslations("chat");
   const { user } = React.useContext(UserContext);
@@ -64,6 +63,8 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
   const isUpdate = proposal?.kind === "update";
   const canEdit = !hideEnableOnAgent && canEditAgent(agent as any, user);
   const agentSkills = React.useMemo(() => agentSkillRefs(agent), [agent]);
+  const previousSkillId = React.useMemo(() => (isUpdate && proposal ? resolveSkillId(proposal.name, agentSkills) : null), [isUpdate, proposal, agentSkills]);
+  const { review, failed: reviewFailed } = useSkillRequestReview(proposal, previousSkillId, resolved.status === "pending");
 
   const [state, setState] = React.useState<Edits>(() => ({
     name: proposal?.name ?? "",
@@ -186,25 +187,9 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
             <Input id={`skill-label-${part.toolCallId}`} value={state.label} onChange={editText("label")} placeholder={t("skillAuthor.versionLabelPlaceholder")} />
           </div>
         )}
-        {(proposal.files.length > 0 || proposal.deletePaths.length > 0) && (
-          <div className="space-y-1.5">
-            <Label>{t("skillAuthor.files")}</Label>
-            <ul className="divide-y rounded-md border text-sm">
-              {proposal.files.map((f) => (
-                <li key={f.path} className="flex items-center justify-between gap-3 px-3 py-1.5">
-                  <code className="truncate">{f.path}</code>
-                  <span className="shrink-0 text-xs text-muted-foreground">{formatBytes(f.bytes)}</span>
-                </li>
-              ))}
-              {proposal.deletePaths.map((p) => (
-                <li key={`del-${p}`} className="flex items-center justify-between gap-3 px-3 py-1.5 text-muted-foreground">
-                  <code className="truncate line-through">{p}</code>
-                  <span className="shrink-0 text-xs">{t("skillAuthor.removed")}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
+        <SkillFilesReview proposal={proposal} skillId={previousSkillId} />
+        {review && <RequestConnections review={review} />}
+        {reviewFailed && <p role="status" className="rounded-md border border-destructive/40 px-3 py-2 text-sm">{t("skillAuthor.review.unavailable")}</p>}
         {!isUpdate && (
           <div className="space-y-1.5">
             <Label>{t("skillAuthor.whoCanSee")}</Label>
@@ -224,6 +209,7 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
             {isUpdate ? t("skillAuthor.reloadAfter", { agent: agent.name }) : t("skillAuthor.enableOnAgent", { agent: agent.name })}
           </label>
         )}
+        {review && <ApprovalLine approver={review.approver} />}
         <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
           <Button type="button" variant="outline" className="h-11 sm:h-9" onClick={() => decide(false)}>
             {t("skillAuthor.decline")}
@@ -274,6 +260,7 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
                   : undefined
           : undefined,
       )}
+      {resolved.requests && <RequestOutcome review={resolved.requests} />}
       <div className="flex flex-wrap gap-2">
         <Button asChild type="button" variant="outline" size="sm">
           <Link href={`/skills/${resolved.skillId}`}>

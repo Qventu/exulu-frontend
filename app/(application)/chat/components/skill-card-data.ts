@@ -34,7 +34,7 @@ export type SkillProposal = {
   /** create: the proposed name; update: the referenced skill (name or id). */
   name: string;
   description: string;
-  files: Array<{ path: string; bytes: number }>;
+  files: Array<{ path: string; bytes: number; content: string }>;
   deletePaths: string[];
   label: string;
 };
@@ -45,17 +45,63 @@ export function skillProposalFromPart(part: DynamicToolUIPart | Record<string, u
   if (!kind || !isRecord(input)) return null;
   const str = (k: string) => (typeof input[k] === "string" ? (input[k] as string) : "");
   const files = Array.isArray(input.files)
-    ? (input.files as unknown[]).filter(isRecord).map((f) => ({ path: String(f.path ?? ""), bytes: typeof f.content === "string" ? new TextEncoder().encode(f.content).length : 0 }))
+    ? (input.files as unknown[]).filter(isRecord).map((f) => {
+        const content = typeof f.content === "string" ? f.content : "";
+        return { path: String(f.path ?? ""), bytes: new TextEncoder().encode(content).length, content };
+      })
     : [];
   const deletePaths = Array.isArray(input.deletePaths) ? (input.deletePaths as unknown[]).filter((p): p is string => typeof p === "string") : [];
   return { kind, name: kind === "create" ? str("name") : str("skill"), description: str("description"), files, deletePaths, label: str("label") };
+}
+
+/**
+ * What the backend's skillRequestReview query returns (and what a save puts in
+ * the tool output as `requests`): per action the host, the key states and
+ * whether it is ready, plus what this person may approve and what still waits.
+ * Names and states only; a key value never travels here.
+ */
+export type RequestReview = {
+  actions: Array<{
+    action: string;
+    method: string;
+    host: string;
+    changesData: boolean;
+    hostApproved: boolean;
+    definitionApproved: boolean;
+    keys: Array<{ name: string; granted: boolean; stored: boolean }>;
+    ready: boolean;
+  }>;
+  approver: { hosts: boolean; keys: boolean };
+  waiting: { hosts: string[]; keys: string[] };
+};
+
+export type DiffLine = { kind: "same" | "add" | "remove"; text: string };
+
+/** A plain line diff (longest common subsequence). Past ~4M cells it falls back to remove-all, add-all. */
+export function lineDiff(before: string, after: string): DiffLine[] {
+  const a = before.split("\n");
+  const b = after.split("\n");
+  if (a.length * b.length > 4_000_000) return [...a.map((text) => ({ kind: "remove" as const, text })), ...b.map((text) => ({ kind: "add" as const, text }))];
+  const lcs: number[][] = Array.from({ length: a.length + 1 }, () => new Array<number>(b.length + 1).fill(0));
+  for (let i = a.length - 1; i >= 0; i--) for (let j = b.length - 1; j >= 0; j--) lcs[i][j] = a[i] === b[j] ? lcs[i + 1][j + 1] + 1 : Math.max(lcs[i + 1][j], lcs[i][j + 1]);
+  const out: DiffLine[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) out.push({ kind: "same", text: a[i++] }), j++;
+    else if (lcs[i + 1][j] >= lcs[i][j + 1]) out.push({ kind: "remove", text: a[i++] });
+    else out.push({ kind: "add", text: b[j++] });
+  }
+  while (i < a.length) out.push({ kind: "remove", text: a[i++] });
+  while (j < b.length) out.push({ kind: "add", text: b[j++] });
+  return out;
 }
 
 export type SkillResolvedState =
   | { status: "pending" }
   | { status: "working" }
   | { status: "declined" }
-  | { status: "created" | "updated"; skillId: string; name: string; version: number; rights_mode: RightsMode; enableOnAgent: boolean }
+  | { status: "created" | "updated"; skillId: string; name: string; version: number; rights_mode: RightsMode; enableOnAgent: boolean; requests?: RequestReview }
   | { status: "no_access"; skill: string }
   | { status: "error"; message: string };
 
@@ -81,6 +127,7 @@ export function skillResolvedState(part: DynamicToolUIPart | Record<string, unkn
         version: Number(output.version ?? 1),
         rights_mode: (output.rights_mode as RightsMode) ?? "private",
         enableOnAgent: output.enableOnAgent === true,
+        ...(isRecord(output.requests) ? { requests: output.requests as unknown as RequestReview } : {}),
       };
     case "skill_no_access":
       return { status: "no_access", skill: String(output.skill ?? "") };

@@ -786,3 +786,14 @@ export const ENABLE_SKILL_ON_AGENT = gql`
     }
   }
 `;
+
+/**
+ * What the person reviewing a skill will approve: per request action the host
+ * and each key's state. `actionsYaml` is the file not saved yet. Null when
+ * the skill has no request actions. Never carries a key value.
+ */
+export const SKILL_REQUEST_REVIEW = gql`
+  query SkillRequestReview($skillId: ID, $actionsYaml: String) {
+    skillRequestReview(skillId: $skillId, actionsYaml: $actionsYaml)
+  }
+`;

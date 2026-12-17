@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { agentSkillRefs, canEditAgent, encodeSkillDecision, isSkillToolPart, skillProposalFromPart, skillResolvedState } from "./skill-card-data";
+import { agentSkillRefs, canEditAgent, encodeSkillDecision, isSkillToolPart, lineDiff, skillProposalFromPart, skillResolvedState } from "./skill-card-data";
 
 describe("skillProposalFromPart", () => {
   it("reads a create proposal with file sizes", () => {
     const p = skillProposalFromPart({ type: "tool-skill_create", input: { name: "n", description: "d", files: [{ path: "SKILL.md", content: "abcd" }] } });
-    expect(p).toEqual({ kind: "create", name: "n", description: "d", files: [{ path: "SKILL.md", bytes: 4 }], deletePaths: [], label: "" });
+    expect(p).toEqual({ kind: "create", name: "n", description: "d", files: [{ path: "SKILL.md", bytes: 4, content: "abcd" }], deletePaths: [], label: "" });
   });
   it("reads an update proposal: the referenced skill, removals and label", () => {
     const p = skillProposalFromPart({ type: "tool-skill_update", input: { skill: "report", files: [], deletePaths: ["a.md", 3], label: "v2" } });
@@ -55,5 +55,34 @@ describe("agentSkillRefs / canEditAgent / encodeSkillDecision", () => {
   });
   it("encodes a decision as JSON the backend parser accepts", () => {
     expect(JSON.parse(encodeSkillDecision({ v: 1, kind: "create", name: "n", description: "d", rights_mode: "private", enableOnAgent: true }))).toMatchObject({ v: 1, kind: "create", rights_mode: "private" });
+  });
+});
+
+describe("lineDiff", () => {
+  it("marks removed and added lines and keeps the unchanged ones", () => {
+    expect(lineDiff("a\nb\nc", "a\nB\nc\nd")).toEqual([
+      { kind: "same", text: "a" },
+      { kind: "remove", text: "b" },
+      { kind: "add", text: "B" },
+      { kind: "same", text: "c" },
+      { kind: "add", text: "d" },
+    ]);
+  });
+
+  it("identical text has no changes", () => {
+    expect(lineDiff("x\ny", "x\ny").every((l) => l.kind === "same")).toBe(true);
+  });
+});
+
+describe("skillResolvedState requests", () => {
+  it("carries the review a save returned", () => {
+    const requests = { actions: [], approver: { hosts: false, keys: false }, waiting: { hosts: ["api.example.com"], keys: ["CRM_KEY"] } };
+    const s = skillResolvedState({ state: "output-available", output: { type: "skill_created", skillId: "s", name: "n", version: 1, requests } });
+    expect(s).toMatchObject({ status: "created", requests });
+  });
+
+  it("a skill without request actions has none", () => {
+    const s = skillResolvedState({ state: "output-available", output: { type: "skill_updated", skillId: "s", name: "n", version: 2 } });
+    expect((s as { requests?: unknown }).requests).toBeUndefined();
   });
 });
