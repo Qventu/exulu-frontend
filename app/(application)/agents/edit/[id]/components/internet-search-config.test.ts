@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 
-import { normalizeInternetSearchConfig, WEB_SEARCH_PROVIDERS } from "./internet-search-config";
+import { WEB_SEARCH_PROVIDERS } from "@/lib/web-search-providers";
+
+import { normalizeInternetSearchConfig } from "./internet-search-config";
 import type { ToolConfigEntry } from "./tool-config-fields";
 
 describe("normalizeInternetSearchConfig", () => {

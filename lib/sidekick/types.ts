@@ -46,7 +46,9 @@ export type SidekickResource =
   | { type: "agent"; id: string; label: string }
   | { type: "eval_set"; id: string; label: string }
   | { type: "eval_run"; id: string; label: string; evalSetId: string }
-  | { type: "routine"; id: string; label: string };
+  | { type: "routine"; id: string; label: string }
+  /** The Sidekick's own settings: no page to jump to. */
+  | { type: "sidekick_settings"; id: string; label: string };
 
 export type SidekickCaseState = "waiting" | "running" | "passed" | "failed" | "error";
 

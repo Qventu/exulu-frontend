@@ -119,7 +119,8 @@ export function ResultBox({
   );
 }
 
-const OPEN_KEYS: Record<SidekickResource["type"], string> = {
+// A resource without an entry has no page to open (the Sidekick's settings).
+const OPEN_KEYS: Partial<Record<SidekickResource["type"], string>> = {
   agent: "change.openAgent",
   eval_set: "op.openEvalSet",
   eval_run: "op.openEvalRun",
@@ -142,6 +143,7 @@ export function JumpLink({ href, label }: { href: string; label: string }) {
 export function JumpButton({ resource }: { resource: SidekickResource }) {
   const t = useTranslations("sidekick");
   const href = resourceHref(resource);
-  if (!href) return null;
-  return <JumpLink href={href} label={t(OPEN_KEYS[resource.type])} />;
+  const key = OPEN_KEYS[resource.type];
+  if (!href || !key) return null;
+  return <JumpLink href={href} label={t(key)} />;
 }

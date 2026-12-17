@@ -7100,6 +7100,8 @@
       "toolsOff": "Ausgeschaltete Tools",
       "skillsAttach": "Hinzugefügte Skills",
       "skillsDetach": "Entfernte Skills",
+      "webSearchProvider": "Anbieter der Websuche",
+      "webSearchKey": "Schlüssel für die Websuche",
       "glossaryEmpty": "Ersetzt das Glossar durch ein leeres",
       "searchSettings": "Einstellungen der Wissenssuche",
       "unsavedTitle": "Sie haben ungespeicherte Änderungen an diesem Agenten",
@@ -7169,7 +7171,10 @@
       "routineSchedule": "Setzt den Zeitplan",
       "routineRun": "Führt die Routine aus",
       "routineEmailTrigger": "Setzt den E-Mail-Auslöser",
-      "requestSecret": "Fragt nach einem Schlüssel"
+      "requestSecret": "Fragt nach einem Schlüssel",
+      "settingsRead": "Einstellungen des Sidekick lesen",
+      "settingsReadWorking": "Liest die Einstellungen des Sidekick",
+      "settingsSet": "Ändert die Einstellungen des Sidekick"
     },
     "secret": {
       "title": "Der Sidekick braucht einen Schlüssel",
@@ -7226,6 +7231,15 @@
       "openEvalSet": "Test-Set öffnen",
       "openEvalRun": "Ergebnisse öffnen",
       "openRoutine": "Routine öffnen",
+      "settings": {
+        "title": "Einstellungen des Sidekick ändern",
+        "webSearch": "Websuche",
+        "webSearchValue": "{provider}, Schlüssel {variable}",
+        "recommendedModel": "Empfohlenes Modell",
+        "default": "zurück auf den Standard der Instanz",
+        "saved": "Einstellungen gespeichert",
+        "savedHint": "Gilt für neue Sidekick-Chats nach dem Neuladen."
+      },
       "evalSet": {
         "createTitle": "Das Test-Set „{name}“ anlegen?",
         "updateTitle": "Das Test-Set „{name}“ ändern?",

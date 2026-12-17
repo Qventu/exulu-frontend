@@ -148,6 +148,10 @@ describe("groupRenderUnits", () => {
     },
   );
 
+  it("keeps the Sidekick's settings change out of grouping", () => {
+    expect(GROUPING_EXCLUDED_TOOL_TYPES).toContain("tool-sidekick_settings_set");
+  });
+
   it("never groups context_search tools regardless of prefix", () => {
     const parts = [
       tool("tool-agentic_context_search"),

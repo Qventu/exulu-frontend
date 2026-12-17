@@ -272,6 +272,27 @@ describe("describeChanges: the knowledge base editor", () => {
   });
 });
 
+describe("describeChanges: web search on an agent", () => {
+  test("lists the provider when named and the key", () => {
+    const lines = byId(describe_({ tools: { web_search: { provider: "brave", variable: "my_key" } } }));
+    expect(lines["tools.web_search.provider"]).toMatchObject({ label: "Web search provider", after: "Brave Search" });
+    expect(lines["tools.web_search.variable"]).toMatchObject({ label: "Key for web search", after: "my_key" });
+    expect(lines["tools.web_search"]).toBeUndefined();
+  });
+
+  test("without a provider only the key is listed", () => {
+    const lines = byId(describe_({ tools: { enable: ["web"], web_search: { variable: "my_key" } } }));
+    expect(lines["tools.web_search.provider"]).toBeUndefined();
+    expect(lines["tools.web_search.variable"].after).toBe("my_key");
+    expect(lines["tools.enable"].after).toBe("web");
+  });
+
+  test("an unknown provider or a malformed entry shows raw", () => {
+    expect(byId(describe_({ tools: { web_search: { provider: "bing", variable: "k" } } }))["tools.web_search"]).toMatchObject({ after: '{"provider":"bing","variable":"k"}' });
+    expect(byId(describe_({ tools: { web_search: "yes" } }))["tools.web_search"]).toMatchObject({ after: "yes" });
+  });
+});
+
 describe("partialCreateAgentId", () => {
   const ID = "0b9f6a52-3c1e-4f7a-9d2b-1e2f3a4b5c6d";
   test("reads the id from the backend's exact sentence for this name", () => {

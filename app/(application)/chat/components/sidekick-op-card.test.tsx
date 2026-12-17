@@ -549,3 +549,69 @@ describe("SidekickOpCard: results", () => {
     expect(screen.getByRole("link", { name: "Open results" }).getAttribute("href")).toBe("/evals/s1");
   });
 });
+
+describe("SidekickOpCard: the Sidekick's settings", () => {
+  const settingsSet = part("sidekick_settings_set", {
+    web_search: { provider: "tavily", variable: "sidekick_web_search_key" },
+    recommended_model: null,
+  });
+
+  test("asks with Allow and Deny, no “Allow for this chat”, and says what changes", () => {
+    const respond = vi.fn();
+    render(
+      <Tree>
+        <SidekickOpCard part={settingsSet} addToolApprovalResponse={respond} />
+      </Tree>,
+    );
+    expect(screen.getByText("Change the Sidekick's settings")).toBeTruthy();
+    expect(screen.getByText("Tavily, key sidekick_web_search_key")).toBeTruthy();
+    expect(screen.getByText("back to the instance default")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow for this chat" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true });
+    expect(screen.getByRole("button", { name: "Deny" })).toBeTruthy();
+  });
+
+  test("a saved result says so, with the reload hint and no jump button", () => {
+    const onChange = vi.fn();
+    render(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard
+          part={
+            {
+              ...settingsSet,
+              state: "output-available",
+              approval: { id: "ap-1", approved: true },
+              output: {
+                type: "sidekick_changed",
+                action: "updated",
+                resource: { type: "sidekick_settings", id: "sidekick", label: "Sidekick" },
+                changed: ["web_search"],
+                result: "Saved.",
+              },
+            } as unknown as DynamicToolUIPart
+          }
+          addToolApprovalResponse={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("Settings saved")).toBeTruthy();
+    expect(screen.getByText("Applies to new Sidekick chats after a reload.")).toBeTruthy();
+    expect(screen.queryByRole("link")).toBeNull();
+  });
+
+  test("no access shows the localised lead", () => {
+    render(
+      <Tree>
+        <SidekickOpCard
+          part={
+            { ...settingsSet, state: "output-available", approval: { id: "ap-1", approved: true }, output: { type: "sidekick_no_access", result: "Only admins." } } as unknown as DynamicToolUIPart
+          }
+          addToolApprovalResponse={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("Only admins.")).toBeTruthy();
+  });
+});

@@ -8,6 +8,7 @@
 import { cronWordsKey } from "@/components/sidekick/cron-wording";
 import type { EmailTriggerRef, OpRefIds, OpRefNames, RoutineSettingsRef } from "@/components/sidekick/use-op-refs";
 import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
+import { webSearchProviderLabel } from "@/lib/web-search-providers";
 import type {
   SidekickCaseState,
   SidekickOpOutput,
@@ -122,6 +123,11 @@ const isStrList: Check = (v) => strList(v) !== null;
 /** Sender entries: addresses or *@domain globs; an empty entry is shown raw. */
 const isSenderList: Check = (v) => !!strList(v)?.every((s) => s.trim() !== "");
 
+/** A web search setting: a known provider with the name of its key, or null (the instance default). */
+const isWebSearchSetting: Check = (v) =>
+  v === null || (isRecord(v) && webSearchProviderLabel(v.provider) !== null && typeof v.variable === "string" && v.variable !== "");
+const isModelSetting: Check = (v) => v === null || (typeof v === "string" && v !== "");
+
 /** The input keys each tool knows, with the type it expects. Any other key, or a known key of another type, is a raw line. */
 const KNOWN: Record<OpKind, Record<string, Check>> = {
   evalSetSave: { evalSetId: isStr, name: isStr, description: isStr, cases: Array.isArray },
@@ -130,6 +136,7 @@ const KNOWN: Record<OpKind, Record<string, Check>> = {
   routineSchedule: { routineId: isStr, cron: isStr, remove: isBool },
   routineRun: { routineId: isStr, variables: isRecord },
   routineEmailTrigger: { routineId: isStr, enabled: isBool, allowedSenders: isSenderList },
+  settingsSet: { web_search: isWebSearchSetting, recommended_model: isModelSetting },
 };
 const CASE_KEYS: Record<string, Check> = { id: isStr, name: isStr, question: isStr, expected: isStr, description: isStr };
 
@@ -339,6 +346,26 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
       break;
     }
 
+    case "settingsSet": {
+      title = t("op.settings.title");
+      const search = ok("web_search");
+      if (search !== undefined) {
+        const setting = search as { provider: string; variable: string } | null;
+        push({
+          id: "web_search",
+          label: t("op.settings.webSearch"),
+          value: setting
+            ? t("op.settings.webSearchValue", { provider: webSearchProviderLabel(setting.provider) ?? setting.provider, variable: setting.variable })
+            : t("op.settings.default"),
+        });
+      }
+      const model = ok("recommended_model");
+      if (model !== undefined) {
+        push({ id: "recommended_model", label: t("op.settings.recommendedModel"), value: model === null ? t("op.settings.default") : (model as string) });
+      }
+      break;
+    }
+
     case "routineEmailTrigger": {
       const enabled = ok("enabled") === true;
       title = t(enabled ? "op.email.onTitle" : "op.email.offTitle", { name: routineName });
@@ -469,6 +496,7 @@ function readResource(v: unknown): SidekickResource | null {
     case "agent":
     case "eval_set":
     case "routine":
+    case "sidekick_settings":
       return { type: v.type, id, label };
     case "eval_run":
       return { type: "eval_run", id, label, evalSetId: str(v.evalSetId) };

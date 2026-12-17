@@ -18,7 +18,7 @@ import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import type { ExuluTool } from "@/types/models/tool";
 
-import { DEFAULT_WEB_SEARCH_PROVIDER, WEB_SEARCH_PROVIDERS } from "./internet-search-config";
+import { DEFAULT_WEB_SEARCH_PROVIDER, WEB_SEARCH_PROVIDERS } from "@/lib/web-search-providers";
 import { VariableSelectionElement } from "./variable-selection-element";
 
 export type ToolConfigEntry = {

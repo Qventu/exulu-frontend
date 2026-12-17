@@ -270,15 +270,25 @@ function OpResult({ output }: { output: SidekickOpOutput }) {
       // Nothing written: neutral, and the backend's text says why.
       const unchanged = output.changed.length === 0;
       const Icon = unchanged ? Info : CheckCircle2;
+      // The Sidekick's own settings: nothing to open, and a saved model shows on a reload only.
+      const settings = output.resource.type === "sidekick_settings" && !unchanged;
       return (
         <div className="my-2 space-y-3 rounded-lg border border-border bg-card p-4">
           <div className="flex items-start gap-3">
             <Icon aria-hidden="true" className={unchanged ? "mt-0.5 size-4 shrink-0 text-muted-foreground" : "mt-0.5 size-4 shrink-0 text-success"} />
             <div className="min-w-0 space-y-1">
               <p className="text-sm font-medium">
-                {unchanged ? t("op.unchanged") : t(output.action === "created" ? "change.created" : "change.updated", { name })}
+                {unchanged
+                  ? t("op.unchanged")
+                  : settings
+                    ? t("op.settings.saved")
+                    : t(output.action === "created" ? "change.created" : "change.updated", { name })}
               </p>
-              {output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>}
+              {settings ? (
+                <p className="text-xs text-muted-foreground">{t("op.settings.savedHint")}</p>
+              ) : (
+                output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>
+              )}
             </div>
           </div>
           <JumpButton resource={output.resource} />

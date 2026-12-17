@@ -7100,6 +7100,8 @@
       "toolsOff": "Tools switched off",
       "skillsAttach": "Skills added",
       "skillsDetach": "Skills removed",
+      "webSearchProvider": "Web search provider",
+      "webSearchKey": "Key for web search",
       "glossaryEmpty": "Replaces the glossary with an empty one",
       "searchSettings": "Knowledge search settings",
       "unsavedTitle": "You have unsaved changes on this agent",
@@ -7169,7 +7171,10 @@
       "routineSchedule": "Setting the schedule",
       "routineRun": "Running the routine",
       "routineEmailTrigger": "Setting the e-mail trigger",
-      "requestSecret": "Asking for a key"
+      "requestSecret": "Asking for a key",
+      "settingsRead": "Read the Sidekick's settings",
+      "settingsReadWorking": "Reading the Sidekick's settings",
+      "settingsSet": "Changing the Sidekick's settings"
     },
     "secret": {
       "title": "The Sidekick needs a key",
@@ -7226,6 +7231,15 @@
       "openEvalSet": "Open test set",
       "openEvalRun": "Open results",
       "openRoutine": "Open routine",
+      "settings": {
+        "title": "Change the Sidekick's settings",
+        "webSearch": "Web search",
+        "webSearchValue": "{provider}, key {variable}",
+        "recommendedModel": "Recommended model",
+        "default": "back to the instance default",
+        "saved": "Settings saved",
+        "savedHint": "Applies to new Sidekick chats after a reload."
+      },
       "evalSet": {
         "createTitle": "Create the test set “{name}”?",
         "updateTitle": "Update the test set “{name}”?",

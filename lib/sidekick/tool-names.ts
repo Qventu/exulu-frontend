@@ -33,6 +33,7 @@ export const SIDEKICK_OP_PARTS = {
   routineSchedule: `tool-${SIDEKICK_TOOL_NAMES.routineSchedule}`,
   routineRun: `tool-${SIDEKICK_TOOL_NAMES.routineRun}`,
   routineEmailTrigger: `tool-${SIDEKICK_TOOL_NAMES.routineEmailTrigger}`,
+  settingsSet: `tool-${SIDEKICK_TOOL_NAMES.settingsSet}`,
 } as const;
 
 /** The message part type of the secure key card (sidekick-secret-card.tsx). */

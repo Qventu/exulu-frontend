@@ -5,15 +5,9 @@
  * the editor moves it to `api_key` so the key stays visible and editable.
  */
 
+import { DEFAULT_WEB_SEARCH_PROVIDER } from "@/lib/web-search-providers";
+
 import type { ToolConfigEntry } from "./tool-config-fields";
-
-export const WEB_SEARCH_PROVIDERS = [
-  { id: "perplexity", label: "Perplexity" },
-  { id: "tavily", label: "Tavily" },
-  { id: "brave", label: "Brave Search" },
-] as const;
-
-export const DEFAULT_WEB_SEARCH_PROVIDER = "perplexity";
 
 const LEGACY_KEY = "perplexity_api_key";
 

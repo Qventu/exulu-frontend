@@ -31,11 +31,12 @@ describe("isSidekickOpPart", () => {
     "tool-sidekick_routine_schedule",
     "tool-sidekick_routine_run",
     "tool-sidekick_routine_email_trigger",
+    "tool-sidekick_settings_set",
   ])("%s is an op part", (type) => {
     expect(isSidekickOpPart({ type })).toBe(true);
   });
 
-  test.each(["tool-sidekick_agent_create", "tool-sidekick_agent_update", "tool-sidekick_read", "tool-routine_run", "text"])(
+  test.each(["tool-sidekick_agent_create", "tool-sidekick_agent_update", "tool-sidekick_read", "tool-sidekick_settings_read", "tool-routine_run", "text"])(
     "%s is not",
     (type) => {
       expect(isSidekickOpPart({ type })).toBe(false);
@@ -542,5 +543,59 @@ describe("readOpProgress", () => {
     expect(
       readOpProgress({ state: "output-available", output: { type: "sidekick_routine_progress", routineId: "r1", state: "active" } }),
     ).toBeNull();
+  });
+});
+
+describe("describeOp: the Sidekick's settings", () => {
+  const sentences = (input: unknown) =>
+    describeOp("settingsSet", input, t)
+      .lines.map((l) => `${l.label}: ${l.value}`)
+      .join("\n");
+
+  test("web search names the provider and the key, the model its id", () => {
+    const d = describeOp(
+      "settingsSet",
+      { web_search: { provider: "tavily", variable: "sidekick_web_search_key" }, recommended_model: "gpt-x" },
+      t,
+    );
+    expect(d.title).toBe("Change the Sidekick's settings");
+    expect(d.lines.map((l) => l.value)).toEqual(["Tavily, key sidekick_web_search_key", "gpt-x"]);
+    expect(lineText("settingsSet", { web_search: { provider: "brave", variable: "k_1" } })).toBe("Web search | Brave Search, key k_1");
+  });
+
+  test("the line texts read as sentences", () => {
+    const text = sentences({ web_search: { provider: "tavily", variable: "sidekick_web_search_key" }, recommended_model: "gpt-x" });
+    expect(text).toContain("Web search: Tavily, key sidekick_web_search_key");
+    expect(text).toContain("Recommended model: gpt-x");
+  });
+
+  test("null goes back to the instance default", () => {
+    const text = sentences({ web_search: null, recommended_model: null });
+    expect(text).toContain("Web search: back to the instance default");
+    expect(text).toContain("Recommended model: back to the instance default");
+  });
+
+  test("a field left out is not mentioned; an unknown provider or key shows raw", () => {
+    expect(lineText("settingsSet", { recommended_model: "m" })).not.toContain("Web search");
+    const raw = describeOp("settingsSet", { web_search: { provider: "bing", variable: "k" }, extra: 1 }, t).lines.map((l) => l.id);
+    expect(raw).toContain("web_search");
+    expect(raw).toContain("extra");
+  });
+});
+
+describe("readOpOutput: the Sidekick's settings", () => {
+  test("a saved setting is a sidekick_changed with the settings resource", () => {
+    const output = {
+      type: "sidekick_changed",
+      action: "updated",
+      resource: { type: "sidekick_settings", id: "sidekick", label: "Sidekick" },
+      changed: ["web_search"],
+      result: "Saved.",
+    };
+    expect(readOpOutput({ state: "output-available", output })).toMatchObject({
+      type: "sidekick_changed",
+      resource: { type: "sidekick_settings", id: "sidekick" },
+      changed: ["web_search"],
+    });
   });
 });

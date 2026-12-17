@@ -61,6 +61,8 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   // The Sidekick's secure key card (sidekick-secret-card.tsx): the approval
   // is the form; it must keep its renderer.
   "tool-sidekick_request_secret",
+  // The Sidekick's settings change (the op card): always asks on its own.
+  "tool-sidekick_settings_set",
 ] as const;
 
 const EXCLUDED = new Set<string>(GROUPING_EXCLUDED_TOOL_TYPES);

@@ -11,6 +11,7 @@ import {
   SIDEKICK_AGENT_UPDATE_PART,
 } from "@/lib/sidekick/tool-names";
 import type { SidekickChangeOutput } from "@/lib/sidekick/types";
+import { webSearchProviderLabel } from "@/lib/web-search-providers";
 
 import { formatValue, MAX_RAW_VALUE, rawValue } from "./sidekick-card-lines";
 
@@ -33,7 +34,7 @@ export type AgentChanges = {
   model?: string;
   sandbox_enabled?: boolean;
   max_tool_steps?: number;
-  tools?: { enable?: string[]; disable?: string[] };
+  tools?: { enable?: string[]; disable?: string[]; web_search?: { provider?: "perplexity" | "tavily" | "brave"; variable: string } };
   skills?: { attach?: string[]; detach?: string[] };
   knowledge?: {
     contexts?: string[];
@@ -409,6 +410,17 @@ export function describeChanges(
     }
   };
   idLines("tools", [["enable", "change.toolsOn", names.tools], ["disable", "change.toolsOff", names.tools]]);
+  // The web search tool's provider and the name of its key (the provider left
+  // out keeps the agent's own). Other shapes stay raw lines below.
+  const webSearch = isRecord(changes.tools) ? changes.tools.web_search : undefined;
+  if (isRecord(webSearch) && typeof webSearch.variable === "string") {
+    const provider = webSearch.provider === undefined ? null : webSearchProviderLabel(webSearch.provider);
+    if (webSearch.provider === undefined || provider) {
+      cover("tools.web_search");
+      if (provider) push({ id: "tools.web_search.provider", label: sidekick("change.webSearchProvider"), after: provider });
+      push({ id: "tools.web_search.variable", label: sidekick("change.webSearchKey"), after: webSearch.variable });
+    }
+  }
   idLines("skills", [["attach", "change.skillsAttach", names.skills], ["detach", "change.skillsDetach", names.skills]]);
 
   const knowledge = (group("knowledge") ?? {}) as NonNullable<AgentChanges["knowledge"]>;
