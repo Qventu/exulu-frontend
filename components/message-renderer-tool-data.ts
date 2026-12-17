@@ -43,12 +43,30 @@ export interface ToolReasoningStep {
   }[];
 }
 
-/** Once a tool part reaches one of these states its content never changes. */
+/**
+ * Once a tool part reaches one of these states its content never changes.
+ * Exception: a preliminary "output-available" (see toolCacheState).
+ */
 export const TERMINAL_TOOL_STATES = new Set<string>([
   "output-available",
   "output-error",
   "output-denied",
 ]);
+
+/**
+ * The state to cache a tool part under. A tool that yields progress sends
+ * every value as "output-available" with `preliminary: true` and only the
+ * last one without it, so a preliminary output is NOT terminal: it gets a
+ * state of its own, which is never cached and never matches a cached entry.
+ */
+export function toolCacheState(part: {
+  state?: string;
+  preliminary?: boolean;
+}): string | undefined {
+  return part.state === "output-available" && part.preliminary === true
+    ? "output-preliminary"
+    : part.state;
+}
 
 export type ToolDataCache = Map<string, { state: string; value: unknown }>;
 

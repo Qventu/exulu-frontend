@@ -52,6 +52,7 @@ import {
   computeContextSearchData,
   computeUntypedToolData,
   getCachedToolData,
+  toolCacheState,
   messageItemPropsEqual,
   type ItemWithChunks,
   type ToolDataCache,
@@ -813,7 +814,7 @@ const MessageItem = memo(function MessageItem({
         const data = getCachedToolData(
           toolDataCacheRef.current,
           `ut:${part.toolCallId ?? `${message.id}-${index}`}`,
-          part.state,
+          toolCacheState(part),
           () => computeUntypedToolData(part),
         )
         return data.ok && !data.imageWidget && !data.imageInline
@@ -1235,7 +1236,7 @@ const MessageItem = memo(function MessageItem({
                   const data = getCachedToolData(
                     toolDataCacheRef.current,
                     `cs:${dynamicToolPart.toolCallId ?? `${message.id}-${i}`}`,
-                    dynamicToolPart.state,
+                    toolCacheState(dynamicToolPart),
                     () => computeContextSearchData(dynamicToolPart),
                   );
                   if (data === null) {
@@ -1276,7 +1277,7 @@ const MessageItem = memo(function MessageItem({
                   const data = getCachedToolData(
                     toolDataCacheRef.current,
                     `ut:${callId ?? `${message.id}-${i}`}`,
-                    untypedToolPart.state,
+                    toolCacheState(untypedToolPart),
                     () => computeUntypedToolData(untypedToolPart),
                   );
 

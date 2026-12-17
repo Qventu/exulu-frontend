@@ -6,6 +6,7 @@ import {
   computeUntypedToolData,
   getCachedToolData,
   messageItemPropsEqual,
+  toolCacheState,
   type ToolDataCache,
 } from "./message-renderer-tool-data";
 
@@ -181,6 +182,24 @@ describe("computeContextSearchData", () => {
 });
 
 describe("getCachedToolData", () => {
+  // A tool that yields progress sends each value as "output-available" with
+  // `preliminary: true`, and the final one without it. Found 2026-12-17: the
+  // first progress value was cached as if final, so a run card never left
+  // "waiting for a worker" and its result never rendered.
+  it("never caches a preliminary output, and caches the final one", () => {
+    const cache: ToolDataCache = new Map();
+    const progress1 = toolPart({ output: { state: "queued" }, preliminary: true });
+    const progress2 = toolPart({ output: { state: "active" }, preliminary: true });
+    const final = toolPart({ output: { state: "completed" } });
+    const read = (part: DynamicToolUIPart) =>
+      getCachedToolData(cache, "k", toolCacheState(part), () => part.output);
+    expect(read(progress1)).toEqual({ state: "queued" });
+    expect(read(progress2)).toEqual({ state: "active" });
+    expect(cache.size).toBe(0);
+    expect(read(final)).toEqual({ state: "completed" });
+    expect(read(toolPart({ output: { state: "other" } }))).toEqual({ state: "completed" });
+  });
+
   it("computes once for a terminal state and reuses the cached value", () => {
     const cache: ToolDataCache = new Map();
     const compute = vi.fn(() => ({ v: 1 }));
