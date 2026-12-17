@@ -1702,6 +1702,11 @@
         "private": "The project is only visible to you at first."
       },
       "web": "Web search",
+      "page": "Web page",
+      "pageTitle": "Open this web address?",
+      "pageGroupTitle": "Open {count} web addresses?",
+      "pageDescription": "You did not write this address and no web search returned it. Opening it sends the whole address to that site. Check it before you allow it.",
+      "pageGroupDescription": "You did not write these addresses and no web search returned them. Opening one sends the whole address to its site. Check them before you allow them.",
       "scope": "Search queries go to the search provider. Allowing this chat also covers future searches in this chat in this browser, until you revoke it.",
       "enabled": "Web search allowed for this chat in this browser",
       "auto": "This agent can send searches to the search provider without asking.",

@@ -1702,6 +1702,11 @@
         "private": "Das Projekt ist zunächst nur für Sie sichtbar."
       },
       "web": "Websuche",
+      "page": "Webseite",
+      "pageTitle": "Diese Webadresse öffnen?",
+      "pageGroupTitle": "{count} Webadressen öffnen?",
+      "pageDescription": "Diese Adresse stammt weder von Ihnen noch aus einer Websuche. Beim Öffnen wird die vollständige Adresse an die Website gesendet. Prüfen Sie die Adresse, bevor Sie zustimmen.",
+      "pageGroupDescription": "Diese Adressen stammen weder von Ihnen noch aus einer Websuche. Beim Öffnen wird die jeweilige vollständige Adresse an die Website gesendet. Prüfen Sie die Adressen, bevor Sie zustimmen.",
       "scope": "Suchanfragen gehen an den Suchanbieter. Die Freigabe für diesen Chat gilt in diesem Browser auch für weitere Suchen, bis Sie sie widerrufen.",
       "enabled": "Websuche für diesen Chat in diesem Browser erlaubt",
       "auto": "Dieser Agent kann Suchanfragen ohne Rückfrage an den Suchanbieter senden.",

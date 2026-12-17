@@ -55,7 +55,11 @@ export const ToolCallApprovalGroup = ({
   const t = useTranslations("chat");
 
   const web = toolType === "tool-Internet_Search";
-  const toolName = web ? t("approval.web") : toolType.replace("tool-", "").replace(/_/g, " ");
+  // The page reader asks only for addresses that are new to the conversation:
+  // every pending address is listed in full and "allow for this chat" is not offered.
+  const page = toolType === "tool-Read_Web_Page";
+  const full = web || page;
+  const toolName = web ? t("approval.web") : page ? t("approval.page") : toolType.replace("tool-", "").replace(/_/g, " ");
   const summary = summarizeToolGroup(parts);
   const count = parts.length;
 
@@ -116,9 +120,9 @@ export const ToolCallApprovalGroup = ({
   const isSingle = pendingCount === 1;
 
   const visible = summary.inputSummaries
-    .filter((value, i): value is string => !!value && (!web || parts[i]?.state === "approval-requested"))
-    .slice(0, web ? count : VISIBLE_SUMMARIES);
-  const hiddenCount = (web ? pendingCount : count) - visible.length;
+    .filter((value, i): value is string => !!value && (!full || parts[i]?.state === "approval-requested"))
+    .slice(0, full ? count : VISIBLE_SUMMARIES);
+  const hiddenCount = (full ? pendingCount : count) - visible.length;
 
   return (
     <Card className="mt-3 border-border bg-card">
@@ -130,12 +134,16 @@ export const ToolCallApprovalGroup = ({
           />
           <div className="min-w-0 space-y-1">
             <CardTitle className="text-base font-medium">
-              {isSingle
-                ? t("approval.title", { tool: toolName })
-                : t("approval.groupTitle", { tool: toolName, count: pendingCount })}
+              {page
+                ? isSingle
+                  ? t("approval.pageTitle")
+                  : t("approval.pageGroupTitle", { count: pendingCount })
+                : isSingle
+                  ? t("approval.title", { tool: toolName })
+                  : t("approval.groupTitle", { tool: toolName, count: pendingCount })}
             </CardTitle>
             <p className="text-sm text-muted-foreground">
-              {web ? t("approval.scope") : isSingle
+              {web ? t("approval.scope") : page ? t(isSingle ? "approval.pageDescription" : "approval.pageGroupDescription") : isSingle
                 ? t("approval.description")
                 : t("approval.groupDescription", { count: pendingCount })}
             </p>
@@ -149,7 +157,7 @@ export const ToolCallApprovalGroup = ({
               {visible.map((value, index) => (
                 <li
                   key={`${value}-${index}`}
-                  className={cn("break-all font-mono text-xs text-muted-foreground", !web && "truncate")}
+                  className={cn("break-all font-mono text-xs text-muted-foreground", !full && "truncate")}
                 >
                   {value}
                 </li>
@@ -171,16 +179,18 @@ export const ToolCallApprovalGroup = ({
               ? t("approval.allowOnce")
               : t("approval.groupAllowAll", { count: pendingCount })}
           </Button>
-          <Button
-            variant="outline"
-            className="h-11 sm:h-9 sm:flex-1"
-            onClick={() => {
-              onApproveForChat(toolType);
-              respondToAll(true);
-            }}
-          >
-            {t("approval.allowForChat")}
-          </Button>
+          {!page && (
+            <Button
+              variant="outline"
+              className="h-11 sm:h-9 sm:flex-1"
+              onClick={() => {
+                onApproveForChat(toolType);
+                respondToAll(true);
+              }}
+            >
+              {t("approval.allowForChat")}
+            </Button>
+          )}
           <Button
             variant="outline"
             className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1"

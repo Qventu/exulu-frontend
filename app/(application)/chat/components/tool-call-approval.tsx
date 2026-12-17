@@ -55,7 +55,11 @@ export const ToolCallApproval = ({
   // The demo shows German tool names (lib/demo/overlays.ts), as the tool
   // header does in message-column.tsx; the product keeps the spaced raw name.
   const web = rawToolName === "Internet_Search";
-  const toolName = web ? t("approval.web") : isDemoMode()
+  // The page reader asks only for an address the person did not write and no
+  // search returned. Each such address is its own decision: the card shows it
+  // in full and "allow for this chat" is not offered.
+  const page = rawToolName === "Read_Web_Page";
+  const toolName = web ? t("approval.web") : page ? t("approval.page") : isDemoMode()
     ? toolLabel(rawToolName)
     : rawToolName.replace(/_/g, " ");
   // The id persisted for pre-approval — byte-identical to today's behavior
@@ -121,10 +125,10 @@ export const ToolCallApproval = ({
             />
             <div className="min-w-0 space-y-1">
               <CardTitle className="text-base font-medium">
-                {isChangeData ? t("approval.changeDataTitle") : t("approval.title", { tool: toolName })}
+                {isChangeData ? t("approval.changeDataTitle") : page ? t("approval.pageTitle") : t("approval.title", { tool: toolName })}
               </CardTitle>
               <p className="text-sm text-muted-foreground">
-                {isChangeData ? t("approval.changeDataDescription") : t(web ? "approval.scope" : "approval.description")}
+                {isChangeData ? t("approval.changeDataDescription") : t(web ? "approval.scope" : page ? "approval.pageDescription" : "approval.description")}
               </p>
             </div>
           </div>
@@ -135,7 +139,7 @@ export const ToolCallApproval = ({
           ) : isChangeData ? (
             <ChangeDataApproval input={part.input} approvalId={approvalId} respond={addToolApprovalResponse} />
           ) : inputSummary && (
-            <p className={cn("break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground", !web && "line-clamp-3")}>
+            <p className={cn("break-all rounded-md border border-border bg-muted/40 px-3 py-2 font-mono text-xs text-muted-foreground", !web && !page && "line-clamp-3")}>
               {inputSummary}
             </p>
           )}
@@ -149,7 +153,7 @@ export const ToolCallApproval = ({
               >
                 {t("approval.allowOnce")}
               </Button>
-              {!isCreateProject && (
+              {!isCreateProject && !page && (
                 <Button
                   variant="outline"
                   className="h-11 sm:h-9 sm:flex-1"
