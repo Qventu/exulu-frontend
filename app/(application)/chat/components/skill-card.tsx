@@ -76,6 +76,28 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
     enableOnAgent: canEdit,
   }));
 
+  // The card mounts while the model is still streaming the tool input, when
+  // the proposal has no name or description yet, so reading them once at
+  // mount left the fields empty. Each text field follows the proposal until
+  // the user edits it; from then on it is theirs.
+  const touched = React.useRef({ name: false, description: false, label: false });
+  const proposedName = proposal?.name ?? "";
+  const proposedDescription = proposal?.description ?? "";
+  const proposedLabel = proposal?.label ?? "";
+  React.useEffect(() => {
+    setState((s) => {
+      const name = touched.current.name ? s.name : proposedName;
+      const description = touched.current.description ? s.description : proposedDescription;
+      const label = touched.current.label ? s.label : proposedLabel;
+      return name === s.name && description === s.description && label === s.label ? s : { ...s, name, description, label };
+    });
+  }, [proposedName, proposedDescription, proposedLabel]);
+  const editText = (field: "name" | "description" | "label") => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+    touched.current[field] = true;
+    const value = e.target.value;
+    setState((s) => ({ ...s, [field]: value }));
+  };
+
   const decide = (approved: boolean) => {
     if (!approvalId || !proposal) return;
     const decision: SkillDecision = isUpdate
@@ -151,17 +173,17 @@ export function SkillCard({ part, agent, sessionId, addToolApprovalResponse, hid
         {!isUpdate && (
           <div className="space-y-1.5">
             <Label htmlFor={`skill-name-${part.toolCallId}`}>{t("skillAuthor.name")}</Label>
-            <Input id={`skill-name-${part.toolCallId}`} value={state.name} maxLength={80} onChange={(e) => setState((s) => ({ ...s, name: e.target.value }))} />
+            <Input id={`skill-name-${part.toolCallId}`} value={state.name} maxLength={80} onChange={editText("name")} />
           </div>
         )}
         <div className="space-y-1.5">
           <Label htmlFor={`skill-desc-${part.toolCallId}`}>{t("skillAuthor.description")}</Label>
-          <Textarea id={`skill-desc-${part.toolCallId}`} rows={2} value={state.description} onChange={(e) => setState((s) => ({ ...s, description: e.target.value }))} />
+          <Textarea id={`skill-desc-${part.toolCallId}`} rows={2} value={state.description} onChange={editText("description")} />
         </div>
         {isUpdate && (
           <div className="space-y-1.5">
             <Label htmlFor={`skill-label-${part.toolCallId}`}>{t("skillAuthor.versionLabel")}</Label>
-            <Input id={`skill-label-${part.toolCallId}`} value={state.label} onChange={(e) => setState((s) => ({ ...s, label: e.target.value }))} placeholder={t("skillAuthor.versionLabelPlaceholder")} />
+            <Input id={`skill-label-${part.toolCallId}`} value={state.label} onChange={editText("label")} placeholder={t("skillAuthor.versionLabelPlaceholder")} />
           </div>
         )}
         {(proposal.files.length > 0 || proposal.deletePaths.length > 0) && (
