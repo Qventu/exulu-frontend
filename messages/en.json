@@ -7144,7 +7144,16 @@
       "blockedLead": "Not changed: this agent has unsaved edits on screen.",
       "noAccessLead": "Not changed: you don't have access to this.",
       "errorLead": "The change could not be made.",
-      "partialCreateLead": "The agent was created, but the other changes were not applied."
+      "partialCreateLead": "The agent was created, but the other changes were not applied.",
+      "kbEditor": "Knowledge base editor",
+      "kbWritesTo": "Writes to {name}",
+      "kbCreateUpdate": "Create and update",
+      "kbCreateOnly": "Create only",
+      "kbUpdateOnly": "Update only",
+      "kbNoAccess": "No access",
+      "kbRemoved": "Removed",
+      "kbUnattendedWarning": "The agent will save to these knowledge bases without asking.",
+      "kbWriteHint": "Letting the agent write to knowledge bases is always asked for again."
     },
     "tools": {
       "read": "Looking something up",
@@ -7189,7 +7198,8 @@
         "question": "Question: {text}",
         "expected": "Expected answer: {text}",
         "caseDescription": "Note: {text}",
-        "existingCase": "Updates an existing case."
+        "existingCase": "Updates an existing case.",
+        "questionKept": "Question: kept as it is"
       },
       "evalRun": {
         "title": "Run the tests in “{set}” on “{agent}”?",
@@ -7202,10 +7212,12 @@
         "savedRun": "Run settings",
         "savedRunValue": "Reuses the saved run {id}",
         "judgePrompt": "Judge instructions",
-        "warnJudge": "The agent's own model grades its answers: the same model that answers also judges, so scores can be generous, and grading spends that model's budget.",
+        "warnJudge": "The agent's own model grades its answers: the same model that answers also judges, so scores can be generous, and grading spends that model's budget. The judge compares the agent's answer with the expected answer only; it does not see the question.",
         "warnCost": "Each case costs at least two model calls: the agent's answer and the judge's score.",
         "warnTools": "During the run the agent may use all its tools without asking anyone, including tools that send or change things: real e-mails, real records.",
-        "allCasesCount": "{count, plural, =0 {All cases in the set (it has none yet)} one {The set's only case} other {All # cases in the set}}"
+        "allCasesCount": "{count, plural, =0 {All cases in the set (it has none yet)} one {The set's only case} other {All # cases in the set}}",
+        "passMarkSaved": "as saved in the run",
+        "tooManyCases": "The Sidekick can run at most {max} cases at a time. This set has {count}, so this call will be refused."
       },
       "routine": {
         "createTitle": "Create the routine “{name}”?",
@@ -7302,7 +7314,8 @@
         "runningNotice": "The Sidekick stopped waiting. The run may still finish: the routine's page shows how it ends.",
         "notStarted": "“{name}” has not started.",
         "notStartedNotice": "No worker picked the run up, so there is no result."
-      }
+      },
+      "textsCut": "Some texts are shortened here. The full texts are on the test set's results page."
     }
   }
 }

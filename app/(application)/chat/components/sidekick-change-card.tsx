@@ -16,10 +16,15 @@
  *                              offers a retry (Deny still works).
  *                              "Allow for this chat" stores the tool key and
  *                              the agent-scoped key the backend checks, and
- *                              is not offered on create or when access or
- *                              guest access changes (the backend asks again
- *                              then anyway). With unsaved edits to the
- *                              target on screen, Allow waits and the card
+ *                              is not offered on create, when access or
+ *                              guest access changes, or when the agent gets
+ *                              knowledge base writing (a grant, or writing
+ *                              without asking): the backend asks again then
+ *                              anyway. A knowledge base editor change also
+ *                              waits for the knowledge bases to load (which
+ *                              stored grants it removes). Warnings about the
+ *                              change show apart from its rows. With unsaved
+ *                              edits to the target on screen, Allow waits and the card
  *                              offers that screen's own Save and Discard.
  *   approved / running       → "Applying the change…"
  *   sidekick_changed         → what changed, "Open agent"; announces the
@@ -39,7 +44,7 @@ import Link from "next/link";
 import * as React from "react";
 
 import { UserContext } from "@/app/(application)/authenticated";
-import { CheckCircle2, ExternalLink, Loader2, Pencil, ShieldAlert } from "@/components/icons";
+import { AlertTriangle, CheckCircle2, ExternalLink, Loader2, Pencil, ShieldAlert } from "@/components/icons";
 import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { useAgentChangeRefs } from "@/components/sidekick/use-agent-change-refs";
 import { Button } from "@/components/ui/button";
@@ -52,11 +57,13 @@ import { ChangeRow, ResultBox, StatusLine } from "./sidekick-card-parts";
 import {
   changedLabels,
   describeChanges,
+  grantsKnowledgeWrite,
   offersAllowForChat,
   partialCreateAgentId,
   readChangeOutput,
   readChangeRequest,
   touchesAccess,
+  touchesUnattendedWrite,
   type AgentBefore,
   type Tr,
 } from "./sidekick-change-card-data";
@@ -172,7 +179,7 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
             </p>
             {output.changed.length > 0 && (
               <p className="text-sm text-muted-foreground">
-                {t("change.changedList", { list: changedLabels(output.changed, tAgents as unknown as Tr).join(", ") })}
+                {t("change.changedList", { list: changedLabels(output.changed, tAgents as unknown as Tr, t as unknown as Tr).join(", ") })}
               </p>
             )}
           </div>
@@ -195,19 +202,21 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
 
   // --- awaiting approval ----------------------------------------------------------
   const approvalId = (part as { approval?: { id?: string } }).approval?.id;
-  const lines = describeChanges(
+  const described = describeChanges(
     request.changes,
     { agents: tAgents as unknown as Tr, sidekick: t as unknown as Tr },
     request.kind === "update" ? (refs.before as AgentBefore | null) : null,
     refs.names,
     { kind: request.kind, creatorId },
   );
+  const lines = described.filter((line) => !line.warning);
+  const warnings = described.filter((line) => line.warning);
   const target = request.kind === "update" && request.agentId ? { type: "agent", id: request.agentId } : null;
   const targetDirty = !!target && dirty.some((d) => d.type === target.type && d.id === target.id);
   const dirtyActions = targetDirty && target ? getDirtyActions(target) : null;
   const forChat = offersAllowForChat(request);
 
-  const allowBlocked = targetDirty || !targetReady;
+  const allowBlocked = targetDirty || !targetReady || refs.contextsLoading;
   const allow = (wholeChat: boolean) => {
     if (!approvalId || allowBlocked) return;
     if (wholeChat) for (const key of sidekickUpdateApprovalKeys(request.agentId)) onApproveForChat(key);
@@ -255,8 +264,21 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
             ))}
           </dl>
         )}
+        {warnings.length > 0 && (
+          <ul className="space-y-1.5 rounded-md border border-warning/40 bg-warning/5 px-3 py-2">
+            {warnings.map((warning) => (
+              <li key={warning.id} className="flex items-start gap-2 text-sm">
+                <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+                <span>{warning.after}</span>
+              </li>
+            ))}
+          </ul>
+        )}
         {touchesAccess(request.changes) && request.kind === "update" && (
           <p className="text-xs text-muted-foreground">{t("change.accessHint")}</p>
+        )}
+        {(touchesUnattendedWrite(request.changes) || grantsKnowledgeWrite(request.changes)) && request.kind === "update" && (
+          <p className="text-xs text-muted-foreground">{t("change.kbWriteHint")}</p>
         )}
         {targetDirty && (
           <div role="status" className="space-y-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2">

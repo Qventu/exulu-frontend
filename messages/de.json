@@ -7144,7 +7144,16 @@
       "blockedLead": "Nicht geändert: Dieser Agent hat ungespeicherte Änderungen auf dem Bildschirm.",
       "noAccessLead": "Nicht geändert: Sie haben darauf keinen Zugriff.",
       "errorLead": "Die Änderung konnte nicht vorgenommen werden.",
-      "partialCreateLead": "Der Agent wurde angelegt, aber die übrigen Änderungen wurden nicht übernommen."
+      "partialCreateLead": "Der Agent wurde angelegt, aber die übrigen Änderungen wurden nicht übernommen.",
+      "kbEditor": "Wissensdatenbank-Editor",
+      "kbWritesTo": "Schreibt in {name}",
+      "kbCreateUpdate": "Erstellen und aktualisieren",
+      "kbCreateOnly": "Nur erstellen",
+      "kbUpdateOnly": "Nur aktualisieren",
+      "kbNoAccess": "Kein Zugriff",
+      "kbRemoved": "Entfernt",
+      "kbUnattendedWarning": "Der Agent speichert in diese Wissensdatenbanken, ohne zu fragen.",
+      "kbWriteHint": "Wenn der Agent in Wissensdatenbanken schreiben darf, wird immer erneut gefragt."
     },
     "tools": {
       "read": "Schlägt etwas nach",
@@ -7189,7 +7198,8 @@
         "question": "Frage: {text}",
         "expected": "Erwartete Antwort: {text}",
         "caseDescription": "Notiz: {text}",
-        "existingCase": "Ändert einen bestehenden Fall."
+        "existingCase": "Ändert einen bestehenden Fall.",
+        "questionKept": "Frage: bleibt, wie sie ist"
       },
       "evalRun": {
         "title": "Die Tests in „{set}“ mit „{agent}“ ausführen?",
@@ -7202,10 +7212,12 @@
         "savedRun": "Lauf-Einstellungen",
         "savedRunValue": "Verwendet den gespeicherten Lauf {id}",
         "judgePrompt": "Anweisungen für die Bewertung",
-        "warnJudge": "Das Modell des Agenten bewertet seine eigenen Antworten: Dasselbe Modell antwortet und urteilt, daher können die Bewertungen großzügig ausfallen, und die Bewertung verbraucht das Budget dieses Modells.",
+        "warnJudge": "Das Modell des Agenten bewertet seine eigenen Antworten: Dasselbe Modell antwortet und urteilt, daher können die Bewertungen großzügig ausfallen, und die Bewertung verbraucht das Budget dieses Modells. Die Bewertung vergleicht nur die Antwort des Agenten mit der erwarteten Antwort; die Frage sieht sie nicht.",
         "warnCost": "Jeder Fall kostet mindestens zwei Modellaufrufe: die Antwort des Agenten und ihre Bewertung.",
         "warnTools": "Während des Laufs darf der Agent alle seine Tools nutzen, ohne jemanden zu fragen, auch Tools, die etwas senden oder ändern: echte E-Mails, echte Datensätze.",
-        "allCasesCount": "{count, plural, =0 {Alle Fälle im Set (es hat noch keine)} one {Der einzige Fall im Set} other {Alle # Fälle im Set}}"
+        "allCasesCount": "{count, plural, =0 {Alle Fälle im Set (es hat noch keine)} one {Der einzige Fall im Set} other {Alle # Fälle im Set}}",
+        "passMarkSaved": "wie im Lauf gespeichert",
+        "tooManyCases": "Der Sidekick kann höchstens {max} Fälle auf einmal ausführen. Dieses Set hat {count}, daher wird dieser Aufruf abgelehnt."
       },
       "routine": {
         "createTitle": "Die Routine „{name}“ anlegen?",
@@ -7302,7 +7314,8 @@
         "runningNotice": "Der Sidekick hat aufgehört zu warten. Der Lauf kann noch zu Ende laufen: Die Seite der Routine zeigt, wie er endet.",
         "notStarted": "„{name}“ hat nicht begonnen.",
         "notStartedNotice": "Kein Worker hat den Lauf übernommen, daher gibt es kein Ergebnis."
-      }
+      },
+      "textsCut": "Einige Texte sind hier gekürzt. Die vollständigen Texte finden Sie auf der Ergebnisseite des Test-Sets."
     }
   }
 }

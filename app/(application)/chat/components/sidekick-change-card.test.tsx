@@ -25,9 +25,12 @@ vi.mock("@apollo/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@apollo/client")>();
   return {
     ...actual,
-    useQuery: vi.fn((_query: unknown, options?: { skip?: boolean; variables?: { id?: string } }) => {
+    useQuery: vi.fn((query: { definitions?: Array<{ name?: { value?: string } }> }, options?: { skip?: boolean; variables?: { id?: string } }) => {
       const refetch = agentQuery.refetch;
       if (options?.skip) return { data: undefined, loading: false, refetch };
+      if (query?.definitions?.[0]?.name?.value === "EditorContexts") {
+        return { data: { contexts: { items: [{ id: "kb-1", name: "Manuals" }] } }, loading: false, refetch };
+      }
       if (options?.variables?.id === "slow") return { data: undefined, loading: true, refetch };
       if (options?.variables?.id === "broken") return { data: undefined, loading: false, error: new Error("Failed to fetch"), refetch };
       if (options?.variables?.id === "gone") return { data: { agentById: null }, loading: false, refetch };
@@ -225,6 +228,39 @@ describe("SidekickChangeCard: awaiting approval", () => {
     );
     expect(screen.getByText("Create the agent “Onboarding”?")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Allow for this chat" })).toBeNull();
+  });
+
+  test("letting the agent write without asking warns, and is not offered for the whole chat", () => {
+    render(
+      <Tree>
+        <SidekickChangeCard
+          part={updatePart({ knowledge_editor: { contexts: { "kb-1": { create: true, update: false } }, skip_approval: true } })}
+          addToolApprovalResponse={vi.fn()}
+          onApproveForChat={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("Writes to Manuals")).toBeTruthy();
+    expect(screen.getByText("Create only")).toBeTruthy();
+    expect(screen.getByText("The agent will save to these knowledge bases without asking.")).toBeTruthy();
+    expect(screen.getByText("Letting the agent write to knowledge bases is always asked for again.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Allow once" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Allow for this chat" })).toBeNull();
+  });
+
+  test("a knowledge base editor change that only removes keeps “Allow for this chat”", () => {
+    render(
+      <Tree>
+        <SidekickChangeCard
+          part={updatePart({ knowledge_editor: { contexts: { "kb-1": { create: false, update: false } } } })}
+          addToolApprovalResponse={vi.fn()}
+          onApproveForChat={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("No access")).toBeTruthy();
+    expect(screen.queryByText("The agent will save to these knowledge bases without asking.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Allow for this chat" })).toBeTruthy();
   });
 
   test("with unsaved edits on the target, Allow stays disabled and Save acts on the editor", () => {

@@ -54,8 +54,20 @@ describe("isRunInterrupted", () => {
   test("once its message stops streaming, a started run is interrupted", () => {
     isRunInterrupted("r2", "approval-requested", false, false);
     isRunInterrupted("r2", "approval-responded", false, true);
-    expect(isRunInterrupted("r2", "approval-responded", false, false)).toBe(true);
+    // Started once its first progress arrives while streaming; an approved
+    // part without progress is not yet started (see the r8 test).
+    isRunInterrupted("r2", "output-available", true, true);
     expect(isRunInterrupted("r2", "output-available", true, false)).toBe(true);
+  });
+
+  test("approved while its own message still streams: live until it actually works, interrupted once that stream stops", () => {
+    expect(isRunInterrupted("r8", "approval-requested", false, true)).toBe(false);
+    // Approved mid-stream: not started, the chat sends the approval when the stream ends.
+    expect(isRunInterrupted("r8", "approval-responded", false, true)).toBe(false);
+    expect(isRunInterrupted("r8", "approval-responded", false, false)).toBe(false);
+    // Sent: the run's stream brings its first progress.
+    expect(isRunInterrupted("r8", "output-available", true, true)).toBe(false);
+    expect(isRunInterrupted("r8", "output-available", true, false)).toBe(true);
   });
 
   test("approved but not sent yet (the message is not streaming) is still live", () => {

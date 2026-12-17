@@ -213,6 +213,41 @@ describe("eval run: results", () => {
     expect(screen.getByText("The judge did not answer.")).toBeTruthy();
   });
 
+  test("a case with no text answer shows its error line and no empty answer block", () => {
+    const cases = [
+      { id: "c1", name: "Silent", state: "failed", score: 0, question: "Where is my refund?", expected: "Within 5 days.", answer: "", error: "The agent gave no text answer." },
+      { id: "c2", name: "Silent too", state: "failed", score: 0, question: "Lost?", expected: "Open a claim.", error: "The agent gave no text answer." },
+    ];
+    render(
+      <Intl>
+        <EvalRunView output={results({ total: 2, passed: 0, failed: 2, errored: 0, cases }) as never} />
+      </Intl>,
+    );
+    for (const toggle of screen.getAllByRole("button", { name: /Silent/ })) fireEvent.click(toggle);
+    expect(screen.getAllByText("The agent gave no text answer.")).toHaveLength(2);
+    expect(screen.queryByText("The agent's answer")).toBeNull();
+    expect(screen.queryByText("(empty)")).toBeNull();
+  });
+
+  test("a cut text adds the note that the full texts are on the results page; none without", () => {
+    const note = "Some texts are shortened here. The full texts are on the test set's results page.";
+    const { unmount } = render(
+      <Intl>
+        <EvalRunView output={results() as never} />
+      </Intl>,
+    );
+    expect(screen.queryByText(note)).toBeNull();
+    unmount();
+    const cut = results();
+    cut.cases[1].answer = "Sorry to hear that, we will look…";
+    render(
+      <Intl>
+        <EvalRunView output={cut as never} />
+      </Intl>,
+    );
+    expect(screen.getByText(note)).toBeTruthy();
+  });
+
   test("not started: the notice, and no score", () => {
     render(
       <Intl>

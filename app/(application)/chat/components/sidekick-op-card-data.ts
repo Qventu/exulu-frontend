@@ -90,6 +90,9 @@ export type OpNames = OpRefNames;
 /** The pass mark the backend uses when the call gives none. */
 export const DEFAULT_PASS_THRESHOLD = 70;
 
+/** The most cases one test run call runs; a call with more is refused. */
+export const MAX_CASES_PER_RUN = 20;
+
 type Check = (v: unknown) => boolean;
 const isStr: Check = (v) => typeof v === "string";
 const isBool: Check = (v) => typeof v === "boolean";
@@ -141,9 +144,21 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
           return;
         }
         const field = (key: string) => (typeof raw[key] === "string" ? (raw[key] as string) : "");
-        const parts = [t("op.evalSet.question", { text: field("question") }), t("op.evalSet.expected", { text: field("expected") })];
+        // An id counts only on an existing set: on a new one the backend
+        // refuses it, so the case is not called an update and its id shows raw.
+        const existing = updating && !!field("id");
+        if (raw.question === undefined && !existing) {
+          // A new case needs a question: invalid input, shown as it came.
+          push(raw_(`cases.${index}`, raw));
+          return;
+        }
+        const parts = [
+          // An existing case without a question keeps its conversation.
+          raw.question === undefined ? t("op.evalSet.questionKept") : t("op.evalSet.question", { text: field("question") }),
+          t("op.evalSet.expected", { text: field("expected") }),
+        ];
         if (field("description")) parts.push(t("op.evalSet.caseDescription", { text: field("description") }));
-        if (field("id")) parts.push(t("op.evalSet.existingCase"));
+        if (existing) parts.push(t("op.evalSet.existingCase"));
         push({
           id: `cases.${index}`,
           label: t("op.evalSet.case", { number: index + 1, name: field("name") }),
@@ -151,7 +166,8 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
           long: true,
         });
         for (const [key, value] of Object.entries(raw)) {
-          if (value !== undefined && !CASE_KEYS[key]?.(value)) push(raw_(`cases.${index}.${key}`, value));
+          if (value === undefined) continue;
+          if (!CASE_KEYS[key]?.(value) || (key === "id" && !updating)) push(raw_(`cases.${index}.${key}`, value));
         }
       });
       break;
@@ -178,6 +194,9 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
               : t("op.evalRun.allCases"),
         });
       }
+      // A re-run keeps the pass mark, judge and name its run stored; the
+      // backend refuses them with evalRunId, so given ones show as given.
+      const rerun = !!text("evalRunId");
       if (ok("passThreshold") !== undefined || i.passThreshold === undefined) {
         push({
           id: "passThreshold",
@@ -185,12 +204,20 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
           value:
             typeof ok("passThreshold") === "number"
               ? t("op.evalRun.passMarkValue", { value: ok("passThreshold") as number })
-              : t("op.evalRun.passMarkDefault", { value: DEFAULT_PASS_THRESHOLD }),
+              : rerun
+                ? t("op.evalRun.passMarkSaved")
+                : t("op.evalRun.passMarkDefault", { value: DEFAULT_PASS_THRESHOLD }),
         });
       }
       if (text("name")) push({ id: "name", label: t("op.name"), value: text("name") });
       if (text("evalRunId")) push({ id: "evalRunId", label: t("op.evalRun.savedRun"), value: t("op.evalRun.savedRunValue", { id: text("evalRunId") }) });
       if (text("judgePrompt")) push({ id: "judgePrompt", label: t("op.evalRun.judgePrompt"), value: text("judgePrompt"), long: true });
+      // A new run of a set with more cases than one call runs, unnarrowed, is
+      // refused (a re-run runs the cases its run stored, so the set's count
+      // does not tell).
+      if (!rerun && caseIds.length === 0 && names.caseCount !== undefined && names.caseCount > MAX_CASES_PER_RUN) {
+        warnings.push(t("op.evalRun.tooManyCases", { max: MAX_CASES_PER_RUN, count: names.caseCount }));
+      }
       warnings.push(t("op.evalRun.warnJudge"), t("op.evalRun.warnCost"), t("op.evalRun.warnTools"));
       break;
     }

@@ -70,13 +70,16 @@ const addBounded = (set: Set<string>, id: string) => {
  *   approval, or with its input complete while its message streamed (the
  *   step before the approval request). A part never seen so is stale (a
  *   reloaded session): interrupted, even if its message streams again.
- * - Started: it was seen working while its message streamed, or it carries
- *   progress (which only a stream delivers). A started run whose message no
+ * - Started: it carries progress (which only a stream delivers), or it was
+ *   seen streaming in a state past approval. A started run whose message no
  *   longer streams (Stop, a dropped connection, a newer turn) is
  *   interrupted.
- * - Approved but not started, message not streaming: the chat has not sent
- *   the approval yet (it waits a tick, or for the message's other
- *   approvals), so it still counts as live.
+ * - Approved but not started: still live. "approval-responded" while its
+ *   message streams does not count as started: the user may approve while
+ *   the message that asked is still streaming, and the chat sends the
+ *   approval only once that stream ends (or after a tick, or after the
+ *   message's other approvals). The cost: a run sent but stopped before its
+ *   first progress stays live instead of interrupted.
  */
 export function isRunInterrupted(
   toolCallId: string,
@@ -91,7 +94,7 @@ export function isRunInterrupted(
   }
   const unfinished = preliminary || state === "input-available" || state === "approval-responded";
   if (!unfinished) return false;
-  if (streaming) addBounded(seenStarted, toolCallId);
+  if (streaming && state !== "approval-responded") addBounded(seenStarted, toolCallId);
   if (!seenBeforeRun.has(toolCallId)) return true;
   return !streaming && (preliminary || seenStarted.has(toolCallId));
 }

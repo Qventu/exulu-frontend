@@ -5,7 +5,9 @@ import en from "@/messages/en.json";
 
 import {
   MAX_RAW_VALUE,
+  changedLabels,
   describeChanges,
+  offersAllowForChat,
   partialCreateAgentId,
   type AgentBefore,
   type AgentChanges,
@@ -162,6 +164,110 @@ describe("describeChanges: knowledge and memory say what the backend does", () =
     const lines = byId(describe_({ memory: { context: null, config: { autosave: true } } }, { memory: "mem-1" }, { contexts: new Map([["mem-1", "Team memory"]]) }));
     expect(lines.memory).toMatchObject({ before: "Team memory", after: "Off (its memory settings are cleared too)" });
     expect(lines["memory.config"]).toBeUndefined();
+  });
+});
+
+describe("describeChanges: the knowledge base editor", () => {
+  const kbNames = { contexts: new Map([["kb-1", "Manuals"], ["kb-2", "Tickets"], ["kb-3", "Policies"]]) };
+  const editorEntry = (grants: Record<string, { create: boolean; update: boolean }>, skip = false) => ({
+    tools: JSON.stringify([
+      {
+        id: "knowledge_base_editor",
+        config: [
+          { name: "knowledge_bases", variable: JSON.stringify(grants), type: "json" },
+          { name: "skip_approval", variable: skip ? "true" : "false", type: "boolean" },
+        ],
+      },
+    ]),
+  });
+  const lineOf = (lines: ReturnType<typeof describeChanges>, id: string) => lines.find((l) => l.id === id);
+
+  test("one line per knowledge base, by name, in the three wordings", () => {
+    const lines = describe_(
+      {
+        knowledge_editor: {
+          contexts: { "kb-1": { create: true, update: true }, "kb-2": { create: true, update: false }, "kb-3": { create: false, update: true } },
+        },
+      },
+      editorEntry({}),
+      kbNames,
+    );
+    expect(lineOf(lines, "knowledge_editor.kb-1")).toMatchObject({ label: "Writes to Manuals", after: "Create and update" });
+    expect(lineOf(lines, "knowledge_editor.kb-2")).toMatchObject({ label: "Writes to Tickets", after: "Create only" });
+    expect(lineOf(lines, "knowledge_editor.kb-3")).toMatchObject({ label: "Writes to Policies", after: "Update only" });
+    // Nothing is left to a raw line.
+    expect(lines.some((l) => l.label.startsWith("knowledge_editor"))).toBe(false);
+  });
+
+  test("a base switched off shows as removed when the stored setting had it, else as no access", () => {
+    const lines = describe_(
+      { knowledge_editor: { contexts: { "kb-1": { create: false, update: false }, "kb-2": { create: false, update: false } } } },
+      editorEntry({ "kb-1": { create: true, update: false } }),
+      kbNames,
+    );
+    expect(lineOf(lines, "knowledge_editor.kb-1")).toMatchObject({ after: "Removed", before: "Create only" });
+    expect(lineOf(lines, "knowledge_editor.kb-2")?.after).toBe("No access");
+  });
+
+  test("a stored base you can see that the change leaves out is removed too", () => {
+    const lines = describe_(
+      { knowledge_editor: { contexts: { "kb-1": { create: true, update: true } } } },
+      editorEntry({ "kb-2": { create: false, update: true }, "kb-hidden": { create: true, update: true } }),
+      kbNames,
+    );
+    expect(lineOf(lines, "knowledge_editor.kb-2")).toMatchObject({ label: "Writes to Tickets", after: "Removed" });
+    // A base the user cannot see is kept by the backend: the card says nothing about it.
+    expect(lineOf(lines, "knowledge_editor.kb-hidden")).toBeUndefined();
+  });
+
+  test("an unresolved context id shows as the id", () => {
+    const lines = describe_({ knowledge_editor: { contexts: { "kb-9": { create: true, update: true } } } });
+    expect(lineOf(lines, "knowledge_editor.kb-9")).toMatchObject({ label: "Writes to kb-9", after: "Create and update" });
+  });
+
+  test("skipping approval shows the setting and the warning; without it there is no warning", () => {
+    const warning = "The agent will save to these knowledge bases without asking.";
+    const on = describe_({ knowledge_editor: { contexts: { "kb-1": { create: true, update: true } }, skip_approval: true } }, editorEntry({}), kbNames);
+    expect(lineOf(on, "knowledge_editor.skip_approval")).toMatchObject({ label: "Skip chat approval", after: "On", before: "Off" });
+    expect(lineOf(on, "knowledge_editor.warning")).toMatchObject({ warning: true, after: warning });
+    const off = describe_({ knowledge_editor: { contexts: { "kb-1": { create: true, update: true } }, skip_approval: false } }, editorEntry({}), kbNames);
+    expect(lineOf(off, "knowledge_editor.warning")).toBeUndefined();
+    const left = describe_({ knowledge_editor: { contexts: { "kb-1": { create: true, update: true } } } }, editorEntry({}), kbNames);
+    expect(lineOf(left, "knowledge_editor.warning")).toBeUndefined();
+    expect(lineOf(left, "knowledge_editor.skip_approval")).toBeUndefined();
+  });
+
+  test("an agent that already writes without asking warns when the change grants more", () => {
+    const stored = editorEntry({ "kb-1": { create: true, update: false } }, true);
+    const more = describe_({ knowledge_editor: { contexts: { "kb-1": { create: true, update: false }, "kb-2": { create: true, update: false } } } }, stored, kbNames);
+    expect(lineOf(more, "knowledge_editor.warning")).toBeDefined();
+    const same = describe_({ knowledge_editor: { contexts: { "kb-1": { create: true, update: false } } } }, stored, kbNames);
+    expect(lineOf(same, "knowledge_editor.warning")).toBeUndefined();
+  });
+
+  test("the editor is said to be added only where the agent lacks it", () => {
+    const change = { knowledge_editor: { contexts: { "kb-1": { create: true, update: true } } } };
+    expect(lineOf(describe_(change, { tools: [] }, kbNames), "knowledge_editor.added")).toMatchObject({
+      label: "Knowledge base editor",
+      after: "Added to the agent",
+    });
+    expect(lineOf(describe_(change, editorEntry({}), kbNames), "knowledge_editor.added")).toBeUndefined();
+  });
+
+  test("a malformed selection is shown raw", () => {
+    const lines = describe_({ knowledge_editor: { contexts: { "kb-1": "all" } } });
+    expect(lineOf(lines, "knowledge_editor.contexts")).toMatchObject({ label: "knowledge_editor.contexts" });
+  });
+
+  test("Allow for this chat: not with a grant or skip_approval, kept when the change only removes", () => {
+    const update = (changes: Record<string, unknown>) => offersAllowForChat({ kind: "update", agentId: "a1", changes: changes as AgentChanges });
+    expect(update({ knowledge_editor: { contexts: { "kb-1": { create: true, update: false } } } })).toBe(false);
+    expect(update({ knowledge_editor: { contexts: {}, skip_approval: true } })).toBe(false);
+    expect(update({ knowledge_editor: { contexts: { "kb-1": { create: false, update: false } }, skip_approval: false } })).toBe(true);
+  });
+
+  test("a finished change names the editor in its changed list", () => {
+    expect(changedLabels(["knowledge_editor"], tr.agents, tr.sidekick)).toEqual(["Knowledge base editor"]);
   });
 });
 

@@ -5,6 +5,7 @@
  * backend (ee/sidekick/agent-changes.ts `AgentChanges`, agent-tools.ts
  * `SidekickChangeOutput`); no React, no fetch.
  */
+import { KB_EDITOR_TOOL_ID, readStoredKbEditor, type KbGrant } from "@/lib/sidekick/kb-editor-config";
 import {
   SIDEKICK_AGENT_CREATE_PART,
   SIDEKICK_AGENT_UPDATE_PART,
@@ -40,6 +41,7 @@ export type AgentChanges = {
     settings?: Record<string, unknown>;
   };
   memory?: { context: string | null; config?: Record<string, unknown> };
+  knowledge_editor?: { contexts: Record<string, KbGrant>; skip_approval?: boolean };
   access?: { rights_mode: "private" | "users" | "roles" | "public"; users?: Grant[]; roles?: Grant[] };
   guest_access?: { enabled: boolean; mode?: "public" | "email" };
 };
@@ -78,9 +80,31 @@ export function readChangeRequest(part: { type?: string; input?: unknown }): Sid
 export const touchesAccess = (changes: AgentChanges): boolean =>
   changes.access !== undefined || changes.guest_access !== undefined;
 
-/** "Allow for this chat" exists only for an update that leaves access alone. */
+/** Mirrors the backend's touchesUnattendedWrite: always asks again. */
+export const touchesUnattendedWrite = (changes: AgentChanges): boolean =>
+  isRecord(changes.knowledge_editor) && changes.knowledge_editor.skip_approval === true;
+
+/**
+ * Mirrors the backend's grantsKnowledgeWrite: a change that grants create or
+ * update on any knowledge base always asks again (on an agent that already
+ * writes without asking, a new grant extends unattended writing).
+ */
+export const grantsKnowledgeWrite = (changes: AgentChanges): boolean => {
+  const contexts = isRecord(changes.knowledge_editor) ? changes.knowledge_editor.contexts : undefined;
+  return isRecord(contexts) && Object.values(contexts).some((p) => isRecord(p) && (p.create === true || p.update === true));
+};
+
+/**
+ * "Allow for this chat" exists only for an update that leaves access alone
+ * and gives the agent no knowledge base writing (the backend asks again for
+ * those anyway). A change that only removes write access keeps it.
+ */
 export const offersAllowForChat = (request: SidekickChangeRequest): boolean =>
-  request.kind === "update" && !!request.agentId && !touchesAccess(request.changes);
+  request.kind === "update" &&
+  !!request.agentId &&
+  !touchesAccess(request.changes) &&
+  !touchesUnattendedWrite(request.changes) &&
+  !grantsKnowledgeWrite(request.changes);
 
 /** The tool's output, or null when there is none yet or it is not ours. */
 export function readChangeOutput(output: unknown): SidekickChangeOutput | null {
@@ -205,6 +229,8 @@ export type ChangeLine = {
   long?: boolean;
   /** Set when `after` was shortened: the whole value, shown on request. */
   full?: string;
+  /** A warning about the change (`after` is its text), shown apart from the rows. */
+  warning?: boolean;
 };
 
 /** The editor's label for each top-level change key (agents namespace). */
@@ -225,9 +251,16 @@ export const CHANGE_LABEL_KEYS: Record<string, string> = {
   guest_access: "editor.sections.guestAccess",
 };
 
+/** Changed keys the editor has no section label for (sidekick namespace). */
+const SIDEKICK_LABEL_KEYS: Record<string, string> = {
+  knowledge_editor: "change.kbEditor",
+};
+
 /** The `changed` list of a finished change, in the editor's words. */
-export const changedLabels = (changed: string[], agents: Tr): string[] =>
-  changed.map((key) => (CHANGE_LABEL_KEYS[key] ? agents(CHANGE_LABEL_KEYS[key]) : key));
+export const changedLabels = (changed: string[], agents: Tr, sidekick: Tr): string[] =>
+  changed.map((key) =>
+    CHANGE_LABEL_KEYS[key] ? agents(CHANGE_LABEL_KEYS[key]) : SIDEKICK_LABEL_KEYS[key] ? sidekick(SIDEKICK_LABEL_KEYS[key]) : key,
+  );
 
 const str = (v: unknown): string => (typeof v === "string" ? v : v == null ? "" : String(v));
 
@@ -356,7 +389,7 @@ export function describeChanges(
   }
 
   // A known group of the wrong shape is left whole to the raw lines below.
-  const group = (key: "tools" | "skills" | "knowledge" | "memory" | "access" | "guest_access") => {
+  const group = (key: "tools" | "skills" | "knowledge" | "knowledge_editor" | "memory" | "access" | "guest_access") => {
     const value: unknown = changes[key];
     if (!isRecord(value)) return null;
     cover(key);
@@ -439,6 +472,70 @@ export function describeChanges(
     if (isRecord(memory.config) && memory.context !== null) {
       cover("memory.config");
       if (Object.keys(memory.config).length) push({ id: "memory.config", label: sidekick("change.memorySettings"), after: entries(memory.config) });
+    }
+  }
+
+  const editor = group("knowledge_editor");
+  if (editor) {
+    // The stored setting: what "removed" and the warning compare against.
+    // On a create it is the new agent's (none); on an update unknown until
+    // the current agent has loaded.
+    const stored = base ? readStoredKbEditor(base.tools) : null;
+    const grantText = (g: KbGrant | undefined) =>
+      sidekick(
+        g?.create && g.update ? "change.kbCreateUpdate" : g?.create ? "change.kbCreateOnly" : g?.update ? "change.kbUpdateOnly" : "change.kbNoAccess",
+      );
+    const baseLine = (id: string, after: string) =>
+      push({
+        id: `knowledge_editor.${id}`,
+        label: sidekick("change.kbWritesTo", { name: names.contexts?.get(id) || id }),
+        after,
+        ...(before && stored ? { before: grantText(stored.grants[id]) } : {}),
+      });
+    const contexts = editor.contexts;
+    const valid =
+      isRecord(contexts) &&
+      Object.values(contexts).every((p) => isRecord(p) && typeof p.create === "boolean" && typeof p.update === "boolean");
+    if (valid) {
+      cover("knowledge_editor.contexts");
+      const requested = contexts as Record<string, KbGrant>;
+      // What this change sets for the bases it names. The backend keeps
+      // grants on bases the user cannot see, so nothing here claims these
+      // are the only ones.
+      for (const [id, grant] of Object.entries(requested)) {
+        const on = grant.create || grant.update;
+        baseLine(id, on ? grantText(grant) : stored?.grants[id] ? sidekick("change.kbRemoved") : grantText(undefined));
+      }
+      // A stored base the user can see (the card has its name) that the
+      // change leaves out loses its access too (backend applyKnowledgeEditor).
+      for (const id of Object.keys(stored?.grants ?? {})) {
+        if (!Object.hasOwn(requested, id) && names.contexts?.has(id)) baseLine(id, sidekick("change.kbRemoved"));
+      }
+    }
+    const skip = typeof editor.skip_approval === "boolean" ? editor.skip_approval : undefined;
+    if (skip !== undefined) {
+      cover("knowledge_editor.skip_approval");
+      push({
+        id: "knowledge_editor.skip_approval",
+        label: agents("editor.knowledge.editing.skipApprovalTitle"),
+        after: onOff(skip),
+        ...(before && stored ? { before: onOff(stored.skipApproval) } : {}),
+      });
+    }
+    // Unattended writing: switched on now, or already on and this change
+    // grants a right the agent did not have.
+    const grantsMore =
+      valid &&
+      Object.entries(contexts as Record<string, KbGrant>).some(([id, g]) => {
+        const had = stored?.grants[id];
+        return (g.create && !had?.create) || (g.update && !had?.update);
+      });
+    if (skip === true || (skip === undefined && !!stored?.skipApproval && grantsMore)) {
+      push({ id: "knowledge_editor.warning", label: "", after: sidekick("change.kbUnattendedWarning"), warning: true });
+    }
+    // The backend adds the editor to an agent that does not have it yet.
+    if (stored && !stored.present) {
+      push({ id: "knowledge_editor.added", label: sidekick("change.kbEditor"), after: sidekick("change.knowledgeSearchAdded") });
     }
   }
 

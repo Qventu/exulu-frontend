@@ -9,8 +9,10 @@
  *                 so nothing accumulates; rows keep the value's order) and
  *                 "n of m done". At the end (`sidekick_eval_results`): the
  *                 summary, the rows, each opening to the question, the
- *                 expected answer, the agent's answer and any error; a
- *                 notice when the Sidekick stopped early; "Open results".
+ *                 expected answer, the agent's answer (when it gave text)
+ *                 and any error; a note when a text was cut (the backend
+ *                 shortens them, ending in "…"); a notice when the Sidekick
+ *                 stopped early; "Open results".
  *   routine run   while it works: the current state in words. At the end:
  *                 the outcome, the error, a notice when it waits for an
  *                 approval or may still finish; a jump to the routine.
@@ -72,6 +74,11 @@ function CaseScore({ score }: { score?: number }) {
 /* ---------------------------------------------------------------------------
  * Test run
  * ------------------------------------------------------------------------- */
+
+/** The backend cuts long case texts and ends them with "…". */
+const isCut = (text: string | undefined) => !!text?.endsWith("…");
+const hasCutText = (cases: EvalCase[]) =>
+  cases.some((c) => isCut(c.question) || isCut(c.expected) || isCut(c.answer) || isCut(c.error));
 
 export const EvalRunView = React.memo(function EvalRunView({
   progress,
@@ -145,6 +152,7 @@ function EvalResultsView({ output }: { output: EvalResults }) {
           )}
         </div>
       </div>
+      {!notStarted && hasCutText(output.cases) && <p className="text-xs text-muted-foreground">{t("run.textsCut")}</p>}
       {output.stoppedEarly && (
         <Notice text={t(notStarted ? "run.notStarted" : "run.timeLimit")} />
       )}
@@ -182,7 +190,8 @@ function ResultRow({ c }: { c: EvalCase }) {
         <div id={panelId} className="space-y-1.5 px-3 pb-3">
           <TextBlock caption={t("run.question")} text={c.question || t("change.empty")} />
           <TextBlock caption={t("run.expected")} text={c.expected || t("change.empty")} muted />
-          {c.answer !== undefined && <TextBlock caption={t("run.answer")} text={c.answer || t("change.empty")} />}
+          {/* No text answer: the error line says so; no empty answer block. */}
+          {c.answer && <TextBlock caption={t("run.answer")} text={c.answer} />}
           {c.error && <TextBlock caption={t("run.error")} text={c.error} />}
         </div>
       )}

@@ -33,6 +33,7 @@ type AgentChangeShape = {
   skills?: { attach?: string[]; detach?: string[] };
   knowledge?: { contexts?: string[] };
   memory?: { context: string | null };
+  knowledge_editor?: unknown;
   access?: { users?: Array<{ id: string | number }>; roles?: unknown };
 };
 
@@ -47,6 +48,11 @@ export type AgentChangeRefs = {
   failed: boolean;
   /** Reads the agent again after a failure. */
   retry: () => void;
+  /**
+   * The knowledge bases are still loading for a knowledge base editor change:
+   * which stored grants the user can see (and so loses) is known only then.
+   */
+  contextsLoading: boolean;
   names: {
     tools: Map<string, string>;
     skills: Map<string, string>;
@@ -102,7 +108,8 @@ export function useAgentChangeRefs({
 }): AgentChangeRefs {
   const needsTools = !!changes.tools?.enable?.length;
   const needsSkills = !!changes.skills?.attach?.length;
-  const needsContexts = !!changes.knowledge?.contexts?.length || !!changes.memory?.context;
+  const needsContexts =
+    !!changes.knowledge?.contexts?.length || !!changes.memory?.context || changes.knowledge_editor !== undefined;
   const needsAccess = changes.access !== undefined;
 
   const agentQuery = useQuery(GET_AGENT_EDITOR, {
@@ -178,5 +185,7 @@ export function useAgentChangeRefs({
     });
   }, [refetchAgent]);
 
-  return { before, loading: agentQuery.loading, failed, retry, names };
+  const contextsLoading = active && changes.knowledge_editor !== undefined && contextsQuery.loading;
+
+  return { before, loading: agentQuery.loading, failed, retry, contextsLoading, names };
 }

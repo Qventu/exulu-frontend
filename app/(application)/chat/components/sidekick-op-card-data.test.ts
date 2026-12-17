@@ -91,10 +91,55 @@ describe("describeOp", () => {
     );
   });
 
+  test("an existing case without a question keeps it, and says so", () => {
+    const op = describeOp(
+      "evalSetSave",
+      { evalSetId: "s1", name: "Refunds", cases: [{ id: "c1", name: "Late refund", expected: "No, 30 days at most." }] },
+      t,
+    );
+    expect(op.lines.map((l) => l.id)).toEqual(["evalSetId", "name", "cases.0"]);
+    expect(op.lines[2].value).toBe("Question: kept as it is\nExpected answer: No, 30 days at most.\nUpdates an existing case.");
+  });
+
+  test("a new case without a question is invalid input: shown raw", () => {
+    const op = describeOp("evalSetSave", { evalSetId: "s1", name: "Refunds", cases: [{ name: "Late refund", expected: "No." }] }, t);
+    const line = op.lines.find((l) => l.id === "cases.0")!;
+    expect(line.label).toBe("cases.0");
+    expect(line.value).toBe('{"name":"Late refund","expected":"No."}');
+  });
+
+  test("a case id on a new set is not labelled an update, and the id is shown", () => {
+    const op = describeOp("evalSetSave", { name: "Refunds", cases: [{ id: "c1", name: "Late refund", question: "Refund?", expected: "No." }] }, t);
+    const text = op.lines.map((l) => `${l.label} | ${l.value}`).join("\n");
+    expect(text).not.toContain("Updates an existing case.");
+    expect(text).toContain("cases.0.id | c1");
+  });
+
+  test("a re-run keeps the run's pass mark and judge: no default is claimed", () => {
+    const text = lineText("evalRun", { evalSetId: "s1", agentId: "a1", evalRunId: "e1" });
+    expect(text).toContain("Pass mark | as saved in the run");
+    expect(text).not.toContain("(default)");
+  });
+
+  test("a re-run with a pass mark, judge or name shows them as given", () => {
+    const text = lineText("evalRun", { evalSetId: "s1", agentId: "a1", evalRunId: "e1", passThreshold: 90, judgePrompt: "Be strict.", name: "Again" });
+    expect(text).toContain("Pass mark | 90 of 100");
+    expect(text).toContain("Judge instructions | Be strict.");
+    expect(text).toContain("Name | Again");
+  });
+
+  test("more than 20 cases without a selection warns that the call will be refused", () => {
+    const warning = "The Sidekick can run at most 20 cases at a time. This set has 25, so this call will be refused.";
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1" }, t, { caseCount: 25 }).warnings).toContain(warning);
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1", caseIds: [] }, t, { caseCount: 25 }).warnings).toContain(warning);
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1", caseIds: ["c1"] }, t, { caseCount: 25 }).warnings).not.toContain(warning);
+    expect(describeOp("evalRun", { evalSetId: "s1", agentId: "a1" }, t, { caseCount: 20 }).warnings).not.toContain(warning);
+  });
+
   test("a test run states the three warnings", () => {
     const op = describeOp("evalRun", { evalSetId: "s1", agentId: "a1" }, t);
     expect(op.warnings).toEqual([
-      "The agent's own model grades its answers: the same model that answers also judges, so scores can be generous, and grading spends that model's budget.",
+      "The agent's own model grades its answers: the same model that answers also judges, so scores can be generous, and grading spends that model's budget. The judge compares the agent's answer with the expected answer only; it does not see the question.",
       "Each case costs at least two model calls: the agent's answer and the judge's score.",
       "During the run the agent may use all its tools without asking anyone, including tools that send or change things: real e-mails, real records.",
     ]);
