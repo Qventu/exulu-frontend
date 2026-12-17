@@ -38,6 +38,7 @@ import { getToken } from "@/lib/api/client";
 import { can } from "@/lib/rights";
 import { sidekickWorkingLabelKey } from "@/lib/sidekick/tool-labels";
 import { SIDEKICK_TOOL_NAMES } from "@/lib/sidekick/tool-names";
+import { webSearchProviderLabel } from "@/lib/web-search-providers";
 import { GET_VARIABLES_LITE } from "@/queries/queries";
 
 import { isAllowedSubmitUrl } from "./credential-request-data";
@@ -270,7 +271,8 @@ function SecretForm({
             {t("secret.expired")}
           </p>
         )}
-        {!expired && !canWrite && (
+        {!expired && !canWrite && offerExisting && <p className="text-sm text-muted-foreground">{t("secret.readOnly")}</p>}
+        {!expired && !canWrite && !offerExisting && (
           <p role="alert" className="text-sm text-destructive">
             {t("secret.noAccess")}
           </p>
@@ -287,7 +289,7 @@ function SecretForm({
             >
               {input.providerChoices.map((choice) => (
                 <option key={choice} value={choice}>
-                  {choice.charAt(0).toUpperCase() + choice.slice(1)}
+                  {webSearchProviderLabel(choice) ?? choice}
                 </option>
               ))}
             </select>

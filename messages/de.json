@@ -7172,7 +7172,7 @@
       "routineRun": "Führt die Routine aus",
       "routineEmailTrigger": "Setzt den E-Mail-Auslöser",
       "requestSecret": "Fragt nach einem Schlüssel",
-      "settingsRead": "Einstellungen des Sidekick lesen",
+      "settingsRead": "Schlägt die Einstellungen des Sidekick nach",
       "settingsReadWorking": "Liest die Einstellungen des Sidekick",
       "settingsSet": "Ändert die Einstellungen des Sidekick"
     },
@@ -7196,6 +7196,7 @@
       "keepEditing": "Namen ändern",
       "expired": "Diese Anfrage ist abgelaufen. Fragen Sie den Sidekick erneut.",
       "noAccess": "Sie können auf dieser Instanz keine Schlüssel speichern. Bitten Sie eine Person, deren Rolle Variablen verwalten darf.",
+      "readOnly": "Sie können einen bereits gespeicherten Schlüssel auswählen. Einen neuen Schlüssel kann nur eine Person hinzufügen, deren Rolle Variablen verwalten darf.",
       "unknownVariable": "Dieser Schlüssel existiert nicht mehr. Wählen Sie einen anderen.",
       "invalid": "Der Schlüssel oder sein Name ist ungültig. Prüfen Sie beides und versuchen Sie es erneut.",
       "failed": "Der Schlüssel konnte nicht gespeichert werden. Versuchen Sie es erneut.",

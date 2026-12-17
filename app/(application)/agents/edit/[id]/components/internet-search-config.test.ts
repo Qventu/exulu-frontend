@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 
 import { WEB_SEARCH_PROVIDERS } from "@/lib/web-search-providers";
 
-import { normalizeInternetSearchConfig } from "./internet-search-config";
+import { newToolEntry, normalizeInternetSearchConfig } from "./internet-search-config";
 import type { ToolConfigEntry } from "./tool-config-fields";
 
 describe("normalizeInternetSearchConfig", () => {
@@ -23,6 +23,15 @@ describe("normalizeInternetSearchConfig", () => {
       { name: "api_key", type: "variable", variable: "new" },
       { name: "provider", type: "string", variable: "tavily" },
     ]);
+  });
+
+  test("an empty api_key row counts as absent: the old row's key is kept", () => {
+    const result = normalizeInternetSearchConfig([
+      { name: "api_key", type: "variable", variable: "" },
+      { name: "perplexity_api_key", type: "variable", variable: "old_key" },
+    ]);
+    expect(result.filter((c) => c.name === "api_key")).toEqual([{ name: "api_key", type: "variable", variable: "old_key" }]);
+    expect(result.some((c) => c.name === "perplexity_api_key")).toBe(false);
   });
 
   test("adds the provider row to a new entry", () => {
@@ -57,5 +66,21 @@ describe("normalizeInternetSearchConfig", () => {
 
   test("offers the three providers", () => {
     expect(WEB_SEARCH_PROVIDERS.map((p) => p.id)).toEqual(["perplexity", "tavily", "brave"]);
+  });
+});
+
+describe("newToolEntry", () => {
+  const tool = (id: string, config: { name: string; type: string }[]) => ({ id, type: "function", name: id, config }) as never;
+
+  test("adding web search seeds the default provider next to the empty key", () => {
+    const entry = newToolEntry(tool("internet_search", [{ name: "api_key", type: "variable" }, { name: "provider", type: "string" }]));
+    expect(entry.config).toEqual([
+      { name: "api_key", type: "variable", variable: "" },
+      { name: "provider", type: "string", variable: "perplexity" },
+    ]);
+  });
+
+  test("another tool's config is left as it is", () => {
+    expect(newToolEntry(tool("other", [{ name: "x", type: "string" }])).config).toEqual([{ name: "x", type: "string", variable: "" }]);
   });
 });

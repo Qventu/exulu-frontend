@@ -572,6 +572,39 @@ describe("SidekickOpCard: the Sidekick's settings", () => {
     expect(screen.getByRole("button", { name: "Deny" })).toBeTruthy();
   });
 
+  const savedSettings = (changed: string[], result: string) =>
+    ({
+      ...settingsSet,
+      state: "output-available",
+      approval: { id: "ap-1", approved: true },
+      output: { type: "sidekick_changed", action: "updated", resource: { type: "sidekick_settings", id: "sidekick", label: "Sidekick" }, changed, result },
+    }) as unknown as DynamicToolUIPart;
+  const RELOAD_HINT = "Applies to new Sidekick chats after a reload.";
+
+  test("a web search only save shows the server's text and no reload hint", () => {
+    render(
+      <Tree>
+        <SidekickOpCard part={savedSettings(["web_search"], "The Sidekick's settings were saved. Web search now uses Brave Search with the key variable \"K\".")} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("Settings saved")).toBeTruthy();
+    expect(screen.getByText(/Web search now uses Brave Search/)).toBeTruthy();
+    expect(screen.queryByText(RELOAD_HINT)).toBeNull();
+  });
+
+  test("a model save shows the reload hint and the unchecked-model warning", () => {
+    render(
+      <Tree>
+        <SidekickOpCard
+          part={savedSettings(["recommended_model"], "The Sidekick's settings were saved. The recommended model is now gpt-x; it applies to new Sidekick chats after a reload. The model could not be checked against a model list on this instance, so check that it works.")}
+          addToolApprovalResponse={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText(/could not be checked against a model list/)).toBeTruthy();
+    expect(screen.getByText(RELOAD_HINT)).toBeTruthy();
+  });
+
   test("a saved result says so, with the reload hint and no jump button", () => {
     const onChange = vi.fn();
     render(
@@ -587,7 +620,7 @@ describe("SidekickOpCard: the Sidekick's settings", () => {
                 type: "sidekick_changed",
                 action: "updated",
                 resource: { type: "sidekick_settings", id: "sidekick", label: "Sidekick" },
-                changed: ["web_search"],
+                changed: ["recommended_model"],
                 result: "Saved.",
               },
             } as unknown as DynamicToolUIPart
@@ -601,7 +634,7 @@ describe("SidekickOpCard: the Sidekick's settings", () => {
     expect(screen.queryByRole("link")).toBeNull();
   });
 
-  test("no access shows the localised lead", () => {
+  test("no access shows the localised lead and the backend text", () => {
     render(
       <Tree>
         <SidekickOpCard
@@ -613,5 +646,6 @@ describe("SidekickOpCard: the Sidekick's settings", () => {
       </Tree>,
     );
     expect(screen.getByText("Only admins.")).toBeTruthy();
+    expect(screen.getByText("Not done: you don't have access to this.")).toBeTruthy();
   });
 });

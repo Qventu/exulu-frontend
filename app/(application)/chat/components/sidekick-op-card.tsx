@@ -270,7 +270,7 @@ function OpResult({ output }: { output: SidekickOpOutput }) {
       // Nothing written: neutral, and the backend's text says why.
       const unchanged = output.changed.length === 0;
       const Icon = unchanged ? Info : CheckCircle2;
-      // The Sidekick's own settings: nothing to open, and a saved model shows on a reload only.
+      // The Sidekick's own settings: nothing to open, and a saved model shows on a reload only (a web search change applies at once).
       const settings = output.resource.type === "sidekick_settings" && !unchanged;
       return (
         <div className="my-2 space-y-3 rounded-lg border border-border bg-card p-4">
@@ -284,10 +284,9 @@ function OpResult({ output }: { output: SidekickOpOutput }) {
                     ? t("op.settings.saved")
                     : t(output.action === "created" ? "change.created" : "change.updated", { name })}
               </p>
-              {settings ? (
+              {output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>}
+              {settings && output.changed.includes("recommended_model") && (
                 <p className="text-xs text-muted-foreground">{t("op.settings.savedHint")}</p>
-              ) : (
-                output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>
               )}
             </div>
           </div>

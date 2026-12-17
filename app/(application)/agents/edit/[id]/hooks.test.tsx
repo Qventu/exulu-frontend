@@ -73,3 +73,19 @@ describe("useAgentEditor session_optimization", () => {
     expect(result.current.dirty).toBe(false);
   });
 });
+
+describe("useAgentEditor legacy web search entry", () => {
+  const legacy = {
+    ...agent,
+    tools: [{ id: "internet_search", type: "function", name: "Web search", config: [{ name: "perplexity_api_key", type: "variable", variable: "my_key" }] }],
+  } as unknown as Agent;
+
+  it("moves the old key row to api_key, adds the provider, and is not dirty on load", () => {
+    const { result } = renderHook(() => useAgentEditor(legacy));
+    expect(result.current.tools[0]!.config).toEqual([
+      { name: "api_key", type: "variable", variable: "my_key" },
+      { name: "provider", type: "string", variable: "perplexity" },
+    ]);
+    expect(result.current.dirty).toBe(false);
+  });
+});

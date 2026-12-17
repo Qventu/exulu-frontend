@@ -22,7 +22,7 @@ import type { ExuluTool } from "@/types/models/tool";
 import { AddItemsDialog, type PickerKind } from "../components/add-items-dialog";
 import { AgentToolWithDetails } from "../components/agent-hierarchy-view";
 import { AgentToolCard } from "../components/agent-tool-card";
-import { normalizeInternetSearchConfig } from "../components/internet-search-config";
+import { newToolEntry } from "../components/internet-search-config";
 import { KB_EDITOR_TOOL_ID } from "../components/kb-editing/config-schema";
 import { KbEditingConfigPanel } from "../components/kb-editing/kb-editing-config-panel";
 import { ToolConfigurationElement, type ToolConfigEntry } from "../components/tool-config-fields";
@@ -58,18 +58,8 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
   const orphanTools = editor.tools.filter((et) => !byId.has(et.id) && et.id !== "agentic_context_search");
   const enabledSkills: SkillRef[] = editor.skills.map((s) => refs.skills.find((r) => r.id === s.id) ?? s);
 
-  const toolConfigEntry = (tool: ExuluTool): AgentTool => {
-    const config = tool.config?.map((c) => ({ name: c.name, variable: "", type: c.type as any })) || [];
-    return {
-      id: tool.id,
-      type: tool.type as any,
-      name: tool.name,
-      config: tool.id === "internet_search" ? (normalizeInternetSearchConfig(config as ToolConfigEntry[]) as AgentTool["config"]) : config,
-    };
-  };
-
   const addTools = (tools: ExuluTool[]) => {
-    editor.setTools([...editor.tools, ...tools.map(toolConfigEntry)]);
+    editor.setTools([...editor.tools, ...tools.map(newToolEntry)]);
     const needsConfig = tools.filter((tool) => tool.config && tool.config.length > 0);
     if (needsConfig.length === 1) setSheetOpen(needsConfig[0]!.id);
   };

@@ -7172,7 +7172,7 @@
       "routineRun": "Running the routine",
       "routineEmailTrigger": "Setting the e-mail trigger",
       "requestSecret": "Asking for a key",
-      "settingsRead": "Read the Sidekick's settings",
+      "settingsRead": "Looking up the Sidekick's settings",
       "settingsReadWorking": "Reading the Sidekick's settings",
       "settingsSet": "Changing the Sidekick's settings"
     },
@@ -7196,6 +7196,7 @@
       "keepEditing": "Change the name",
       "expired": "This request has expired. Ask the Sidekick again.",
       "noAccess": "You cannot store keys on this instance. Ask a person whose role may manage variables.",
+      "readOnly": "You can choose a key that is already stored. Only a person whose role may manage variables can add a new one.",
       "unknownVariable": "This key no longer exists. Choose another one.",
       "invalid": "The key or its name is not valid. Check both and try again.",
       "failed": "The key could not be saved. Try again.",

@@ -5,9 +5,7 @@
  * passes through here.
  */
 import { SIDEKICK_SECRET_PART } from "@/lib/sidekick/tool-names";
-
-export type WebSearchProviderId = "perplexity" | "tavily" | "brave";
-const PROVIDERS: readonly string[] = ["perplexity", "tavily", "brave"];
+import { WEB_SEARCH_PROVIDER_IDS, type WebSearchProviderId } from "@/lib/web-search-providers";
 
 export type SecretRequestInput = {
   purpose: string;
@@ -26,7 +24,7 @@ export const readSecretInput = (part: { input?: unknown }): SecretRequestInput =
     purpose: typeof input.purpose === "string" ? input.purpose : "",
     suggestedName: typeof input.suggested_name === "string" ? input.suggested_name : "",
     providerChoices: Array.isArray(input.provider_choices)
-      ? (input.provider_choices.filter((p) => typeof p === "string" && PROVIDERS.includes(p)) as WebSearchProviderId[])
+      ? (input.provider_choices.filter((p) => typeof p === "string" && WEB_SEARCH_PROVIDER_IDS.includes(p)) as WebSearchProviderId[])
       : [],
     existingVariableOk: input.existing_variable_ok === true,
   };

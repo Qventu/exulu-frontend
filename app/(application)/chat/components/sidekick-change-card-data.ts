@@ -11,7 +11,7 @@ import {
   SIDEKICK_AGENT_UPDATE_PART,
 } from "@/lib/sidekick/tool-names";
 import type { SidekickChangeOutput } from "@/lib/sidekick/types";
-import { webSearchProviderLabel } from "@/lib/web-search-providers";
+import { webSearchProviderLabel, type WebSearchProviderId } from "@/lib/web-search-providers";
 
 import { formatValue, MAX_RAW_VALUE, rawValue } from "./sidekick-card-lines";
 
@@ -34,7 +34,7 @@ export type AgentChanges = {
   model?: string;
   sandbox_enabled?: boolean;
   max_tool_steps?: number;
-  tools?: { enable?: string[]; disable?: string[]; web_search?: { provider?: "perplexity" | "tavily" | "brave"; variable: string } };
+  tools?: { enable?: string[]; disable?: string[]; web_search?: { provider?: WebSearchProviderId; variable: string } };
   skills?: { attach?: string[]; detach?: string[] };
   knowledge?: {
     contexts?: string[];

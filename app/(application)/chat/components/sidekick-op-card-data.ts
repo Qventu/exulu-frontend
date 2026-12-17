@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the Sidekick's eval and routine card (sidekick-op-card.tsx):
+ * Pure helpers for the Sidekick's eval, routine and settings card (sidekick-op-card.tsx):
  * which parts it owns, what each tool call asks for in plain language, what
  * the tool returned, and the progress the two run tools yield while they
  * work. The shapes are the contract with the backend (lib/sidekick/types.ts);

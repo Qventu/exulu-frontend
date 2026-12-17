@@ -322,10 +322,19 @@ describe("SidekickSecretCard: review fixes", () => {
     expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: false });
   });
 
+  test("the provider options use the display names", () => {
+    renderCard();
+    expect(screen.getByRole("option", { name: "Brave Search" })).toBeTruthy();
+    expect(screen.getByRole("option", { name: "Tavily" })).toBeTruthy();
+  });
+
   test("a reader may still use a stored key when the tool allows it", async () => {
     fetchMock.mockResolvedValue(answer(200, { ok: true, variable: "BRAVE_KEY" }));
     const respond = renderCard(part({ existing_variable_ok: true }), vi.fn(), { user: { id: 3, super_admin: false, role: { name: "r", variables: "read" } } });
-    expect(screen.getByText(/You cannot store keys on this instance/)).toBeTruthy();
+    // Neutral text instead of the red no-access line, because a stored key can be chosen.
+    expect(screen.getByText("You can choose a key that is already stored. Only a person whose role may manage variables can add a new one.")).toBeTruthy();
+    expect(screen.queryByText(/You cannot store keys on this instance/)).toBeNull();
+    expect(screen.queryByRole("alert")).toBeNull();
     expect(screen.queryByLabelText("Key")).toBeNull();
     expect((screen.getByRole("switch") as HTMLButtonElement).getAttribute("aria-checked")).toBe("true");
     fireEvent.change(screen.getByLabelText("Stored key"), { target: { value: "BRAVE_KEY" } });
