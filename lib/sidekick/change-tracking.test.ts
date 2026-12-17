@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { MAX_ANNOUNCED, resetChangeTracking, shouldEmitChange } from "./change-tracking";
+import { MAX_ANNOUNCED, MAX_SEEN_BEFORE_RUN, resetChangeTracking, shouldEmitChange, wasSeenBeforeRun } from "./change-tracking";
 
 beforeEach(resetChangeTracking);
 
@@ -41,5 +41,24 @@ describe("shouldEmitChange", () => {
   test("a call without an id never fires", () => {
     expect(shouldEmitChange("", "input-available", false)).toBe(false);
     expect(shouldEmitChange("", "output-available", true)).toBe(false);
+  });
+});
+
+describe("wasSeenBeforeRun", () => {
+  test("a call seen asking for approval stays seen through its run", () => {
+    expect(wasSeenBeforeRun("r1", "approval-requested")).toBe(true);
+    expect(wasSeenBeforeRun("r1", "approval-responded")).toBe(true);
+    expect(wasSeenBeforeRun("r1", "output-available")).toBe(true);
+  });
+
+  test("a call first seen working (a reloaded session) was not seen before it ran", () => {
+    expect(wasSeenBeforeRun("r2", "input-available")).toBe(false);
+    expect(wasSeenBeforeRun("r2", "output-available")).toBe(false);
+  });
+
+  test("the record stays bounded: the oldest ids go first", () => {
+    for (let i = 0; i <= MAX_SEEN_BEFORE_RUN; i += 1) wasSeenBeforeRun(`s${i}`, "input-streaming");
+    expect(wasSeenBeforeRun("s0", "input-available")).toBe(false);
+    expect(wasSeenBeforeRun(`s${MAX_SEEN_BEFORE_RUN}`, "input-available")).toBe(true);
   });
 });

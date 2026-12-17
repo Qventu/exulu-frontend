@@ -13,38 +13,42 @@
  *                              for this chat": each of these calls spends
  *                              budget or lets an agent act unattended. Names
  *                              resolve through use-op-refs; the raw id shows
- *                              until then, and Allow does not wait for them.
+ *                              until then, and Allow does not wait for them,
+ *                              except for the e-mail trigger's current
+ *                              senders, which change what is approved
  *   approved / running       → the tool's working line ("Running the
- *                              tests…"), also while a run reports progress
- *                              (readOpProgress; the live views are Task 8)
+ *                              tests…"); a run's progress (readOpProgress)
+ *                              in its live view (sidekick-run-views.tsx)
+ *   run left unfinished      → "interrupted" when this page session never saw
+ *                              the call before it ran (a reloaded session):
+ *                              its stream is gone, so no endless spinner
  *   sidekick_changed         → what was saved and a jump button; announces
  *                              the change once (emitChanged), only for a
- *                              call this page saw run
+ *                              call this page saw run; a run's final result
+ *                              announces its eval run or routine the same way
  *   sidekick_schedule        → the schedule, next run and time zone; a read
  *                              (no cron, no remove) never asks and renders
  *                              as one compact line
- *   run results              → the backend's text and a jump button
+ *   run results              → the run views' final state and a jump button
  *   no access / error        → a localised lead line, the backend's text
  */
 
 import type { ChatAddToolApproveResponseFunction, DynamicToolUIPart } from "ai";
 import { useTranslations } from "next-intl";
-import Link from "next/link";
 import * as React from "react";
 
-import { AlertTriangle, CheckCircle2, Clock, ExternalLink, Pencil } from "@/components/icons";
+import { AlertTriangle, CheckCircle2, Clock, Pencil } from "@/components/icons";
 import { RelativeTime } from "@/components/primitives/relative-time";
 import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { useOpRefs } from "@/components/sidekick/use-op-refs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { shouldEmitChange } from "@/lib/sidekick/change-tracking";
-import { resourceHref } from "@/lib/sidekick/resource-href";
+import { shouldEmitChange, wasSeenBeforeRun } from "@/lib/sidekick/change-tracking";
 import { SIDEKICK_TOOL_NAMES } from "@/lib/sidekick/tool-names";
 import { sidekickWorkingLabelKey } from "@/lib/sidekick/tool-labels";
-import type { SidekickOpOutput, SidekickResource } from "@/lib/sidekick/types";
+import type { SidekickOpOutput } from "@/lib/sidekick/types";
 
-import { ChangeRow, ResultBox, StatusLine } from "./sidekick-card-parts";
+import { ChangeRow, JumpButton, ResultBox, StatusLine } from "./sidekick-card-parts";
 import { formatValue } from "./sidekick-card-lines";
 import {
   describeOp,
@@ -52,21 +56,16 @@ import {
   opInput,
   opRefIds,
   readOpOutput,
+  readOpProgress,
   sidekickOpKind,
   type Translator,
 } from "./sidekick-op-card-data";
+import { EvalRunView, RoutineRunView, RunInterruptedView } from "./sidekick-run-views";
 
 export interface SidekickOpCardProps {
   part: DynamicToolUIPart;
   addToolApprovalResponse: ChatAddToolApproveResponseFunction;
 }
-
-const OPEN_KEYS: Record<SidekickResource["type"], string> = {
-  agent: "change.openAgent",
-  eval_set: "op.openEvalSet",
-  eval_run: "op.openEvalRun",
-  routine: "op.openRoutine",
-};
 
 export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCardProps) {
   const t = useTranslations("sidekick");
@@ -79,15 +78,28 @@ export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCard
   const ids = React.useMemo(() => (kind ? opRefIds(kind, part.input) : {}), [kind, part.input]);
   const names = useOpRefs({ ...ids, active: pending && !!kind });
   const output = React.useMemo(() => readOpOutput(part), [part]);
+  const progress = React.useMemo(() => readOpProgress(part), [part]);
+  const preliminary = part.state === "output-available" && (part as { preliminary?: boolean }).preliminary === true;
 
-  // --- announce a finished change once -----------------------------------------
+  // --- announce a finished change, or a run's result, once ---------------------
   const toolCallId = part.toolCallId ?? "";
-  const changedResource = output?.type === "sidekick_changed" ? output.resource : null;
+  const changedResource =
+    output?.type === "sidekick_changed" || output?.type === "sidekick_eval_results" || output?.type === "sidekick_routine_run"
+      ? output.resource
+      : null;
+  // A progress value arrives as "output-available" too; to the tracking it is
+  // still running, or the first one would end the call's live record.
+  const trackedState = preliminary ? "output-preliminary" : part.state;
   React.useEffect(() => {
-    if (shouldEmitChange(toolCallId, part.state, !!changedResource) && changedResource) {
+    if (shouldEmitChange(toolCallId, trackedState, !!changedResource) && changedResource) {
       emitChanged(changedResource);
     }
-  }, [toolCallId, part.state, changedResource, emitChanged]);
+  }, [toolCallId, trackedState, changedResource, emitChanged]);
+
+  // A run left unfinished that this page session never saw ask (a reloaded
+  // session) is interrupted. Idempotent, so safe during render.
+  const isRun = kind === "evalRun" || kind === "routineRun";
+  const seenBeforeRun = wasSeenBeforeRun(toolCallId, part.state);
 
   if (!kind) return null;
   const tr = t as unknown as Translator;
@@ -111,9 +123,24 @@ export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCard
     return <ResultBox tone="error" lead={t("op.errorLead")} text={part.errorText ?? ""} />;
   }
 
+  const interrupted = isRun && !seenBeforeRun && (preliminary || (part.state !== "output-available" && !pending));
+  if (interrupted) {
+    const runId = kind === "evalRun" ? input.evalSetId : input.routineId;
+    return (
+      <RunInterruptedView
+        run={kind === "evalRun" ? "eval" : "routine"}
+        id={typeof runId === "string" && runId ? runId : progress?.type === "sidekick_eval_progress" ? progress.evalSetId : undefined}
+      />
+    );
+  }
+
   if (part.state === "output-available") {
     // A preliminary output is a run's progress: still working.
-    if ((part as { preliminary?: boolean }).preliminary === true) return <StatusLine icon="spinner" text={working} />;
+    if (preliminary) {
+      if (progress?.type === "sidekick_eval_progress") return <EvalRunView progress={progress} />;
+      if (progress?.type === "sidekick_routine_progress") return <RoutineRunView progress={progress} />;
+      return <StatusLine icon="spinner" text={working} />;
+    }
     if (!output) {
       return <ResultBox tone="neutral" lead={t("op.unknownResult")} text={formatValue(part.output)} />;
     }
@@ -127,6 +154,9 @@ export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCard
   // --- awaiting approval ----------------------------------------------------------
   const approvalId = (part as { approval?: { id?: string } }).approval?.id;
   const { title, lines, warnings } = describeOp(kind, input, tr, names);
+  // The trigger's current senders are what a call without senders approves:
+  // Allow waits for them. A failed lookup does not block (the card says so).
+  const allowWaits = kind === "routineEmailTrigger" && names.emailTrigger?.status === "loading";
 
   return (
     <Card className="mt-3 border-border bg-card">
@@ -165,6 +195,8 @@ export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCard
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
               className="h-11 sm:h-9 sm:flex-1"
+              disabled={allowWaits}
+              aria-busy={allowWaits || undefined}
               onClick={() => addToolApprovalResponse({ id: approvalId, approved: true })}
             >
               {t("op.allow")}
@@ -180,20 +212,6 @@ export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCard
         )}
       </CardContent>
     </Card>
-  );
-}
-
-function JumpButton({ resource }: { resource: SidekickResource }) {
-  const t = useTranslations("sidekick");
-  const href = resourceHref(resource);
-  if (!href) return null;
-  return (
-    <Button asChild type="button" variant="outline" size="sm">
-      <Link href={href}>
-        <ExternalLink aria-hidden="true" className="mr-2 size-4" />
-        {t(OPEN_KEYS[resource.type])}
-      </Link>
-    </Button>
   );
 }
 
@@ -280,12 +298,8 @@ function OpResult({ output }: { output: SidekickOpOutput }) {
       );
     }
     case "sidekick_eval_results":
+      return <EvalRunView output={output} />;
     case "sidekick_routine_run":
-      // The live views and the result details are Task 8.
-      return (
-        <ResultBox tone="neutral" lead={output.resource.label || output.resource.id} text={output.result}>
-          <JumpButton resource={output.resource} />
-        </ResultBox>
-      );
+      return <RoutineRunView output={output} />;
   }
 }

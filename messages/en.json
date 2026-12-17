@@ -7179,7 +7179,7 @@
       "you": "You",
       "kept": "Kept as it is",
       "openEvalSet": "Open test set",
-      "openEvalRun": "Open test results",
+      "openEvalRun": "Open results",
       "openRoutine": "Open routine",
       "evalSet": {
         "createTitle": "Create the test set “{name}”?",
@@ -7263,6 +7263,46 @@
         "warnOpen": "Anyone who knows the trigger's address can start this routine."
       },
       "descriptionLabel": "Description"
+    },
+    "run": {
+      "state": {
+        "waiting": "Waiting",
+        "running": "Running",
+        "passed": "Passed",
+        "failed": "Failed",
+        "error": "Could not be run or graded"
+      },
+      "cases": "Test cases",
+      "score": "Score {score}",
+      "done": "{done} of {total} done",
+      "evalTitle": "Test run",
+      "summary": "{passed} of {total} passed · pass mark {passMark}",
+      "failedCount": "{count} failed",
+      "erroredCount": "{count} could not be run or graded",
+      "openCount": "{count} still open",
+      "notStarted": "No worker picked the run up, so there is no result.",
+      "timeLimit": "The Sidekick stopped waiting before every case finished. The run may still finish: the results page shows where it stands.",
+      "question": "Question",
+      "expected": "Expected answer",
+      "answer": "The agent's answer",
+      "error": "Error",
+      "interrupted": "Interrupted",
+      "interruptedEval": "The Sidekick was no longer following this test run when the conversation was loaded again. The run may have finished: the results page shows where it stands.",
+      "interruptedRoutine": "The Sidekick was no longer following this routine run when the conversation was loaded again. The run may have finished: the routine's page shows where it stands.",
+      "routine": {
+        "progressWaiting": "Waiting for a worker to pick the run up…",
+        "progressActive": "The routine is running…",
+        "progressApproval": "The routine is waiting for an approval…",
+        "progressOther": "Running the routine…",
+        "completed": "“{name}” finished.",
+        "failed": "“{name}” failed.",
+        "waitingApproval": "“{name}” is waiting for an approval.",
+        "waitingApprovalNotice": "Someone must approve a tool on the Routines screen before the run continues.",
+        "running": "“{name}” is still running.",
+        "runningNotice": "The Sidekick stopped waiting. The run may still finish: the routine's page shows how it ends.",
+        "notStarted": "“{name}” has not started.",
+        "notStartedNotice": "No worker picked the run up, so there is no result."
+      }
     }
   }
 }

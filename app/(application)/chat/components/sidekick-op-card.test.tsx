@@ -10,7 +10,7 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/workflows",
 }));
 
-const lookups = vi.hoisted(() => ({ loading: false }));
+const lookups = vi.hoisted(() => ({ loading: false, triggersLoading: false, triggersFail: false }));
 
 vi.mock("@apollo/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@apollo/client")>();
@@ -20,6 +20,8 @@ vi.mock("@apollo/client", async (importOriginal) => {
       if (options?.skip) return { data: undefined, loading: false };
       if (lookups.loading) return { data: undefined, loading: true };
       if (options?.variables?.workflow) {
+        if (lookups.triggersLoading) return { data: undefined, loading: true };
+        if (lookups.triggersFail) return { data: undefined, loading: false, error: new Error("lookup failed") };
         // The routine's triggers (r1 has an e-mail trigger, r2 none).
         const rows =
           options.variables.workflow === "r1"
@@ -102,6 +104,8 @@ const routineSave = part("sidekick_routine_save", { name: "Weekly digest", agent
 beforeEach(() => {
   resetChangeTracking();
   lookups.loading = false;
+  lookups.triggersLoading = false;
+  lookups.triggersFail = false;
 });
 afterEach(cleanup);
 
@@ -177,6 +181,34 @@ describe("SidekickOpCard: approval", () => {
     );
     expect(screen.getByText("Anyone (this trigger is new)")).toBeTruthy();
     expect(screen.getByText("Anyone who knows the trigger's address can start this routine.")).toBeTruthy();
+  });
+
+  test("an e-mail trigger without senders: Allow waits while the trigger lookup loads", () => {
+    lookups.triggersLoading = true;
+    const respond = vi.fn();
+    render(
+      <Tree>
+        <SidekickOpCard part={part("sidekick_routine_email_trigger", { routineId: "r1", enabled: true })} addToolApprovalResponse={respond} />
+      </Tree>,
+    );
+    const allow = screen.getByRole("button", { name: "Allow" }) as HTMLButtonElement;
+    expect(allow.disabled).toBe(true);
+    fireEvent.click(allow);
+    expect(respond).not.toHaveBeenCalled();
+    expect((screen.getByRole("button", { name: "Deny" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test("an e-mail trigger without senders: Allow stays enabled when the trigger lookup failed", () => {
+    lookups.triggersFail = true;
+    const respond = vi.fn();
+    render(
+      <Tree>
+        <SidekickOpCard part={part("sidekick_routine_email_trigger", { routineId: "r1", enabled: true })} addToolApprovalResponse={respond} />
+      </Tree>,
+    );
+    expect(screen.getByText("The current senders couldn't be loaded.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Allow" }));
+    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true });
   });
 
   test("a schedule read that arrives asking for approval still offers Allow and Deny", () => {
@@ -298,9 +330,14 @@ describe("SidekickOpCard: results", () => {
     expect(screen.getByText("You cannot edit this routine.")).toBeTruthy();
   });
 
-  test("a run working shows its working state; its result shows the text and a jump button", () => {
+  test("a run working shows its working state; its result shows the summary and a jump button", () => {
     const run = part("sidekick_eval_run", { evalSetId: "s1", agentId: "a1" }, { approval: { id: "ap-1", approved: true } });
     const { rerender } = render(
+      <Tree>
+        <SidekickOpCard part={{ ...run, state: "approval-requested", approval: { id: "ap-1" } } as DynamicToolUIPart} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    rerender(
       <Tree>
         <SidekickOpCard
           part={{ ...run, state: "output-available", preliminary: true, output: { type: "sidekick_eval_progress", evalRunId: "e1", evalSetId: "s1", total: 2, done: 0, cases: [] } } as unknown as DynamicToolUIPart}
@@ -332,7 +369,7 @@ describe("SidekickOpCard: results", () => {
         />
       </Tree>,
     );
-    expect(screen.getByText("2 of 2 cases passed.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open test results" }).getAttribute("href")).toBe("/evals/s1");
+    expect(screen.getByText("2 of 2 passed · pass mark 70")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open results" }).getAttribute("href")).toBe("/evals/s1");
   });
 });

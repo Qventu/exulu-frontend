@@ -4,13 +4,18 @@
  * Building blocks shared by the Sidekick's cards (sidekick-change-card.tsx
  * for agents, sidekick-op-card.tsx for evals and routines): the row of a
  * line list, a text block, the one-line status and the result box with a
- * localised lead line above the backend's own text.
+ * localised lead line above the backend's own text, and the jump button to
+ * the page of what a tool saved or ran.
  */
 
 import { useTranslations } from "next-intl";
+import Link from "next/link";
 import * as React from "react";
 
-import { Loader2, XCircle } from "@/components/icons";
+import { ExternalLink, Loader2, XCircle } from "@/components/icons";
+import { Button } from "@/components/ui/button";
+import { resourceHref } from "@/lib/sidekick/resource-href";
+import type { SidekickResource } from "@/lib/sidekick/types";
 import { cn } from "@/lib/utils";
 
 import type { ChangeLine } from "./sidekick-change-card-data";
@@ -112,4 +117,31 @@ export function ResultBox({
       {children}
     </div>
   );
+}
+
+const OPEN_KEYS: Record<SidekickResource["type"], string> = {
+  agent: "change.openAgent",
+  eval_set: "op.openEvalSet",
+  eval_run: "op.openEvalRun",
+  routine: "op.openRoutine",
+};
+
+/** A link styled as a small outline button, opening a page of the app. */
+export function JumpLink({ href, label }: { href: string; label: string }) {
+  return (
+    <Button asChild type="button" variant="outline" size="sm">
+      <Link href={href}>
+        <ExternalLink aria-hidden="true" className="mr-2 size-4" />
+        {label}
+      </Link>
+    </Button>
+  );
+}
+
+/** The jump button to a resource's page; nothing when it has none. */
+export function JumpButton({ resource }: { resource: SidekickResource }) {
+  const t = useTranslations("sidekick");
+  const href = resourceHref(resource);
+  if (!href) return null;
+  return <JumpLink href={href} label={t(OPEN_KEYS[resource.type])} />;
 }

@@ -1,0 +1,415 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import type { DynamicToolUIPart } from "ai";
+import { NextIntlClientProvider } from "next-intl";
+import * as React from "react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => "/evals",
+}));
+
+vi.mock("@apollo/client", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@apollo/client")>();
+  return { ...actual, useQuery: vi.fn(() => ({ data: undefined, loading: false })) };
+});
+
+import { UserContext } from "@/app/(application)/authenticated";
+import { ConfigContext, type ConfigContextType } from "@/components/shell/config-context";
+import { SidekickProvider, useSidekick } from "@/components/sidekick/sidekick-provider";
+import { resetChangeTracking } from "@/lib/sidekick/change-tracking";
+import en from "@/messages/en.json";
+
+import { SidekickOpCard } from "./sidekick-op-card";
+import { EvalRunView, RoutineRunView } from "./sidekick-run-views";
+
+const CONFIG = {
+  backend: "http://backend",
+  sidekick: { enabled: true, recommendedModel: null, agentId: "sk-agent" },
+} as unknown as ConfigContextType;
+const ADMIN = { id: 1, super_admin: true, role: { name: "admin", agents: "write" } };
+
+function ChangeProbe({ onChange }: { onChange: (ref: { type: string; id: string }) => void }) {
+  const { onChanged } = useSidekick();
+  React.useEffect(() => onChanged(onChange), [onChanged, onChange]);
+  return null;
+}
+
+function Tree({ children }: { children: React.ReactNode }) {
+  return (
+    <NextIntlClientProvider locale="en" messages={en}>
+      <UserContext.Provider value={{ user: ADMIN }}>
+        <ConfigContext.Provider value={CONFIG}>
+          <SidekickProvider user={ADMIN}>{children}</SidekickProvider>
+        </ConfigContext.Provider>
+      </UserContext.Provider>
+    </NextIntlClientProvider>
+  );
+}
+
+const Intl = ({ children }: { children: React.ReactNode }) => (
+  <NextIntlClientProvider locale="en" messages={en}>
+    {children}
+  </NextIntlClientProvider>
+);
+
+const evalInput = { evalSetId: "s1", agentId: "a1" };
+const routineInput = { routineId: "r1" };
+
+const asking = (tool: string, input: Record<string, unknown>, id = "call-1") =>
+  ({ type: `tool-${tool}`, toolCallId: id, state: "approval-requested", input, approval: { id: "ap-1" } }) as unknown as DynamicToolUIPart;
+const progressPart = (tool: string, input: Record<string, unknown>, output: unknown, id = "call-1") =>
+  ({
+    type: `tool-${tool}`,
+    toolCallId: id,
+    state: "output-available",
+    preliminary: true,
+    input,
+    approval: { id: "ap-1", approved: true },
+    output,
+  }) as unknown as DynamicToolUIPart;
+const finalPart = (tool: string, input: Record<string, unknown>, output: unknown, id = "call-1") =>
+  ({
+    type: `tool-${tool}`,
+    toolCallId: id,
+    state: "output-available",
+    input,
+    approval: { id: "ap-1", approved: true },
+    output,
+  }) as unknown as DynamicToolUIPart;
+
+const progress = (cases: Array<{ id: string; name: string; state: string; score?: number }>, done: number) => ({
+  type: "sidekick_eval_progress",
+  evalRunId: "e1",
+  evalSetId: "s1",
+  total: cases.length,
+  done,
+  cases,
+});
+
+const results = (extra: Record<string, unknown> = {}) => ({
+  type: "sidekick_eval_results",
+  resource: { type: "eval_run", id: "e1", label: "Refunds on Support", evalSetId: "s1" },
+  passThreshold: 70,
+  total: 3,
+  passed: 1,
+  failed: 1,
+  errored: 1,
+  open: 0,
+  cases: [
+    { id: "c1", name: "Late refund", state: "passed", score: 90, question: "Where is my refund?", expected: "Within 5 days.", answer: "It arrives within five days." },
+    { id: "c2", name: "Broken item", state: "failed", score: 20, question: "It broke.", expected: "Offer a replacement.", answer: "Sorry to hear that." },
+    { id: "c3", name: "Lost parcel", state: "error", question: "Lost?", expected: "Open a claim.", error: "The judge did not answer." },
+  ],
+  result: "1 of 3 cases passed.",
+  ...extra,
+});
+
+const rowNames = () => within(screen.getByRole("list", { name: "Test cases" })).getAllByRole("listitem").map((li) => li.textContent);
+
+beforeEach(() => resetChangeTracking());
+afterEach(cleanup);
+
+describe("eval run: live progress", () => {
+  test("three cases in three states render three rows with their accessible states", () => {
+    render(
+      <Intl>
+        <EvalRunView
+          progress={progress(
+            [
+              { id: "c1", name: "Late refund", state: "passed", score: 90 },
+              { id: "c2", name: "Broken item", state: "running" },
+              { id: "c3", name: "Lost parcel", state: "waiting" },
+            ],
+            1,
+          ) as never}
+        />
+      </Intl>,
+    );
+    expect(rowNames()).toHaveLength(3);
+    expect(screen.getByRole("img", { name: "Passed" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Running" })).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Waiting" })).toBeTruthy();
+    expect(screen.getByText("1 of 3 done")).toBeTruthy();
+    expect(screen.getByText("Score 90")).toBeTruthy();
+  });
+
+  test("a later progress moves a row from running to passed without reordering", () => {
+    const run = asking("sidekick_eval_run", evalInput);
+    const first = progress(
+      [
+        { id: "c1", name: "Late refund", state: "running" },
+        { id: "c2", name: "Broken item", state: "waiting" },
+      ],
+      0,
+    );
+    const second = progress(
+      [
+        { id: "c1", name: "Late refund", state: "passed", score: 80 },
+        { id: "c2", name: "Broken item", state: "running" },
+      ],
+      1,
+    );
+    const { rerender } = render(
+      <Tree>
+        <SidekickOpCard part={run} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    rerender(
+      <Tree>
+        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, first)} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(rowNames()[0]).toContain("Late refund");
+    expect(screen.getByRole("img", { name: "Running" })).toBeTruthy();
+    rerender(
+      <Tree>
+        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, second)} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    const rows = rowNames();
+    expect(rows[0]).toContain("Late refund");
+    expect(rows[1]).toContain("Broken item");
+    expect(within(screen.getAllByRole("listitem")[0]).getByRole("img", { name: "Passed" })).toBeTruthy();
+    expect(within(screen.getAllByRole("listitem")[1]).getByRole("img", { name: "Running" })).toBeTruthy();
+    expect(screen.getByText("1 of 2 done")).toBeTruthy();
+  });
+});
+
+describe("eval run: results", () => {
+  test("the summary, and a row opens to the question, the expected answer and the agent's answer", () => {
+    render(
+      <Intl>
+        <EvalRunView output={results() as never} />
+      </Intl>,
+    );
+    expect(screen.getByText("1 of 3 passed · pass mark 70")).toBeTruthy();
+    expect(screen.getByText("1 failed")).toBeTruthy();
+    expect(screen.getByText("1 could not be run or graded")).toBeTruthy();
+    expect(screen.queryByText("It arrives within five days.")).toBeNull();
+    const toggle = screen.getByRole("button", { name: /Late refund/ });
+    expect(toggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByText("Where is my refund?")).toBeTruthy();
+    expect(screen.getByText("Within 5 days.")).toBeTruthy();
+    expect(screen.getByText("It arrives within five days.")).toBeTruthy();
+  });
+
+  test("an error case is the amber warning, not the red cross, and shows its error", () => {
+    render(
+      <Intl>
+        <EvalRunView output={results() as never} />
+      </Intl>,
+    );
+    const errorRow = screen.getAllByRole("listitem")[2];
+    const icon = within(errorRow).getByRole("img", { name: "Could not be run or graded" });
+    expect(icon.getAttribute("class")).toContain("text-warning");
+    expect(within(errorRow).queryByRole("img", { name: "Failed" })).toBeNull();
+    expect(screen.getAllByRole("img", { name: "Failed" })).toHaveLength(1);
+    expect(screen.getAllByRole("img", { name: "Failed" })[0].getAttribute("class")).toContain("text-destructive");
+    fireEvent.click(within(errorRow).getByRole("button"));
+    expect(screen.getByText("The judge did not answer.")).toBeTruthy();
+  });
+
+  test("not started: the notice, and no score", () => {
+    render(
+      <Intl>
+        <EvalRunView
+          output={results({
+            stoppedEarly: "not_started",
+            passed: 0,
+            failed: 0,
+            errored: 0,
+            open: 3,
+            cases: [{ id: "c1", name: "Late refund", state: "waiting", question: "q", expected: "e" }],
+          }) as never}
+        />
+      </Intl>,
+    );
+    expect(screen.getByText(/No worker picked the run up/)).toBeTruthy();
+    expect(screen.queryByText(/passed · pass mark/)).toBeNull();
+    expect(screen.queryByText(/^Score/)).toBeNull();
+  });
+
+  test("time limit: the notice that the run may still finish, with the counts so far", () => {
+    render(
+      <Intl>
+        <EvalRunView output={results({ stoppedEarly: "time_limit", passed: 1, failed: 0, errored: 0, open: 2 }) as never} />
+      </Intl>,
+    );
+    expect(screen.getByText(/stopped waiting/)).toBeTruthy();
+    expect(screen.getByText(/may still finish/)).toBeTruthy();
+    expect(screen.getByText("2 still open")).toBeTruthy();
+  });
+
+  test("the jump button opens the set's results: /evals/<evalSetId>", () => {
+    render(
+      <Intl>
+        <EvalRunView output={results() as never} />
+      </Intl>,
+    );
+    expect(screen.getByRole("link", { name: "Open results" }).getAttribute("href")).toBe("/evals/s1");
+  });
+});
+
+describe("routine run", () => {
+  const routineRun = (state: string, extra: Record<string, unknown> = {}) => ({
+    type: "sidekick_routine_run",
+    resource: { type: "routine", id: "r1", label: "Weekly digest" },
+    state,
+    result: `Run ${state}.`,
+    ...extra,
+  });
+
+  test("progress shows the current state in words", () => {
+    render(
+      <Intl>
+        <RoutineRunView progress={{ type: "sidekick_routine_progress", routineId: "r1", state: "active" }} />
+      </Intl>,
+    );
+    expect(screen.getByText("The routine is running…")).toBeTruthy();
+  });
+
+  test("waiting for an approval: the notice that someone must approve it on the Routines screen", () => {
+    render(
+      <Intl>
+        <RoutineRunView output={routineRun("waiting_approval") as never} />
+      </Intl>,
+    );
+    expect(screen.getByText("“Weekly digest” is waiting for an approval.")).toBeTruthy();
+    expect(screen.getByText(/must approve a tool on the Routines screen/)).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open routine" }).getAttribute("href")).toBe("/workflows/r1");
+  });
+
+  test("failed: shows the error", () => {
+    render(
+      <Intl>
+        <RoutineRunView output={routineRun("failed", { error: "The model refused." }) as never} />
+      </Intl>,
+    );
+    expect(screen.getByText("“Weekly digest” failed.")).toBeTruthy();
+    expect(screen.getByText("The model refused.")).toBeTruthy();
+  });
+
+  test("completed, still running and not started each say so", () => {
+    const { rerender } = render(
+      <Intl>
+        <RoutineRunView output={routineRun("completed") as never} />
+      </Intl>,
+    );
+    expect(screen.getByText("“Weekly digest” finished.")).toBeTruthy();
+    rerender(
+      <Intl>
+        <RoutineRunView output={routineRun("running") as never} />
+      </Intl>,
+    );
+    expect(screen.getByText("“Weekly digest” is still running.")).toBeTruthy();
+    expect(screen.getByText(/may still finish/)).toBeTruthy();
+    rerender(
+      <Intl>
+        <RoutineRunView output={routineRun("not_started") as never} />
+      </Intl>,
+    );
+    expect(screen.getByText("“Weekly digest” has not started.")).toBeTruthy();
+  });
+});
+
+describe("run parts in the op card", () => {
+  test("a run part loaded unfinished (not seen live) is interrupted, with no spinner and a jump button", () => {
+    render(
+      <Tree>
+        <SidekickOpCard
+          part={progressPart("sidekick_eval_run", evalInput, progress([{ id: "c1", name: "Late refund", state: "running" }], 0), "old-call")}
+          addToolApprovalResponse={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("Interrupted")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Running" })).toBeNull();
+    expect(screen.getByRole("link", { name: "Open results" }).getAttribute("href")).toBe("/evals/s1");
+  });
+
+  test("an approved routine run loaded before it yielded anything is interrupted too", () => {
+    render(
+      <Tree>
+        <SidekickOpCard
+          part={{ ...asking("sidekick_routine_run", routineInput, "old-run"), state: "approval-responded", approval: { id: "ap-1", approved: true } } as unknown as DynamicToolUIPart}
+          addToolApprovalResponse={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("Interrupted")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Open routine" }).getAttribute("href")).toBe("/workflows/r1");
+  });
+
+  test("a run seen asking, then working, shows its progress, then announces its result once", () => {
+    const onChange = vi.fn();
+    const steps = [
+      asking("sidekick_routine_run", routineInput),
+      progressPart("sidekick_routine_run", routineInput, { type: "sidekick_routine_progress", routineId: "r1", state: "waiting" }),
+      progressPart("sidekick_routine_run", routineInput, { type: "sidekick_routine_progress", routineId: "r1", state: "active" }),
+      finalPart("sidekick_routine_run", routineInput, {
+        type: "sidekick_routine_run",
+        resource: { type: "routine", id: "r1", label: "Weekly digest" },
+        state: "completed",
+        result: "Done.",
+      }),
+    ];
+    const { rerender } = render(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard part={steps[0]} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    for (const step of steps.slice(1)) {
+      rerender(
+        <Tree>
+          <ChangeProbe onChange={onChange} />
+          <SidekickOpCard part={step} addToolApprovalResponse={vi.fn()} />
+        </Tree>,
+      );
+      if (step === steps[2]) expect(screen.getByText("The routine is running…")).toBeTruthy();
+    }
+    rerender(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard part={{ ...steps[3] } as DynamicToolUIPart} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("“Weekly digest” finished.")).toBeTruthy();
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ type: "routine", id: "r1", label: "Weekly digest" });
+  });
+
+  test("final eval results seen live announce the eval run once; loaded from history they do not", () => {
+    const onChange = vi.fn();
+    const { rerender } = render(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard part={asking("sidekick_eval_run", evalInput)} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    rerender(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, progress([{ id: "c1", name: "Late refund", state: "running" }], 0))} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    rerender(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard part={finalPart("sidekick_eval_run", evalInput, results())} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    rerender(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard part={finalPart("sidekick_eval_run", evalInput, results(), "history-call")} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange).toHaveBeenCalledWith({ type: "eval_run", id: "e1", label: "Refunds on Support", evalSetId: "s1" });
+  });
+});

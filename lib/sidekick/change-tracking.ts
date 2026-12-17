@@ -46,8 +46,32 @@ export function shouldEmitChange(
   return true;
 }
 
+// Calls seen before they started working, insertion-ordered and bounded like
+// `announced`.
+const seenBeforeRun = new Set<string>();
+export const MAX_SEEN_BEFORE_RUN = 1000;
+
+/**
+ * Whether this page session saw the call before it started working: while
+ * its input streamed or while it asked for approval (the run tools always
+ * ask). A run part that is still unfinished but was never seen so comes from
+ * a reloaded session: its stream is gone, so it is interrupted, not running.
+ */
+export function wasSeenBeforeRun(toolCallId: string, state: string | undefined): boolean {
+  if (!toolCallId) return false;
+  if ((state === "input-streaming" || state === "approval-requested") && !seenBeforeRun.has(toolCallId)) {
+    seenBeforeRun.add(toolCallId);
+    if (seenBeforeRun.size > MAX_SEEN_BEFORE_RUN) {
+      const oldest = seenBeforeRun.values().next().value;
+      if (oldest !== undefined) seenBeforeRun.delete(oldest);
+    }
+  }
+  return seenBeforeRun.has(toolCallId);
+}
+
 /** Tests only. */
 export function resetChangeTracking(): void {
   live.clear();
   announced.clear();
+  seenBeforeRun.clear();
 }

@@ -7179,7 +7179,7 @@
       "you": "Sie",
       "kept": "Bleibt, wie es ist",
       "openEvalSet": "Test-Set öffnen",
-      "openEvalRun": "Testergebnisse öffnen",
+      "openEvalRun": "Ergebnisse öffnen",
       "openRoutine": "Routine öffnen",
       "evalSet": {
         "createTitle": "Das Test-Set „{name}“ anlegen?",
@@ -7263,6 +7263,46 @@
         "warnOpen": "Jeder, der die Adresse des Auslösers kennt, kann diese Routine starten."
       },
       "descriptionLabel": "Beschreibung"
+    },
+    "run": {
+      "state": {
+        "waiting": "Wartet",
+        "running": "Läuft",
+        "passed": "Bestanden",
+        "failed": "Nicht bestanden",
+        "error": "Konnte nicht ausgeführt oder bewertet werden"
+      },
+      "cases": "Testfälle",
+      "score": "Punktzahl {score}",
+      "done": "{done} von {total} erledigt",
+      "evalTitle": "Testlauf",
+      "summary": "{passed} von {total} bestanden · Bestehensgrenze {passMark}",
+      "failedCount": "{count} nicht bestanden",
+      "erroredCount": "{count} konnten nicht ausgeführt oder bewertet werden",
+      "openCount": "{count} noch offen",
+      "notStarted": "Kein Worker hat den Lauf übernommen, daher gibt es kein Ergebnis.",
+      "timeLimit": "Der Sidekick hat aufgehört zu warten, bevor alle Fälle fertig waren. Der Lauf kann noch zu Ende laufen: Die Ergebnisseite zeigt den aktuellen Stand.",
+      "question": "Frage",
+      "expected": "Erwartete Antwort",
+      "answer": "Antwort des Agenten",
+      "error": "Fehler",
+      "interrupted": "Unterbrochen",
+      "interruptedEval": "Der Sidekick hat diesen Testlauf nicht mehr verfolgt, als die Unterhaltung neu geladen wurde. Der Lauf ist vielleicht fertig: Die Ergebnisseite zeigt den aktuellen Stand.",
+      "interruptedRoutine": "Der Sidekick hat diesen Routinelauf nicht mehr verfolgt, als die Unterhaltung neu geladen wurde. Der Lauf ist vielleicht fertig: Die Seite der Routine zeigt den aktuellen Stand.",
+      "routine": {
+        "progressWaiting": "Wartet darauf, dass ein Worker den Lauf übernimmt…",
+        "progressActive": "Die Routine läuft…",
+        "progressApproval": "Die Routine wartet auf eine Freigabe…",
+        "progressOther": "Führt die Routine aus…",
+        "completed": "„{name}“ ist fertig.",
+        "failed": "„{name}“ ist fehlgeschlagen.",
+        "waitingApproval": "„{name}“ wartet auf eine Freigabe.",
+        "waitingApprovalNotice": "Jemand muss auf der Seite „Routinen“ ein Tool freigeben, bevor der Lauf weitergeht.",
+        "running": "„{name}“ läuft noch.",
+        "runningNotice": "Der Sidekick hat aufgehört zu warten. Der Lauf kann noch zu Ende laufen: Die Seite der Routine zeigt, wie er endet.",
+        "notStarted": "„{name}“ hat nicht begonnen.",
+        "notStartedNotice": "Kein Worker hat den Lauf übernommen, daher gibt es kein Ergebnis."
+      }
     }
   }
 }
