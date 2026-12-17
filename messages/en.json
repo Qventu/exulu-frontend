@@ -7220,7 +7220,9 @@
         "passMarkSaved": "as saved in the run",
         "tooManyCases": "The Sidekick can run at most {max} cases at a time. This set has {count}, so this call will be refused.",
         "rerunRefused": "This call will be refused: running a saved run again keeps its own pass mark, judge instructions and name, so none of them can be given.",
-        "tooManySelected": "The Sidekick can run at most {max} cases at a time. This call selects {count}, so it will be refused."
+        "tooManySelected": "The Sidekick can run at most {max} cases at a time. This call selects {count}, so it will be refused.",
+        "rerunAllCases": "The cases of the saved run",
+        "rerunSomeCases": "{count, plural, one {# named case of the saved run} other {# named cases of the saved run}}: {list}"
       },
       "routine": {
         "createTitle": "Create the routine “{name}”?",
@@ -7231,8 +7233,16 @@
         "queueAuto": "Not given: the instance's only queue is used. With several queues, or none, saving fails and the Sidekick asks which to use.",
         "autoApprove": "Tools approved automatically",
         "autoApproveYes": "Yes: during a run the agent uses its tools without asking anyone.",
-        "autoApproveNo": "No: a run stops and waits when a tool needs approval.",
-        "warnAutoApprove": "This routine's runs will use the agent's tools without asking anyone, also when nobody is watching."
+        "autoApproveNo": "No: a run stops and waits at the first tool that asks for approval.",
+        "warnAutoApprove": "This routine's agent may use every tool without asking anyone, on every run, including scheduled and e-mail-triggered runs, also when nobody is watching.",
+        "steps": "Steps",
+        "stepsMissing": "None given. This call will be refused: a new routine needs at least one step.",
+        "queueKept": "Kept: {name}",
+        "autoApproveKeptOn": "Kept: on",
+        "autoApproveKeptOff": "Kept: off",
+        "settingLoading": "Loading the routine's setting…",
+        "settingFailed": "The routine's setting couldn't be loaded.",
+        "settingsLoadFailed": "Couldn't load whether this routine approves tools automatically, so this can't be allowed yet."
       },
       "schedule": {
         "setTitle": "Schedule “{name}”?",
@@ -7248,7 +7258,8 @@
         "removedLead": "Schedule removed from “{name}”",
         "none": "No schedule",
         "next": "Next run:",
-        "inZone": "(server time, {zone})"
+        "inZone": "(server time, {zone})",
+        "noneToRemoveLead": "“{name}” had no schedule. Nothing was removed."
       },
       "cronPreset": {
         "daily": "Every day at 00:00",
@@ -7275,9 +7286,13 @@
         "anyoneNew": "Anyone (this trigger is new)",
         "sendersLoading": "Loading the current senders…",
         "sendersFailed": "The current senders couldn't be loaded.",
-        "warnOpen": "Anyone who knows the trigger's address can start this routine."
+        "warnOpen": "Anyone who knows the trigger's address can start this routine.",
+        "noTrigger": "This routine has no e-mail trigger, so nothing will change.",
+        "noTriggerSenders": "This routine has no e-mail trigger, so nothing will change. The senders given are not saved."
       },
-      "descriptionLabel": "Description"
+      "descriptionLabel": "Description",
+      "keptPlural": "Kept as they are",
+      "unchanged": "Nothing was changed"
     },
     "run": {
       "state": {
@@ -7308,17 +7323,19 @@
         "progressWaiting": "Waiting for a worker to pick the run up…",
         "progressActive": "The routine is running…",
         "progressApproval": "The routine is waiting for an approval…",
-        "progressOther": "Running the routine…",
+        "progressOther": "Following the routine's run…",
         "completed": "“{name}” finished.",
         "failed": "“{name}” failed.",
         "waitingApproval": "“{name}” is waiting for an approval.",
         "waitingApprovalNotice": "Someone must approve a tool on the Routines screen before the run continues.",
         "running": "“{name}” is still running.",
-        "runningNotice": "The Sidekick stopped waiting. The run may still finish: the routine's page shows how it ends.",
+        "runningNotice": "The run is not finished here.",
         "notStarted": "“{name}” has not started.",
-        "notStartedNotice": "No worker picked the run up, so there is no result."
+        "notStartedNotice": "No worker picked the run up, so there is no result.",
+        "progressPaused": "The run is paused…",
+        "progressFinishing": "Reading how the run ended…"
       },
-      "textsCut": "Some texts are shortened here. The full texts are on the test set's results page."
+      "textsCut": "Some texts may have been shortened here. The full texts are on the test set's results page."
     }
   }
 }

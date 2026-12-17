@@ -207,7 +207,7 @@ describe("describeOp", () => {
   test("a routine without automatic approval says what that means, and has no warning", () => {
     const op = describeOp("routineSave", { name: "Digest", agentId: "a1", steps: ["x"] }, t);
     expect(op.lines.find((l) => l.id === "autoApproveTools")?.value).toBe(
-      "No: a run stops and waits when a tool needs approval.",
+      "No: a run stops and waits at the first tool that asks for approval.",
     );
     expect(op.warnings).toEqual([]);
   });
@@ -252,7 +252,35 @@ describe("describeOp", () => {
     });
 
     test("off", () => {
-      expect(email({ enabled: false }, { emailTrigger: { status: "none" } }).lines[0]).toMatchObject({ label: "E-mail trigger", value: "Off" });
+      expect(email({ enabled: false }, { emailTrigger: { status: "found", senders: [] } }).lines[0]).toMatchObject({ label: "E-mail trigger", value: "Off" });
+    });
+
+    test("off on a routine without a trigger: nothing will change, and no sender line", () => {
+      const op = email({ enabled: false }, { emailTrigger: { status: "none" } });
+      expect(op.lines).toEqual([
+        { id: "enabled", label: "E-mail trigger", value: "This routine has no e-mail trigger, so nothing will change." },
+      ]);
+      const withSenders = email({ enabled: false, allowedSenders: ["a@x.com"] }, { emailTrigger: { status: "none" } });
+      expect(withSenders.lines).toEqual([
+        {
+          id: "enabled",
+          label: "E-mail trigger",
+          value: "This routine has no e-mail trigger, so nothing will change. The senders given are not saved.",
+        },
+      ]);
+      expect(withSenders.warnings).toEqual([]);
+    });
+
+    test("off with senders given: the list shows only once the trigger is known to exist", () => {
+      expect(senders(email({ enabled: false, allowedSenders: ["a@x.com"] }, { emailTrigger: { status: "loading" } }))).toBe(
+        "Loading the current senders…",
+      );
+      expect(senders(email({ enabled: false, allowedSenders: ["a@x.com"] }, { emailTrigger: { status: "failed" } }))).toBe(
+        "The current senders couldn't be loaded.",
+      );
+      expect(senders(email({ enabled: false, allowedSenders: ["a@x.com"] }, { emailTrigger: { status: "found", senders: [] } }))).toBe(
+        "a@x.com",
+      );
     });
 
     test("senders left out, with an existing list: that list", () => {
@@ -291,6 +319,79 @@ describe("describeOp", () => {
       expect(op.lines.find((l) => l.label === "Who may send")).toBeUndefined();
       expect(op.lines).toContainEqual({ id: "allowedSenders", label: "allowedSenders", value: '["a@x.com",""]' });
     });
+  });
+
+  describe("routine settings: steps, queue and automatic approval", () => {
+    const value = (op: ReturnType<typeof describeOp>, id: string) => op.lines.find((l) => l.id === id)?.value;
+    const ON = { routineSettings: { status: "found", autoApprove: true, queue: "default" } } as const;
+    const OFF = { routineSettings: { status: "found", autoApprove: false, queue: null } } as const;
+    const WARN = "This routine's agent may use every tool without asking anyone, on every run, including scheduled and e-mail-triggered runs, also when nobody is watching.";
+
+    test("an update without steps keeps them; a create without steps will be refused", () => {
+      expect(value(describeOp("routineSave", { routineId: "r1", name: "D", agentId: "a1" }, t, OFF), "steps")).toBe("Kept as they are");
+      expect(value(describeOp("routineSave", { name: "D", agentId: "a1" }, t), "steps")).toBe(
+        "None given. This call will be refused: a new routine needs at least one step.",
+      );
+      expect(value(describeOp("routineSave", { routineId: "r1", name: "D", agentId: "a1", steps: ["x"] }, t, OFF), "steps")).toBeUndefined();
+    });
+
+    test("an update that omits the flag shows the kept value, with the warning when it is on", () => {
+      const on = describeOp("routineSave", { routineId: "r1", name: "D", agentId: "a1" }, t, ON);
+      expect(value(on, "autoApproveTools")).toBe("Kept: on");
+      expect(on.warnings).toEqual([WARN]);
+      const off = describeOp("routineSave", { routineId: "r1", name: "D", agentId: "a1" }, t, OFF);
+      expect(value(off, "autoApproveTools")).toBe("Kept: off");
+      expect(off.warnings).toEqual([]);
+      expect(value(describeOp("routineSave", { routineId: "r1", name: "D", agentId: "a1" }, t, { routineSettings: { status: "loading" } }), "autoApproveTools")).toBe(
+        "Loading the routine's setting…",
+      );
+    });
+
+    test("an update that omits the queue shows the kept queue, or the automatic choice when it has none", () => {
+      expect(value(describeOp("routineSave", { routineId: "r1", name: "D", agentId: "a1" }, t, ON), "queue")).toBe("Kept: default");
+      expect(value(describeOp("routineSave", { routineId: "r1", name: "D", agentId: "a1" }, t, OFF), "queue")).toMatch(/^Not given: the instance's only queue is used/);
+      expect(value(describeOp("routineSave", { routineId: "r1", name: "D", agentId: "a1" }, t, { routineSettings: { status: "failed" } }), "queue")).toBe(
+        "The routine's setting couldn't be loaded.",
+      );
+    });
+
+    test.each([
+      ["routineRun", { routineId: "r1" }],
+      ["routineSchedule", { routineId: "r1", cron: "0 9 * * 1-5" }],
+      ["routineEmailTrigger", { routineId: "r1", enabled: true, allowedSenders: ["a@x.com"] }],
+    ] as const)("%s says whether the routine approves tools automatically", (kind, input) => {
+      const on = describeOp(kind, input, t, ON);
+      expect(value(on, "routine.autoApprove")).toBe("Yes: during a run the agent uses its tools without asking anyone.");
+      expect(on.warnings).toContain(WARN);
+      const off = describeOp(kind, input, t, OFF);
+      expect(value(off, "routine.autoApprove")).toBe("No: a run stops and waits at the first tool that asks for approval.");
+      expect(off.warnings).not.toContain(WARN);
+      expect(value(describeOp(kind, input, t), "routine.autoApprove")).toBe("Loading the routine's setting…");
+    });
+
+    test("removing a schedule or switching the trigger off starts no run: no approval line", () => {
+      expect(value(describeOp("routineSchedule", { routineId: "r1", remove: true }, t, ON), "routine.autoApprove")).toBeUndefined();
+      expect(
+        value(describeOp("routineEmailTrigger", { routineId: "r1", enabled: false }, t, { ...ON, emailTrigger: { status: "found", senders: [] } }), "routine.autoApprove"),
+      ).toBeUndefined();
+    });
+  });
+
+  test("a re-run runs the saved run's cases, never the set's count", () => {
+    expect(lineText("evalRun", { evalSetId: "s1", agentId: "a1", evalRunId: "e1" }, { caseCount: 4 })).toContain(
+      "Cases | The cases of the saved run",
+    );
+    expect(
+      lineText("evalRun", { evalSetId: "s1", agentId: "a1", evalRunId: "e1", caseIds: ["c1", "c9"] }, { caseCount: 4, caseNames: new Map([["c1", "Late refund"]]) }),
+    ).toContain("Cases | 2 named cases of the saved run: Late refund, c9");
+  });
+
+  test("a case with a missing or empty expected answer is invalid: shown raw", () => {
+    const missing = describeOp("evalSetSave", { name: "S", cases: [{ name: "a", question: "q" }] }, t);
+    expect(missing.lines).toContainEqual({ id: "cases.0", label: "cases.0", value: '{"name":"a","question":"q"}' });
+    const empty = describeOp("evalSetSave", { evalSetId: "s1", name: "S", cases: [{ id: "c1", name: "a", expected: "  " }] }, t);
+    expect(empty.lines).toContainEqual({ id: "cases.0", label: "cases.0", value: '{"id":"c1","name":"a","expected":"  "}' });
+    expect(empty.lines.map((l) => l.value).join("\n")).not.toContain("Expected answer:");
   });
 
   test("a known key with an unexpected type is shown raw", () => {

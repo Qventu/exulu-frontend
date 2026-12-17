@@ -230,7 +230,7 @@ describe("eval run: results", () => {
   });
 
   test("a cut text adds the note that the full texts are on the results page; none without", () => {
-    const note = "Some texts are shortened here. The full texts are on the test set's results page.";
+    const note = "Some texts may have been shortened here. The full texts are on the test set's results page.";
     const { unmount } = render(
       <Intl>
         <EvalRunView output={results() as never} />
@@ -345,6 +345,38 @@ describe("routine run", () => {
     expect(screen.getByText("The routine is running…")).toBeTruthy();
   });
 
+  test.each([
+    ["queued", "Waiting for a worker to pick the run up…"],
+    ["waiting", "Waiting for a worker to pick the run up…"],
+    ["delayed", "Waiting for a worker to pick the run up…"],
+    ["active", "The routine is running…"],
+    ["waiting_approval", "The routine is waiting for an approval…"],
+    ["paused", "The run is paused…"],
+    ["completed", "Reading how the run ended…"],
+    ["failed", "Reading how the run ended…"],
+    ["cancelled", "Reading how the run ended…"],
+    ["stuck", "Following the routine's run…"],
+  ])("progress %s reads %s", (state, text) => {
+    render(
+      <Intl>
+        <RoutineRunView progress={{ type: "sidekick_routine_progress", routineId: "r1", state }} />
+      </Intl>,
+    );
+    expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  test("still running (or not followable): the backend's reason with a neutral notice", () => {
+    const reason = 'Routine "Weekly digest" (id r1) was started, but it cannot be followed from here (no job id came back).';
+    render(
+      <Intl>
+        <RoutineRunView output={routineRun("running", { result: reason }) as never} />
+      </Intl>,
+    );
+    expect(screen.getByText(reason)).toBeTruthy();
+    const notice = screen.getByText("The run is not finished here.").closest("p")!;
+    expect(notice.className).not.toContain("warning");
+  });
+
   test("waiting for an approval: the notice that someone must approve it on the Routines screen", () => {
     render(
       <Intl>
@@ -380,7 +412,8 @@ describe("routine run", () => {
       </Intl>,
     );
     expect(screen.getByText("“Weekly digest” is still running.")).toBeTruthy();
-    expect(screen.getByText(/may still finish/)).toBeTruthy();
+    expect(screen.getByText("The run is not finished here.")).toBeTruthy();
+    expect(screen.queryByText(/stopped waiting/)).toBeNull();
     rerender(
       <Intl>
         <RoutineRunView output={routineRun("not_started") as never} />

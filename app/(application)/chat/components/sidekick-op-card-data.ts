@@ -6,7 +6,7 @@
  * no React, no fetch.
  */
 import { cronWordsKey } from "@/components/sidekick/cron-wording";
-import type { EmailTriggerRef, OpRefIds, OpRefNames } from "@/components/sidekick/use-op-refs";
+import type { EmailTriggerRef, OpRefIds, OpRefNames, RoutineSettingsRef } from "@/components/sidekick/use-op-refs";
 import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
 import type {
   SidekickCaseState,
@@ -57,15 +57,36 @@ export const opRefIds = (kind: OpKind, input: unknown): OpRefIds => {
       // The set's cases: how many run, and the names of selected ones.
       return { agentId: id(i.agentId), evalSetId: id(i.evalSetId), casesOfSet: id(i.evalSetId) };
     case "routineSave":
-      return { agentId: id(i.agentId), routineId: id(i.routineId) };
+      // An update keeps an omitted queue and automatic approval: the card
+      // says what they are.
+      return { agentId: id(i.agentId), routineId: id(i.routineId), settingsOf: id(i.routineId) };
+    case "routineSchedule":
+      // Setting a schedule starts runs: the card says what they may do unattended.
+      return { routineId: id(i.routineId), ...(typeof i.cron === "string" && i.remove !== true ? { settingsOf: id(i.routineId) } : {}) };
+    case "routineRun":
+      return { routineId: id(i.routineId), settingsOf: id(i.routineId) };
     case "routineEmailTrigger":
       // Without senders the call keeps the trigger's current ones (or a new
-      // trigger's empty list): the card must say which.
-      return { routineId: id(i.routineId), ...(i.allowedSenders === undefined ? { triggerOf: id(i.routineId) } : {}) };
+      // trigger's empty list); switching off a routine without a trigger
+      // changes nothing. Switching on starts runs: what they may do unattended.
+      return {
+        routineId: id(i.routineId),
+        triggerOf: id(i.routineId),
+        ...(i.enabled === true ? { settingsOf: id(i.routineId) } : {}),
+      };
     default:
       return { routineId: id(i.routineId) };
   }
 };
+
+/**
+ * The calls that start runs (run once, set a schedule, switch the e-mail
+ * trigger on): Allow waits for the routine's automatic-approval setting, so
+ * no run starts without the user having seen what its agent may do
+ * unattended.
+ */
+export const opNeedsRoutineSettings = (kind: OpKind, input: unknown): boolean =>
+  kind !== "routineSave" && !!opRefIds(kind, input).settingsOf;
 
 /* ---------------------------------------------------------------------------
  * Plain-language lines
@@ -147,8 +168,9 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
         // An id counts only on an existing set: on a new one the backend
         // refuses it, so the case is not called an update and its id shows raw.
         const existing = updating && !!field("id");
-        if (raw.question === undefined && !existing) {
-          // A new case needs a question: invalid input, shown as it came.
+        if ((raw.question === undefined && !existing) || !(typeof raw.expected === "string" && raw.expected.trim())) {
+          // A new case needs a question, and every case an expected answer:
+          // invalid input (the backend refuses it), shown as it came.
           push(raw_(`cases.${index}`, raw));
           return;
         }
@@ -179,24 +201,27 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
       if (ok("agentId") !== undefined) push({ id: "agentId", label: t("op.agent"), value: agentName });
       if (ok("evalSetId") !== undefined) push({ id: "evalSetId", label: t("op.evalSet.set"), value: setName });
       const caseIds = (ok("caseIds") as string[] | undefined) ?? [];
-      if (ok("caseIds") !== undefined || i.caseIds === undefined) {
-        push({
-          id: "caseIds",
-          label: t("op.evalRun.cases"),
-          // Missing or empty means every case in the set.
-          value: caseIds.length
-            ? t("op.evalRun.someCases", {
-                count: caseIds.length,
-                list: caseIds.map((id) => names.caseNames?.get(id) || id).join(", "),
-              })
-            : names.caseCount !== undefined
-              ? t("op.evalRun.allCasesCount", { count: names.caseCount })
-              : t("op.evalRun.allCases"),
-        });
-      }
       // A re-run keeps the pass mark, judge and name its run stored; the
       // backend refuses them with evalRunId, so given ones show as given.
       const rerun = !!text("evalRunId");
+      if (ok("caseIds") !== undefined || i.caseIds === undefined) {
+        const list = caseIds.map((id) => names.caseNames?.get(id) || id).join(", ");
+        push({
+          id: "caseIds",
+          label: t("op.evalRun.cases"),
+          // Missing or empty means every case: of the set on a new run, of
+          // the saved run on a re-run (the set's count does not tell then).
+          value: rerun
+            ? caseIds.length
+              ? t("op.evalRun.rerunSomeCases", { count: caseIds.length, list })
+              : t("op.evalRun.rerunAllCases")
+            : caseIds.length
+              ? t("op.evalRun.someCases", { count: caseIds.length, list })
+              : names.caseCount !== undefined
+                ? t("op.evalRun.allCasesCount", { count: names.caseCount })
+                : t("op.evalRun.allCases"),
+        });
+      }
       if (ok("passThreshold") !== undefined || i.passThreshold === undefined) {
         push({
           id: "passThreshold",
@@ -239,15 +264,27 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
       ((ok("steps") as string[] | undefined) ?? []).forEach((step, index) =>
         push({ id: `steps.${index}`, label: t("op.routine.step", { number: index + 1 }), value: step, long: true }),
       );
+      if (i.steps === undefined) {
+        // An update keeps the stored steps; a new routine without steps is refused.
+        push({ id: "steps", label: t("op.routine.steps"), value: t(updating ? "op.keptPlural" : "op.routine.stepsMissing") });
+      }
+      const settings = names.routineSettings;
       if (ok("queue") !== undefined || i.queue === undefined) {
         push({
           id: "queue",
           label: t("op.routine.queue"),
-          // An update leaves an omitted queue alone; a create picks the only one.
-          value: text("queue") || t(updating ? "op.kept" : "op.routine.queueAuto"),
+          // An update keeps the stored queue; without one (and on create) the
+          // backend picks the instance's only queue.
+          value:
+            text("queue") ||
+            (!updating
+              ? t("op.routine.queueAuto")
+              : settingValue(settings, t, (s) => (s.queue ? t("op.routine.queueKept", { name: s.queue }) : t("op.routine.queueAuto")))),
         });
       }
       const auto = ok("autoApproveTools");
+      // On an update that omits the flag, the stored value stays.
+      const kept = updating && i.autoApproveTools === undefined;
       if (auto !== undefined || i.autoApproveTools === undefined) {
         push({
           id: "autoApproveTools",
@@ -257,10 +294,10 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
               ? t("op.routine.autoApproveYes")
               : auto === false || !updating
                 ? t("op.routine.autoApproveNo")
-                : t("op.kept"),
+                : settingValue(settings, t, (s) => t(s.autoApprove ? "op.routine.autoApproveKeptOn" : "op.routine.autoApproveKeptOff")),
         });
       }
-      if (auto === true) warnings.push(t("op.routine.warnAutoApprove"));
+      if (auto === true || (kept && settings?.status === "found" && settings.autoApprove)) warnings.push(t("op.routine.warnAutoApprove"));
       break;
     }
 
@@ -278,6 +315,7 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
         if (words) push({ id: "cron.words", label: t("op.schedule.inWords"), value: t(words) });
         push({ id: "timezone", label: t("op.schedule.timezone"), value: t("op.schedule.serverTime") });
         push({ id: "runsAs", label: t("op.runsAs"), value: t("op.you") });
+        runApproval(names.routineSettings, t, push, warnings);
       } else {
         title = t("op.schedule.readTitle", { name: routineName });
       }
@@ -288,6 +326,7 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
       title = t("op.run.title", { name: routineName });
       push({ id: "when", label: t("op.run.when"), value: t("op.run.now") });
       push({ id: "runsAs", label: t("op.runsAs"), value: t("op.you") });
+      runApproval(names.routineSettings, t, push, warnings);
       const variables = ok("variables") as Record<string, unknown> | undefined;
       if (variables && Object.keys(variables).length) {
         for (const [key, value] of Object.entries(variables)) {
@@ -303,10 +342,25 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
     case "routineEmailTrigger": {
       const enabled = ok("enabled") === true;
       title = t(enabled ? "op.email.onTitle" : "op.email.offTitle", { name: routineName });
+      if (ok("enabled") === false && names.emailTrigger?.status === "none") {
+        // Nothing to switch off: the backend changes nothing and saves no senders.
+        push({
+          id: "enabled",
+          label: t("op.email.trigger"),
+          value: t(i.allowedSenders !== undefined ? "op.email.noTriggerSenders" : "op.email.noTrigger"),
+        });
+        break;
+      }
       if (ok("enabled") !== undefined || i.enabled === undefined) {
         push({ id: "enabled", label: t("op.email.trigger"), value: t(enabled ? "change.on" : "change.off") });
       }
-      const outcome = senderOutcome(i.allowedSenders, ok("allowedSenders") as string[] | undefined, names.emailTrigger);
+      // Switching off with senders given: saved only when a trigger exists,
+      // so until the lookup says so the card does not claim the list.
+      const current = names.emailTrigger;
+      const unsure = !enabled && i.allowedSenders !== undefined && (!current || current.status === "loading" || current.status === "failed");
+      const outcome: SenderOutcome | null = unsure
+        ? { kind: !current || current.status === "loading" ? "loading" : "failed" }
+        : senderOutcome(i.allowedSenders, ok("allowedSenders") as string[] | undefined, current);
       if (outcome) {
         push({
           id: "allowedSenders",
@@ -320,6 +374,7 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
         });
         if (enabled && outcome.kind === "anyone") warnings.push(t("op.email.warnOpen"));
       }
+      if (enabled) runApproval(names.routineSettings, t, push, warnings);
       break;
     }
   }
@@ -329,6 +384,31 @@ export function describeOp(kind: OpKind, input: unknown, t: Translator, names: O
     if (value !== undefined && !known[key]?.(value)) push(raw_(key, value));
   }
   return { title, lines, warnings };
+}
+
+/** A line's value from the routine's settings: loading, failed, or what `found` says. */
+function settingValue(
+  settings: RoutineSettingsRef | undefined,
+  t: Translator,
+  found: (s: Extract<RoutineSettingsRef, { status: "found" }>) => string,
+): string {
+  if (!settings || settings.status === "loading") return t("op.routine.settingLoading");
+  if (settings.status === "failed") return t("op.routine.settingFailed");
+  return found(settings);
+}
+
+/**
+ * On a call that starts runs: whether the routine approves tools
+ * automatically, with the save card's warning when it does.
+ */
+function runApproval(settings: RoutineSettingsRef | undefined, t: Translator, push: (line: OpLine) => void, warnings: string[]) {
+  push({
+    // Not an input key of these calls: an id no raw line can take.
+    id: "routine.autoApprove",
+    label: t("op.routine.autoApprove"),
+    value: settingValue(settings, t, (s) => t(s.autoApprove ? "op.routine.autoApproveYes" : "op.routine.autoApproveNo")),
+  });
+  if (settings?.status === "found" && settings.autoApprove) warnings.push(t("op.routine.warnAutoApprove"));
 }
 
 type SenderOutcome =

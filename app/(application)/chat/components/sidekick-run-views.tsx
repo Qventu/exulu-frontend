@@ -10,8 +10,8 @@
  *                 "n of m done". At the end (`sidekick_eval_results`): the
  *                 summary, the rows, each opening to the question, the
  *                 expected answer, the agent's answer (when it gave text)
- *                 and any error; a note when a text was cut (the backend
- *                 shortens them, ending in "…"); a notice when the Sidekick
+ *                 and any error; a note when a text may have been cut (the
+ *                 backend shortens them, ending in "…"); a notice when the Sidekick
  *                 stopped early; "Open results".
  *   routine run   while it works: the current state in words. At the end:
  *                 the outcome, the error, a notice when it waits for an
@@ -26,7 +26,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { AlertTriangle, CheckCircle2, ChevronRight, Circle, Clock, Loader2, XCircle } from "@/components/icons";
+import { AlertTriangle, CheckCircle2, ChevronRight, Circle, Clock, Info, Loader2, XCircle } from "@/components/icons";
 import { resourceHref } from "@/lib/sidekick/resource-href";
 import type { SidekickCaseState, SidekickOpOutput, SidekickProgress } from "@/lib/sidekick/types";
 import { cn } from "@/lib/utils";
@@ -75,7 +75,10 @@ function CaseScore({ score }: { score?: number }) {
  * Test run
  * ------------------------------------------------------------------------- */
 
-/** The backend cuts long case texts and ends them with "…". */
+/**
+ * The backend cuts long case texts and ends them with "…". A text may also
+ * end in "…" on its own, so the note says texts *may* have been shortened.
+ */
 const isCut = (text: string | undefined) => !!text?.endsWith("…");
 const hasCutText = (cases: EvalCase[]) =>
   cases.some((c) => isCut(c.question) || isCut(c.expected) || isCut(c.answer) || isCut(c.error));
@@ -199,10 +202,16 @@ function ResultRow({ c }: { c: EvalCase }) {
   );
 }
 
-function Notice({ text }: { text: string }) {
+function Notice({ text, neutral = false }: { text: string; neutral?: boolean }) {
+  const Icon = neutral ? Info : AlertTriangle;
   return (
-    <p className="flex items-start gap-2 rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
-      <AlertTriangle aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+    <p
+      className={cn(
+        "flex items-start gap-2 rounded-md border px-3 py-2 text-sm",
+        neutral ? "border-border bg-muted/40" : "border-warning/40 bg-warning/5",
+      )}
+    >
+      <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", neutral ? "text-muted-foreground" : "text-warning")} />
       <span>{text}</span>
     </p>
   );
@@ -212,12 +221,22 @@ function Notice({ text }: { text: string }) {
  * Routine run
  * ------------------------------------------------------------------------- */
 
-/** Run states (routineRuns) the progress line words; any other reads as "running". */
+/**
+ * The states the run tool yields (routine-tools.ts): "queued" first, right
+ * after the run was queued, then each run state (routineRuns) as it changes,
+ * the final ones included just before the result. Any other state reads as
+ * following the run, which claims nothing about it.
+ */
 const PROGRESS_KEYS: Record<string, string> = {
+  queued: "run.routine.progressWaiting",
   waiting: "run.routine.progressWaiting",
   delayed: "run.routine.progressWaiting",
   active: "run.routine.progressActive",
   waiting_approval: "run.routine.progressApproval",
+  paused: "run.routine.progressPaused",
+  completed: "run.routine.progressFinishing",
+  failed: "run.routine.progressFinishing",
+  cancelled: "run.routine.progressFinishing",
 };
 
 export const RoutineRunView = React.memo(function RoutineRunView({
@@ -236,7 +255,7 @@ export const RoutineRunView = React.memo(function RoutineRunView({
 
 const ROUTINE_OUTCOMES: Record<
   RoutineRunOutput["state"],
-  { Icon: typeof Circle; className: string; lead: string; notice?: string }
+  { Icon: typeof Circle; className: string; lead: string; notice?: string; neutralNotice?: boolean }
 > = {
   completed: { Icon: CheckCircle2, className: "text-success", lead: "run.routine.completed" },
   failed: { Icon: XCircle, className: "text-destructive", lead: "run.routine.failed" },
@@ -246,7 +265,9 @@ const ROUTINE_OUTCOMES: Record<
     lead: "run.routine.waitingApproval",
     notice: "run.routine.waitingApprovalNotice",
   },
-  running: { Icon: Clock, className: "text-muted-foreground", lead: "run.routine.running", notice: "run.routine.runningNotice" },
+  // Still running after the wait, or a run that cannot be followed: the
+  // notice stays neutral and the backend's text (shown above) says which.
+  running: { Icon: Clock, className: "text-muted-foreground", lead: "run.routine.running", notice: "run.routine.runningNotice", neutralNotice: true },
   not_started: {
     Icon: AlertTriangle,
     className: "text-warning",
@@ -257,7 +278,7 @@ const ROUTINE_OUTCOMES: Record<
 
 function RoutineResultView({ output }: { output: RoutineRunOutput }) {
   const t = useTranslations("sidekick");
-  const { Icon, className, lead, notice } = ROUTINE_OUTCOMES[output.state];
+  const { Icon, className, lead, notice, neutralNotice } = ROUTINE_OUTCOMES[output.state];
   const name = output.resource.label || output.resource.id;
   return (
     <div className={cn("my-2 space-y-3 rounded-lg border bg-card p-4", output.state === "failed" ? "border-destructive/40" : "border-border")}>
@@ -268,7 +289,7 @@ function RoutineResultView({ output }: { output: RoutineRunOutput }) {
           {output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>}
         </div>
       </div>
-      {notice && <Notice text={t(notice)} />}
+      {notice && <Notice text={t(notice)} neutral={neutralNotice} />}
       {output.error && <TextBlock caption={t("run.error")} text={output.error} />}
       <JumpButton resource={output.resource} />
     </div>

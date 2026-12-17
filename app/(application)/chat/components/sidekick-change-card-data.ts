@@ -5,7 +5,7 @@
  * backend (ee/sidekick/agent-changes.ts `AgentChanges`, agent-tools.ts
  * `SidekickChangeOutput`); no React, no fetch.
  */
-import { KB_EDITOR_TOOL_ID, readStoredKbEditor, type KbGrant } from "@/lib/sidekick/kb-editor-config";
+import { readStoredKbEditor, type KbGrant } from "@/lib/sidekick/kb-editor-config";
 import {
   SIDEKICK_AGENT_CREATE_PART,
   SIDEKICK_AGENT_UPDATE_PART,

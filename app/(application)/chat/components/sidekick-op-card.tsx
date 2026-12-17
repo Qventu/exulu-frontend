@@ -13,9 +13,13 @@
  *                              for this chat": each of these calls spends
  *                              budget or lets an agent act unattended. Names
  *                              resolve through use-op-refs; the raw id shows
- *                              until then, and Allow does not wait for them,
- *                              except for the e-mail trigger's current
- *                              senders, which change what is approved
+ *                              until then, and Allow does not wait for them.
+ *                              Allow waits for what changes what is approved:
+ *                              the e-mail trigger's current state, and on a
+ *                              call that starts runs (run once, set a
+ *                              schedule, trigger on) the routine's automatic
+ *                              approval; a failed read of that setting keeps
+ *                              Allow disabled and offers a retry
  *   approved / running       → the tool's working line ("Running the
  *                              tests…"); a run's progress (readOpProgress)
  *                              in its live view (sidekick-run-views.tsx)
@@ -27,10 +31,15 @@
  *   sidekick_changed         → what was saved and a jump button; announces
  *                              the change once (emitChanged), only for a
  *                              call this page saw run; a run's final result
- *                              announces its eval run or routine the same way
- *   sidekick_schedule        → the schedule, next run and time zone; a read
- *                              (no cron, no remove) never asks and renders
- *                              as one compact line
+ *                              announces its eval run or routine the same way.
+ *                              `changed: []` (nothing was written): a neutral
+ *                              "Nothing was changed", the backend's reason,
+ *                              no announcement
+ *   sidekick_schedule        → the schedule, next run, time zone and the
+ *                              backend's text; a removal that found no
+ *                              schedule is neutral; a read (no cron, no
+ *                              remove) never asks and renders as one
+ *                              compact line
  *   run results              → the run views' final state and a jump button
  *   no access / error        → a localised lead line, the backend's text
  */
@@ -39,7 +48,7 @@ import type { ChatAddToolApproveResponseFunction, DynamicToolUIPart } from "ai";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { AlertTriangle, CheckCircle2, Clock, Pencil } from "@/components/icons";
+import { AlertTriangle, CheckCircle2, Clock, Info, Pencil } from "@/components/icons";
 import { RelativeTime } from "@/components/primitives/relative-time";
 import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { useOpRefs } from "@/components/sidekick/use-op-refs";
@@ -56,6 +65,7 @@ import {
   describeOp,
   isScheduleRead,
   opInput,
+  opNeedsRoutineSettings,
   opRefIds,
   readOpOutput,
   readOpProgress,
@@ -83,15 +93,18 @@ export function SidekickOpCard({ part, addToolApprovalResponse, streaming = fals
   const input = opInput(part);
   const pending = part.state === "approval-requested";
   const ids = React.useMemo(() => (kind ? opRefIds(kind, part.input) : {}), [kind, part.input]);
-  const names = useOpRefs({ ...ids, active: pending && !!kind });
+  const { retryRoutineSettings, ...names } = useOpRefs({ ...ids, active: pending && !!kind });
   const output = React.useMemo(() => readOpOutput(part), [part]);
   const progress = React.useMemo(() => readOpProgress(part), [part]);
   const preliminary = part.state === "output-available" && (part as { preliminary?: boolean }).preliminary === true;
 
   // --- announce a finished change, or a run's result, once ---------------------
   const toolCallId = part.toolCallId ?? "";
+  // A change that wrote nothing (changed: []) is not announced.
   const changedResource =
-    output?.type === "sidekick_changed" || output?.type === "sidekick_eval_results" || output?.type === "sidekick_routine_run"
+    (output?.type === "sidekick_changed" && output.changed.length > 0) ||
+    output?.type === "sidekick_eval_results" ||
+    output?.type === "sidekick_routine_run"
       ? output.resource
       : null;
   // A progress value arrives as "output-available" too; to the tracking it is
@@ -161,9 +174,16 @@ export function SidekickOpCard({ part, addToolApprovalResponse, streaming = fals
   // --- awaiting approval ----------------------------------------------------------
   const approvalId = (part as { approval?: { id?: string } }).approval?.id;
   const { title, lines, warnings } = describeOp(kind, input, tr, names);
-  // The trigger's current senders are what a call without senders approves:
-  // Allow waits for them. A failed lookup does not block (the card says so).
-  const allowWaits = kind === "routineEmailTrigger" && names.emailTrigger?.status === "loading";
+  // The trigger's current state decides what an e-mail trigger call approves:
+  // Allow waits for it. A failed lookup does not block (the card says so).
+  // A call that starts runs waits for the routine's automatic approval, and a
+  // failed read of it blocks: no run starts unseen.
+  const gated = opNeedsRoutineSettings(kind, input);
+  const settingsFailed = gated && names.routineSettings?.status === "failed";
+  const allowWaits =
+    (kind === "routineEmailTrigger" && names.emailTrigger?.status === "loading") ||
+    (gated && names.routineSettings?.status !== "found" && !settingsFailed);
+  const allowBlocked = allowWaits || settingsFailed;
 
   return (
     <Card className="mt-3 border-border bg-card">
@@ -177,6 +197,14 @@ export function SidekickOpCard({ part, addToolApprovalResponse, streaming = fals
         </div>
       </CardHeader>
       <CardContent className="space-y-3">
+        {settingsFailed && (
+          <div role="alert" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 px-3 py-2">
+            <p className="text-sm">{t("op.routine.settingsLoadFailed")}</p>
+            <Button type="button" size="sm" variant="outline" onClick={retryRoutineSettings}>
+              {t("retry")}
+            </Button>
+          </div>
+        )}
         {lines.length > 0 && (
           <dl className="divide-y divide-border rounded-md border border-border text-sm">
             {lines.map((line) => (
@@ -202,7 +230,7 @@ export function SidekickOpCard({ part, addToolApprovalResponse, streaming = fals
           <div className="flex flex-col gap-2 sm:flex-row">
             <Button
               className="h-11 sm:h-9 sm:flex-1"
-              disabled={allowWaits}
+              disabled={allowBlocked}
               aria-busy={allowWaits || undefined}
               onClick={() => addToolApprovalResponse({ id: approvalId, approved: true })}
             >
@@ -222,6 +250,13 @@ export function SidekickOpCard({ part, addToolApprovalResponse, streaming = fals
   );
 }
 
+/**
+ * The schedule tool's removal answers action "removed" both when it deleted a
+ * schedule and when there was none; only its text tells them apart
+ * (routine-tools.ts: `Routine "…" had no schedule; nothing was removed.`).
+ */
+const isNothingRemoved = (result: string) => /had no schedule; nothing was removed\.?\s*$/.test(result);
+
 function OpResult({ output }: { output: SidekickOpOutput }) {
   const t = useTranslations("sidekick");
 
@@ -232,15 +267,16 @@ function OpResult({ output }: { output: SidekickOpOutput }) {
       return <ResultBox tone="error" lead={t("op.errorLead")} text={output.result} />;
     case "sidekick_changed": {
       const name = output.resource.label || output.resource.id;
+      // Nothing written: neutral, and the backend's text says why.
+      const unchanged = output.changed.length === 0;
+      const Icon = unchanged ? Info : CheckCircle2;
       return (
         <div className="my-2 space-y-3 rounded-lg border border-border bg-card p-4">
           <div className="flex items-start gap-3">
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+            <Icon aria-hidden="true" className={unchanged ? "mt-0.5 size-4 shrink-0 text-muted-foreground" : "mt-0.5 size-4 shrink-0 text-success"} />
             <div className="min-w-0 space-y-1">
               <p className="text-sm font-medium">
-                {output.changed.length === 0
-                  ? t("change.unchanged", { name })
-                  : t(output.action === "created" ? "change.created" : "change.updated", { name })}
+                {unchanged ? t("op.unchanged") : t(output.action === "created" ? "change.created" : "change.updated", { name })}
               </p>
               {output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>}
             </div>
@@ -289,15 +325,22 @@ function OpResult({ output }: { output: SidekickOpOutput }) {
           </div>
         );
       }
+      // A removal that found no schedule removed nothing: neutral, not a success.
+      const nothingRemoved = output.action === "removed" && isNothingRemoved(output.result);
+      const Icon = nothingRemoved ? Info : CheckCircle2;
       return (
         <div className="my-2 space-y-3 rounded-lg border border-border bg-card p-4">
           <div className="flex items-start gap-3">
-            <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-success" />
+            <Icon aria-hidden="true" className={nothingRemoved ? "mt-0.5 size-4 shrink-0 text-muted-foreground" : "mt-0.5 size-4 shrink-0 text-success"} />
             <div className="min-w-0 space-y-1">
               <p className="text-sm font-medium">
-                {t(output.action === "removed" ? "op.schedule.removedLead" : "op.schedule.setLead", { name })}
+                {t(
+                  nothingRemoved ? "op.schedule.noneToRemoveLead" : output.action === "removed" ? "op.schedule.removedLead" : "op.schedule.setLead",
+                  { name },
+                )}
               </p>
               {details}
+              {output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>}
             </div>
           </div>
           <JumpButton resource={output.resource} />

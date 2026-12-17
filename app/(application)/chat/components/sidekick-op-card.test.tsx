@@ -10,7 +10,13 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/workflows",
 }));
 
-const lookups = vi.hoisted(() => ({ loading: false, triggersLoading: false, triggersFail: false }));
+const lookups = vi.hoisted(() => ({
+  loading: false,
+  triggersLoading: false,
+  triggersFail: false,
+  settings: "off" as "on" | "off" | "loading" | "failed",
+  refetch: vi.fn(() => Promise.resolve()),
+}));
 
 vi.mock("@apollo/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@apollo/client")>();
@@ -18,6 +24,16 @@ vi.mock("@apollo/client", async (importOriginal) => {
     ...actual,
     useQuery: vi.fn((_query: unknown, options?: { skip?: boolean; variables?: { id?: string; workflow?: string; filters?: unknown } }) => {
       if (options?.skip) return { data: undefined, loading: false };
+      if ((_query as { definitions?: Array<{ name?: { value?: string } }> })?.definitions?.[0]?.name?.value === "SidekickRoutineSettings") {
+        // The Sidekick-only read of the routine's automatic approval and queue.
+        if (lookups.settings === "loading") return { data: undefined, loading: true, refetch: lookups.refetch };
+        if (lookups.settings === "failed") return { data: undefined, loading: false, error: new Error("lookup failed"), refetch: lookups.refetch };
+        return {
+          data: { workflow_templateById: { id: options?.variables?.id, queue: "default", auto_approve_tools: lookups.settings === "on" } },
+          loading: false,
+          refetch: lookups.refetch,
+        };
+      }
       if (lookups.loading) return { data: undefined, loading: true };
       if (options?.variables?.workflow) {
         if (lookups.triggersLoading) return { data: undefined, loading: true };
@@ -106,6 +122,8 @@ beforeEach(() => {
   lookups.loading = false;
   lookups.triggersLoading = false;
   lookups.triggersFail = false;
+  lookups.settings = "off";
+  lookups.refetch.mockClear();
 });
 afterEach(cleanup);
 
@@ -211,6 +229,86 @@ describe("SidekickOpCard: approval", () => {
     expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true });
   });
 
+  describe("a call that starts runs shows the routine's automatic approval, and Allow waits for it", () => {
+    const starters = [
+      ["sidekick_routine_run", { routineId: "r1" }],
+      ["sidekick_routine_schedule", { routineId: "r1", cron: "0 9 * * 1-5" }],
+      ["sidekick_routine_email_trigger", { routineId: "r1", enabled: true }],
+    ] as const;
+    const allow = () => screen.getByRole("button", { name: "Allow" }) as HTMLButtonElement;
+
+    test.each(starters)("%s: off says a run stops at the first tool that asks", (tool, input) => {
+      render(
+        <Tree>
+          <SidekickOpCard part={part(tool, input)} addToolApprovalResponse={vi.fn()} />
+        </Tree>,
+      );
+      expect(screen.getByText("No: a run stops and waits at the first tool that asks for approval.")).toBeTruthy();
+      expect(allow().disabled).toBe(false);
+    });
+
+    test.each(starters)("%s: on shows the warning", (tool, input) => {
+      lookups.settings = "on";
+      render(
+        <Tree>
+          <SidekickOpCard part={part(tool, input)} addToolApprovalResponse={vi.fn()} />
+        </Tree>,
+      );
+      expect(screen.getByText("Yes: during a run the agent uses its tools without asking anyone.")).toBeTruthy();
+      expect(screen.getByText(/may use every tool without asking anyone, on every run, including scheduled and e-mail-triggered runs/)).toBeTruthy();
+    });
+
+    test.each(starters)("%s: Allow waits while the setting loads", (tool, input) => {
+      lookups.settings = "loading";
+      const respond = vi.fn();
+      render(
+        <Tree>
+          <SidekickOpCard part={part(tool, input)} addToolApprovalResponse={respond} />
+        </Tree>,
+      );
+      expect(allow().disabled).toBe(true);
+      fireEvent.click(allow());
+      expect(respond).not.toHaveBeenCalled();
+    });
+
+    test.each(starters)("%s: a failed read says so, offers a retry, and keeps Allow disabled; Deny works", (tool, input) => {
+      lookups.settings = "failed";
+      const respond = vi.fn();
+      render(
+        <Tree>
+          <SidekickOpCard part={part(tool, input)} addToolApprovalResponse={respond} />
+        </Tree>,
+      );
+      expect(screen.getByRole("alert").textContent).toContain("Couldn't load whether this routine approves tools automatically");
+      expect(allow().disabled).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+      expect(lookups.refetch).toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+      expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: false });
+    });
+
+    test("saving a routine does not wait for the setting", () => {
+      lookups.settings = "loading";
+      render(
+        <Tree>
+          <SidekickOpCard part={part("sidekick_routine_save", { routineId: "r1", name: "Weekly digest", agentId: "a1" })} addToolApprovalResponse={vi.fn()} />
+        </Tree>,
+      );
+      expect(allow().disabled).toBe(false);
+    });
+  });
+
+  test("switching off the trigger of a routine without one says nothing will change, and shows no senders", () => {
+    render(
+      <Tree>
+        <SidekickOpCard part={part("sidekick_routine_email_trigger", { routineId: "r2", enabled: false, allowedSenders: ["a@x.com"] })} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("This routine has no e-mail trigger, so nothing will change. The senders given are not saved.")).toBeTruthy();
+    expect(screen.queryByText("a@x.com")).toBeNull();
+    expect(screen.queryByText(/this trigger is new/)).toBeNull();
+  });
+
   test("a schedule read that arrives asking for approval still offers Allow and Deny", () => {
     const respond = vi.fn();
     render(
@@ -271,6 +369,83 @@ describe("SidekickOpCard: results", () => {
     );
     expect(onChange).toHaveBeenCalledTimes(1);
     expect(onChange).toHaveBeenCalledWith({ type: "routine", id: "r9", label: "Weekly digest" });
+  });
+
+  test("a result that changed nothing is neutral, gives the backend's reason, and is not announced", () => {
+    const onChange = vi.fn();
+    const trigger = part("sidekick_routine_email_trigger", { routineId: "r2", enabled: false });
+    const running = { ...trigger, state: "input-available", approval: { id: "ap-1", approved: true } } as unknown as DynamicToolUIPart;
+    const reason = 'Routine "Digest" has no e-mail trigger, so e-mails cannot start it; nothing was changed.';
+    const done = {
+      ...running,
+      state: "output-available",
+      output: { type: "sidekick_changed", action: "updated", resource: { type: "routine", id: "r2", label: "Digest" }, changed: [], result: reason },
+    } as unknown as DynamicToolUIPart;
+    const { rerender } = render(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard part={running} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    rerender(
+      <Tree>
+        <ChangeProbe onChange={onChange} />
+        <SidekickOpCard part={done} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("Nothing was changed")).toBeTruthy();
+    expect(screen.getByText(reason)).toBeTruthy();
+    expect(screen.queryByText(/already had these values/)).toBeNull();
+    expect(document.querySelector(".text-success")).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  const scheduleResult = (action: string, result: string, schedule: string | null = null) =>
+    part(
+      "sidekick_routine_schedule",
+      { routineId: "r1", ...(action === "removed" ? { remove: true } : { cron: "0 9 * * 1-5" }) },
+      {
+        state: "output-available",
+        approval: { id: "ap-1", approved: true },
+        output: { type: "sidekick_schedule", action, resource: { type: "routine", id: "r1", label: "Weekly digest" }, schedule, next: null, timezone: "Europe/Berlin", result },
+      },
+    );
+
+  test("a set schedule shows the backend's text", () => {
+    const result = 'Routine "Weekly digest" now runs on the schedule "0 9 * * 1-5". Each run starts as you (a@x.com), the user who approved this.';
+    render(
+      <Tree>
+        <SidekickOpCard part={scheduleResult("set", result, "0 9 * * 1-5")} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("Schedule set for “Weekly digest”")).toBeTruthy();
+    expect(screen.getByText(result)).toBeTruthy();
+  });
+
+  test("removing a schedule that did not exist is neutral, not a success", () => {
+    const result = 'Routine "Weekly digest" had no schedule; nothing was removed.';
+    render(
+      <Tree>
+        <SidekickOpCard part={scheduleResult("removed", result)} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    expect(screen.getByText("“Weekly digest” had no schedule. Nothing was removed.")).toBeTruthy();
+    expect(screen.queryByText("Schedule removed from “Weekly digest”")).toBeNull();
+    expect(screen.getByText(result)).toBeTruthy();
+    expect(document.querySelector(".text-success")).toBeNull();
+  });
+
+  test("removing a schedule that existed says so, with a success tick", () => {
+    render(
+      <Tree>
+        <SidekickOpCard
+          part={scheduleResult("removed", 'The schedule of routine "Weekly digest" was removed; it no longer runs on its own.')}
+          addToolApprovalResponse={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.getByText("Schedule removed from “Weekly digest”")).toBeTruthy();
+    expect(document.querySelector(".text-success")).toBeTruthy();
   });
 
   test("a schedule read renders a compact result without approval buttons", () => {
