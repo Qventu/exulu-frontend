@@ -46,27 +46,54 @@ export function shouldEmitChange(
   return true;
 }
 
-// Calls seen before they started working, insertion-ordered and bounded like
-// `announced`.
+// Run calls seen before they started working, and run calls seen streaming
+// once started; insertion-ordered and bounded like `announced`.
 const seenBeforeRun = new Set<string>();
-export const MAX_SEEN_BEFORE_RUN = 1000;
+const seenStarted = new Set<string>();
+export const MAX_RUN_RECORDS = 1000;
+
+const addBounded = (set: Set<string>, id: string) => {
+  if (set.has(id)) return;
+  set.add(id);
+  if (set.size > MAX_RUN_RECORDS) {
+    const oldest = set.values().next().value;
+    if (oldest !== undefined) set.delete(oldest);
+  }
+};
 
 /**
- * Whether this page session saw the call before it started working: while
- * its input streamed or while it asked for approval (the run tools always
- * ask). A run part that is still unfinished but was never seen so comes from
- * a reloaded session: its stream is gone, so it is interrupted, not running.
+ * Whether a run tool's part (test run, routine run) is interrupted: still
+ * unfinished, but nothing will finish it on this page. Records what it sees,
+ * so call it on every render (idempotent).
+ *
+ * - Seen before it ran: while its input streamed, while it asked for
+ *   approval, or with its input complete while its message streamed (the
+ *   step before the approval request). A part never seen so is stale (a
+ *   reloaded session): interrupted, even if its message streams again.
+ * - Started: it was seen working while its message streamed, or it carries
+ *   progress (which only a stream delivers). A started run whose message no
+ *   longer streams (Stop, a dropped connection, a newer turn) is
+ *   interrupted.
+ * - Approved but not started, message not streaming: the chat has not sent
+ *   the approval yet (it waits a tick, or for the message's other
+ *   approvals), so it still counts as live.
  */
-export function wasSeenBeforeRun(toolCallId: string, state: string | undefined): boolean {
+export function isRunInterrupted(
+  toolCallId: string,
+  state: string | undefined,
+  preliminary: boolean,
+  streaming: boolean,
+): boolean {
   if (!toolCallId) return false;
-  if ((state === "input-streaming" || state === "approval-requested") && !seenBeforeRun.has(toolCallId)) {
-    seenBeforeRun.add(toolCallId);
-    if (seenBeforeRun.size > MAX_SEEN_BEFORE_RUN) {
-      const oldest = seenBeforeRun.values().next().value;
-      if (oldest !== undefined) seenBeforeRun.delete(oldest);
-    }
+  if (state === "input-streaming" || state === "approval-requested" || (state === "input-available" && streaming)) {
+    addBounded(seenBeforeRun, toolCallId);
+    return false;
   }
-  return seenBeforeRun.has(toolCallId);
+  const unfinished = preliminary || state === "input-available" || state === "approval-responded";
+  if (!unfinished) return false;
+  if (streaming) addBounded(seenStarted, toolCallId);
+  if (!seenBeforeRun.has(toolCallId)) return true;
+  return !streaming && (preliminary || seenStarted.has(toolCallId));
 }
 
 /** Tests only. */
@@ -74,4 +101,5 @@ export function resetChangeTracking(): void {
   live.clear();
   announced.clear();
   seenBeforeRun.clear();
+  seenStarted.clear();
 }

@@ -21,6 +21,7 @@ vi.mock("@apollo/client", async (importOriginal) => {
 });
 
 import { UserContext } from "@/app/(application)/authenticated";
+import { resetChangeTracking } from "@/lib/sidekick/change-tracking";
 import en from "@/messages/en.json";
 
 import { ChatShellContext, type ChatShellContextValue } from "./chat-shell";
@@ -145,6 +146,55 @@ describe("MessageColumn: Sidekick eval and routine parts", () => {
     expect(screen.queryByText("Run “r-c1” now?")).toBeNull();
     expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
     expect(screen.getAllByText("Run sidekick routine run?").length).toBeGreaterThan(0);
+  });
+});
+
+describe("MessageColumn: a Sidekick run follows its streaming message", () => {
+  const evalRun = (state: string, extra: Record<string, unknown> = {}) => ({
+    type: "tool-sidekick_eval_run",
+    toolCallId: "run-1",
+    state,
+    input: { evalSetId: "s1", agentId: "a1" },
+    approval: { id: "ap-run-1", ...(state === "approval-requested" ? {} : { approved: true }) },
+    ...extra,
+  });
+  const working = evalRun("output-available", {
+    preliminary: true,
+    output: { type: "sidekick_eval_progress", evalRunId: "e1", evalSetId: "s1", total: 1, done: 0, cases: [{ id: "c1", name: "Late refund", state: "running" }] },
+  });
+  const withMessages = (msgs: unknown[], status: string) => ({ ...(controller as object), messages: msgs, status }) as never;
+  const runColumn = (ctl: never) => (
+    <NextIntlClientProvider locale="en" messages={en}>
+      <UserContext.Provider value={USER as never}>
+        <ChatShellContext.Provider value={{ sidekickSurface: true } as ChatShellContextValue}>
+          <MessageColumn controller={ctl} />
+        </ChatShellContext.Provider>
+      </UserContext.Provider>
+    </NextIntlClientProvider>
+  );
+  const ask = { id: "u1", role: "user", parts: [{ type: "text", text: "run the tests" }] };
+
+  it("runs while its message streams; is interrupted when a newer message streams instead", () => {
+    resetChangeTracking();
+    const { rerender } = render(runColumn(withMessages([ask, { id: "m1", role: "assistant", metadata: {}, parts: [evalRun("approval-requested")] }], "ready")));
+    rerender(runColumn(withMessages([ask, { id: "m1", role: "assistant", metadata: {}, parts: [working] }], "streaming")));
+    expect(screen.getByRole("img", { name: "Running" })).toBeTruthy();
+    expect(screen.queryByText("Interrupted")).toBeNull();
+    rerender(
+      runColumn(
+        withMessages(
+          [
+            ask,
+            { id: "m1", role: "assistant", metadata: {}, parts: [working] },
+            { id: "u2", role: "user", parts: [{ type: "text", text: "what now?" }] },
+            { id: "m2", role: "assistant", metadata: {}, parts: [{ type: "text", text: "Let me see" }] },
+          ],
+          "streaming",
+        ),
+      ),
+    );
+    expect(screen.getByText("Interrupted")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Running" })).toBeNull();
   });
 });
 

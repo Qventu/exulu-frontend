@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test } from "vitest";
 
-import { MAX_ANNOUNCED, MAX_SEEN_BEFORE_RUN, resetChangeTracking, shouldEmitChange, wasSeenBeforeRun } from "./change-tracking";
+import { MAX_ANNOUNCED, MAX_RUN_RECORDS, resetChangeTracking, shouldEmitChange, isRunInterrupted } from "./change-tracking";
 
 beforeEach(resetChangeTracking);
 
@@ -44,21 +44,44 @@ describe("shouldEmitChange", () => {
   });
 });
 
-describe("wasSeenBeforeRun", () => {
-  test("a call seen asking for approval stays seen through its run", () => {
-    expect(wasSeenBeforeRun("r1", "approval-requested")).toBe(true);
-    expect(wasSeenBeforeRun("r1", "approval-responded")).toBe(true);
-    expect(wasSeenBeforeRun("r1", "output-available")).toBe(true);
+describe("isRunInterrupted", () => {
+  test("a run seen asking, then working while its message streams, is live", () => {
+    expect(isRunInterrupted("r1", "approval-requested", false, false)).toBe(false);
+    expect(isRunInterrupted("r1", "approval-responded", false, true)).toBe(false);
+    expect(isRunInterrupted("r1", "output-available", true, true)).toBe(false);
   });
 
-  test("a call first seen working (a reloaded session) was not seen before it ran", () => {
-    expect(wasSeenBeforeRun("r2", "input-available")).toBe(false);
-    expect(wasSeenBeforeRun("r2", "output-available")).toBe(false);
+  test("once its message stops streaming, a started run is interrupted", () => {
+    isRunInterrupted("r2", "approval-requested", false, false);
+    isRunInterrupted("r2", "approval-responded", false, true);
+    expect(isRunInterrupted("r2", "approval-responded", false, false)).toBe(true);
+    expect(isRunInterrupted("r2", "output-available", true, false)).toBe(true);
   });
 
-  test("the record stays bounded: the oldest ids go first", () => {
-    for (let i = 0; i <= MAX_SEEN_BEFORE_RUN; i += 1) wasSeenBeforeRun(`s${i}`, "input-streaming");
-    expect(wasSeenBeforeRun("s0", "input-available")).toBe(false);
-    expect(wasSeenBeforeRun(`s${MAX_SEEN_BEFORE_RUN}`, "input-available")).toBe(true);
+  test("approved but not sent yet (the message is not streaming) is still live", () => {
+    isRunInterrupted("r3", "approval-requested", false, false);
+    expect(isRunInterrupted("r3", "approval-responded", false, false)).toBe(false);
+  });
+
+  test("a part first seen working (a reloaded session) is interrupted, even while its message streams", () => {
+    expect(isRunInterrupted("r4", "approval-responded", false, false)).toBe(true);
+    expect(isRunInterrupted("r4", "output-available", true, true)).toBe(true);
+  });
+
+  test("a live call first seen with its input complete while streaming is not interrupted", () => {
+    expect(isRunInterrupted("r5", "input-available", false, true)).toBe(false);
+    expect(isRunInterrupted("r5", "approval-responded", false, true)).toBe(false);
+  });
+
+  test("a finished or pending call is never interrupted", () => {
+    expect(isRunInterrupted("r6", "output-available", false, false)).toBe(false);
+    expect(isRunInterrupted("r6", "output-error", false, false)).toBe(false);
+    expect(isRunInterrupted("r7", "approval-requested", false, false)).toBe(false);
+  });
+
+  test("the records stay bounded: the oldest ids go first", () => {
+    for (let i = 0; i <= MAX_RUN_RECORDS; i += 1) isRunInterrupted(`s${i}`, "input-streaming", false, false);
+    expect(isRunInterrupted("s0", "approval-responded", false, true)).toBe(true);
+    expect(isRunInterrupted(`s${MAX_RUN_RECORDS}`, "approval-responded", false, true)).toBe(false);
   });
 });

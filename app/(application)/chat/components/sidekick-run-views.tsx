@@ -41,19 +41,26 @@ type RoutineRunOutput = Extract<SidekickOpOutput, { type: "sidekick_routine_run"
  * A case's state
  * ------------------------------------------------------------------------- */
 
-const CASE_ICONS: Record<SidekickCaseState, { Icon: typeof Circle; className: string }> = {
+const CASE_ICONS: Record<SidekickCaseState, { Icon: typeof Circle; className: string; spins?: boolean }> = {
   waiting: { Icon: Circle, className: "text-muted-foreground" },
-  running: { Icon: Loader2, className: "animate-spin text-muted-foreground" },
+  running: { Icon: Loader2, className: "text-muted-foreground", spins: true },
   passed: { Icon: CheckCircle2, className: "text-success" },
   failed: { Icon: XCircle, className: "text-destructive" },
   // Could not be run or graded: not a fail.
   error: { Icon: AlertTriangle, className: "text-warning" },
 };
 
-function CaseStateIcon({ state }: { state: SidekickCaseState }) {
+/** `still`: in a final result nothing moves any more, so "running" does not spin. */
+function CaseStateIcon({ state, still = false }: { state: SidekickCaseState; still?: boolean }) {
   const t = useTranslations("sidekick");
-  const { Icon, className } = CASE_ICONS[state];
-  return <Icon role="img" aria-label={t(`run.state.${state}`)} className={cn("size-4 shrink-0", className)} />;
+  const { Icon, className, spins } = CASE_ICONS[state];
+  return (
+    <Icon
+      role="img"
+      aria-label={t(`run.state.${state}`)}
+      className={cn("size-4 shrink-0", className, spins && !still && "animate-spin")}
+    />
+  );
 }
 
 function CaseScore({ score }: { score?: number }) {
@@ -122,7 +129,7 @@ function EvalResultsView({ output }: { output: EvalResults }) {
     <div className="my-2 space-y-3 rounded-lg border border-border bg-card p-4">
       <div className="flex items-start gap-3">
         <SummaryIcon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", summaryTone)} />
-        <div className="min-w-0 space-y-1">
+        <div role="status" className="min-w-0 space-y-1">
           <p className="text-sm font-medium">{output.resource.label || t("run.evalTitle")}</p>
           {!notStarted && (
             <>
@@ -162,12 +169,12 @@ function ResultRow({ c }: { c: EvalCase }) {
       <button
         type="button"
         aria-expanded={open}
-        aria-controls={panelId}
+        aria-controls={open ? panelId : undefined}
         onClick={() => setOpen((o) => !o)}
         className="flex min-h-11 w-full items-center gap-2 px-3 py-2 text-left hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
       >
         <ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform motion-reduce:transition-none", open && "rotate-90")} />
-        <CaseStateIcon state={c.state} />
+        <CaseStateIcon state={c.state} still />
         <span className="min-w-0 flex-1 truncate">{c.name || c.id}</span>
         <CaseScore score={c.score} />
       </button>
@@ -247,7 +254,7 @@ function RoutineResultView({ output }: { output: RoutineRunOutput }) {
     <div className={cn("my-2 space-y-3 rounded-lg border bg-card p-4", output.state === "failed" ? "border-destructive/40" : "border-border")}>
       <div className="flex items-start gap-3">
         <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", className)} />
-        <div className="min-w-0 space-y-1">
+        <div role="status" className="min-w-0 space-y-1">
           <p className="text-sm font-medium">{t(lead, { name })}</p>
           {output.result && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{output.result}</p>}
         </div>

@@ -342,6 +342,7 @@ describe("SidekickOpCard: results", () => {
         <SidekickOpCard
           part={{ ...run, state: "output-available", preliminary: true, output: { type: "sidekick_eval_progress", evalRunId: "e1", evalSetId: "s1", total: 2, done: 0, cases: [] } } as unknown as DynamicToolUIPart}
           addToolApprovalResponse={vi.fn()}
+          streaming
         />
       </Tree>,
     );

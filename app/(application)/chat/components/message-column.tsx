@@ -82,6 +82,7 @@ import { isMemoryToolPart } from "./memory-card-data";
 import { MemoryStack } from "./memory-stack";
 import { SidekickChangeCard } from "./sidekick-change-card";
 import { isSidekickChangePart } from "./sidekick-change-card-data";
+import { LiveToolCallsContext, liveToolCallKey, liveToolCallSet } from "./sidekick-live-calls";
 import { SidekickOpCard } from "./sidekick-op-card";
 import { isSidekickOpPart } from "./sidekick-op-card-data";
 import { SkillCard } from "./skill-card";
@@ -141,6 +142,7 @@ function makeUntypedToolPart(
     addToolApprovalResponse: ChatAddToolApproveResponseFunction;
   }) => {
     const tSidekick = useTranslations("sidekick");
+    const liveCalls = useContext(LiveToolCallsContext);
     const output = untypedToolPart.output as any;
     // Replace - and _, replace 'tool-' prefix
     let styleToolName = untypedToolPart.type?.replace(/ /g, "-");
@@ -175,7 +177,14 @@ function makeUntypedToolPart(
     // Its eval and routine card (test sets, test runs, routines, schedule,
     // run, e-mail trigger) likewise; outside the panel the generic rendering.
     if (sidekickSurface && isSidekickOpPart(untypedToolPart)) {
-      return <SidekickOpCard key={callId} part={untypedToolPart} addToolApprovalResponse={addToolApprovalResponse} />;
+      return (
+        <SidekickOpCard
+          key={callId}
+          part={untypedToolPart}
+          addToolApprovalResponse={addToolApprovalResponse}
+          streaming={liveCalls.has(untypedToolPart.toolCallId ?? callId)}
+        />
+      );
     }
 
     // Memory cards (spec §4.1) replace the generic approval card for
@@ -528,109 +537,115 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
 
   const isEmpty = !messages || messages.length === 0;
 
+  // The tool calls of the message streaming now (sidekick-live-calls.ts).
+  const liveCallKey = liveToolCallKey(messages, status);
+  const liveCalls = useMemo(() => liveToolCallSet(liveCallKey), [liveCallKey]);
+
   return (
     <SessionProjectContext.Provider value={controller.session?.project ?? ""}>
-      <Conversation data-demo-id="chat-messages">
-        {isEmpty && (
-          <div className="flex size-full items-center justify-center overflow-y-auto">
-            <div
-              className={cn(
-                CHAT_COLUMN,
-                "flex flex-col items-center gap-4 py-8",
-              )}
-            >
-              {hasAgentVisual ? (
-                <AgentAvatar agent={agent} status={status} className={agent.animation_idle ? "size-40 rounded-none bg-transparent" : "size-20"} />
-              ) : (
-                <Logo
-                  alt={agent.name}
-                  width={120}
-                  height={60}
-                  className="h-16 w-auto object-contain"
-                />
-              )}
-              {welcomeMessage ? (
-                <Message from="assistant" key="welcome-message" className="mt-4">
-                  <MessageContent id="message_id_welcome_message">
-                    <Response className="chat-response-container">
-                      {welcomeMessage}
-                    </Response>
-                  </MessageContent>
-                </Message>
-              ) : catchingUp ? (
-                // The first turn is still running: the greeting would be
-                // telling the viewer to start a conversation already under way.
-                <CatchingUpNotice className="mt-4 text-left" />
-              ) : (
-                <EmptyState
-                  variant="quiet"
-                  title={t("empty.greeting")}
-                  className="py-0"
-                />
-              )}
+      <LiveToolCallsContext.Provider value={liveCalls}>
+        <Conversation data-demo-id="chat-messages">
+          {isEmpty && (
+            <div className="flex size-full items-center justify-center overflow-y-auto">
+              <div
+                className={cn(
+                  CHAT_COLUMN,
+                  "flex flex-col items-center gap-4 py-8",
+                )}
+              >
+                {hasAgentVisual ? (
+                  <AgentAvatar agent={agent} status={status} className={agent.animation_idle ? "size-40 rounded-none bg-transparent" : "size-20"} />
+                ) : (
+                  <Logo
+                    alt={agent.name}
+                    width={120}
+                    height={60}
+                    className="h-16 w-auto object-contain"
+                  />
+                )}
+                {welcomeMessage ? (
+                  <Message from="assistant" key="welcome-message" className="mt-4">
+                    <MessageContent id="message_id_welcome_message">
+                      <Response className="chat-response-container">
+                        {welcomeMessage}
+                      </Response>
+                    </MessageContent>
+                  </Message>
+                ) : catchingUp ? (
+                  // The first turn is still running: the greeting would be
+                  // telling the viewer to start a conversation already under way.
+                  <CatchingUpNotice className="mt-4 text-left" />
+                ) : (
+                  <EmptyState
+                    variant="quiet"
+                    title={t("empty.greeting")}
+                    className="py-0"
+                  />
+                )}
+              </div>
             </div>
-          </div>
-        )}
-        <ConversationContent className={cn(CHAT_COLUMN, "gap-6")}>
-          {!isEmpty && catchingUp ? (
-            // Stored history is on screen but the running turn is not — not
-            // even the question, which is saved only when the turn finishes.
-            <CatchingUpNotice className="order-last mt-2" />
-          ) : null}
-          {!isEmpty ? (
-            <MessageRenderer
-              messages={messages}
-              status={status}
-              agent={agent}
-              showTokens={true}
-              config={{ marginTopFirstMessage: "mt-6" }}
-              handleFeedback={handleFeedback}
-              addToolApprovalResponse={controller.addToolApprovalResponse}
-              onRegenerate={controller.regenerate}
-              setMessages={controller.setMessages}
-              writeAccess={controller.writeAccess}
-              // Item 75: tool outputs can attach a file to the next message.
-              addToContext={(item) => controller.addFileItem(item)}
-              // Item 47: question_ask answers dispatch through the controller
-              // ("[answer:…]" send with empty files).
-              onQuestionAnswer={(_questionId, _answerId, answerText) =>
-                controller.sendQuestionAnswer(answerText)
-              }
-              UntypedToolPartComponent={UntypedToolPartComponent}
-              GroupedToolPartComponent={GroupedToolPartComponent}
-              // A run of consecutive tool calls of any kind (the sequential
-              // agent loop) folds into one trace card — tool-trace.tsx.
-              ToolTraceComponent={ToolTrace}
-              // Consecutive pending "remember" approvals render under one
-              // "Save all" bar (spec §4.1). Guests never see memory cards —
-              // omitting the prop makes MessageRenderer fall back to
-              // per-part rendering, where MemoryCard's own guestMode check
-              // (above) returns null for each part.
-              MemoryStackComponent={guestMode ? undefined : MemoryStack}
-              // "Recalled N memories" block (spec §2.5, §4.2). Always
-              // passed — the backend already omits recalledMemories
-              // metadata for guests unless the agent allows it (memory-
-              // section.tsx guests.showRecalled), so the component itself
-              // renders nothing in the common case. When that config IS on,
-              // the factory-wrapped component still carries guestMode
-              // through so RecalledMemories can suppress Open/Forget
-              // (final-review finding 4) rather than link/mutate against
-              // routes a guest has no access to.
-              RecalledMemoriesComponent={RecalledMemoriesComponent}
-              // "Checked the answer" panel (spec §5, §5.1), rendered directly
-              // after recalled-memories so the two sit together under the
-              // answer. The factory closes over controller.claimChecks (keyed
-              // by message id, fired on stream end) and guestMode, mirroring
-              // RecalledMemoriesComponent above — MessageRenderer's frozen
-              // component-prop shape has no room for either.
-              ClaimCheckComponent={ClaimCheckComponent}
-              AgentVisualComponent={AgentAvatar}
-            />
-          ) : null}
-        </ConversationContent>
-        {/* Item 35: stick-to-bottom + floating jump button. */}
-        <ConversationScrollButton aria-label={t("messages.scrollToBottom")} />
-      </Conversation>
+          )}
+          <ConversationContent className={cn(CHAT_COLUMN, "gap-6")}>
+            {!isEmpty && catchingUp ? (
+              // Stored history is on screen but the running turn is not — not
+              // even the question, which is saved only when the turn finishes.
+              <CatchingUpNotice className="order-last mt-2" />
+            ) : null}
+            {!isEmpty ? (
+              <MessageRenderer
+                messages={messages}
+                status={status}
+                agent={agent}
+                showTokens={true}
+                config={{ marginTopFirstMessage: "mt-6" }}
+                handleFeedback={handleFeedback}
+                addToolApprovalResponse={controller.addToolApprovalResponse}
+                onRegenerate={controller.regenerate}
+                setMessages={controller.setMessages}
+                writeAccess={controller.writeAccess}
+                // Item 75: tool outputs can attach a file to the next message.
+                addToContext={(item) => controller.addFileItem(item)}
+                // Item 47: question_ask answers dispatch through the controller
+                // ("[answer:…]" send with empty files).
+                onQuestionAnswer={(_questionId, _answerId, answerText) =>
+                  controller.sendQuestionAnswer(answerText)
+                }
+                UntypedToolPartComponent={UntypedToolPartComponent}
+                GroupedToolPartComponent={GroupedToolPartComponent}
+                // A run of consecutive tool calls of any kind (the sequential
+                // agent loop) folds into one trace card — tool-trace.tsx.
+                ToolTraceComponent={ToolTrace}
+                // Consecutive pending "remember" approvals render under one
+                // "Save all" bar (spec §4.1). Guests never see memory cards —
+                // omitting the prop makes MessageRenderer fall back to
+                // per-part rendering, where MemoryCard's own guestMode check
+                // (above) returns null for each part.
+                MemoryStackComponent={guestMode ? undefined : MemoryStack}
+                // "Recalled N memories" block (spec §2.5, §4.2). Always
+                // passed — the backend already omits recalledMemories
+                // metadata for guests unless the agent allows it (memory-
+                // section.tsx guests.showRecalled), so the component itself
+                // renders nothing in the common case. When that config IS on,
+                // the factory-wrapped component still carries guestMode
+                // through so RecalledMemories can suppress Open/Forget
+                // (final-review finding 4) rather than link/mutate against
+                // routes a guest has no access to.
+                RecalledMemoriesComponent={RecalledMemoriesComponent}
+                // "Checked the answer" panel (spec §5, §5.1), rendered directly
+                // after recalled-memories so the two sit together under the
+                // answer. The factory closes over controller.claimChecks (keyed
+                // by message id, fired on stream end) and guestMode, mirroring
+                // RecalledMemoriesComponent above — MessageRenderer's frozen
+                // component-prop shape has no room for either.
+                ClaimCheckComponent={ClaimCheckComponent}
+                AgentVisualComponent={AgentAvatar}
+              />
+            ) : null}
+          </ConversationContent>
+          {/* Item 35: stick-to-bottom + floating jump button. */}
+          <ConversationScrollButton aria-label={t("messages.scrollToBottom")} />
+        </Conversation>
+      </LiveToolCallsContext.Provider>
 
       <FeedbackDialog
         target={feedbackTarget}

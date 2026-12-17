@@ -19,9 +19,11 @@
  *   approved / running       → the tool's working line ("Running the
  *                              tests…"); a run's progress (readOpProgress)
  *                              in its live view (sidekick-run-views.tsx)
- *   run left unfinished      → "interrupted" when this page session never saw
- *                              the call before it ran (a reloaded session):
- *                              its stream is gone, so no endless spinner
+ *   run left unfinished      → "interrupted" once its message stopped
+ *                              streaming (Stop, network gone, a newer turn),
+ *                              or when this page session never saw the call
+ *                              before it ran (a reloaded session): no
+ *                              endless spinner (isRunInterrupted)
  *   sidekick_changed         → what was saved and a jump button; announces
  *                              the change once (emitChanged), only for a
  *                              call this page saw run; a run's final result
@@ -43,7 +45,7 @@ import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { useOpRefs } from "@/components/sidekick/use-op-refs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { shouldEmitChange, wasSeenBeforeRun } from "@/lib/sidekick/change-tracking";
+import { isRunInterrupted, shouldEmitChange } from "@/lib/sidekick/change-tracking";
 import { SIDEKICK_TOOL_NAMES } from "@/lib/sidekick/tool-names";
 import { sidekickWorkingLabelKey } from "@/lib/sidekick/tool-labels";
 import type { SidekickOpOutput } from "@/lib/sidekick/types";
@@ -65,9 +67,14 @@ import { EvalRunView, RoutineRunView, RunInterruptedView } from "./sidekick-run-
 export interface SidekickOpCardProps {
   part: DynamicToolUIPart;
   addToolApprovalResponse: ChatAddToolApproveResponseFunction;
+  /**
+   * The part belongs to the message streaming now (sidekick-live-calls.ts).
+   * Absent means not streaming: an unfinished run then shows as interrupted.
+   */
+  streaming?: boolean;
 }
 
-export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCardProps) {
+export function SidekickOpCard({ part, addToolApprovalResponse, streaming = false }: SidekickOpCardProps) {
   const t = useTranslations("sidekick");
   const tChat = useTranslations("chat");
   const { emitChanged } = useSidekick();
@@ -96,10 +103,11 @@ export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCard
     }
   }, [toolCallId, trackedState, changedResource, emitChanged]);
 
-  // A run left unfinished that this page session never saw ask (a reloaded
-  // session) is interrupted. Idempotent, so safe during render.
+  // A run left unfinished that nothing will finish on this page (its stream
+  // stopped, or it is stale from a reloaded session). Idempotent, so safe
+  // during render.
   const isRun = kind === "evalRun" || kind === "routineRun";
-  const seenBeforeRun = wasSeenBeforeRun(toolCallId, part.state);
+  const runInterrupted = isRun && isRunInterrupted(toolCallId, part.state, preliminary, streaming);
 
   if (!kind) return null;
   const tr = t as unknown as Translator;
@@ -123,8 +131,7 @@ export function SidekickOpCard({ part, addToolApprovalResponse }: SidekickOpCard
     return <ResultBox tone="error" lead={t("op.errorLead")} text={part.errorText ?? ""} />;
   }
 
-  const interrupted = isRun && !seenBeforeRun && (preliminary || (part.state !== "output-available" && !pending));
-  if (interrupted) {
+  if (runInterrupted) {
     const runId = kind === "evalRun" ? input.evalSetId : input.routineId;
     return (
       <RunInterruptedView

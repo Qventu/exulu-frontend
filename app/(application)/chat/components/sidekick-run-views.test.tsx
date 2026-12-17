@@ -158,14 +158,14 @@ describe("eval run: live progress", () => {
     );
     rerender(
       <Tree>
-        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, first)} addToolApprovalResponse={vi.fn()} />
+        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, first)} addToolApprovalResponse={vi.fn()} streaming />
       </Tree>,
     );
     expect(rowNames()[0]).toContain("Late refund");
     expect(screen.getByRole("img", { name: "Running" })).toBeTruthy();
     rerender(
       <Tree>
-        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, second)} addToolApprovalResponse={vi.fn()} />
+        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, second)} addToolApprovalResponse={vi.fn()} streaming />
       </Tree>,
     );
     const rows = rowNames();
@@ -244,6 +244,44 @@ describe("eval run: results", () => {
     expect(screen.getByText("2 still open")).toBeTruthy();
   });
 
+  test("in a final result a case still running does not spin, and keeps its label", () => {
+    render(
+      <Intl>
+        <EvalRunView
+          output={results({
+            stoppedEarly: "time_limit",
+            open: 1,
+            cases: [{ id: "c1", name: "Late refund", state: "running", question: "q", expected: "e" }],
+          }) as never}
+        />
+      </Intl>,
+    );
+    const icon = screen.getByRole("img", { name: "Running" });
+    expect(icon.getAttribute("class")).not.toContain("animate-spin");
+  });
+
+  test("a collapsed row points at no panel; an open one at its panel", () => {
+    render(
+      <Intl>
+        <EvalRunView output={results() as never} />
+      </Intl>,
+    );
+    const toggle = screen.getByRole("button", { name: /Late refund/ });
+    expect(toggle.getAttribute("aria-controls")).toBeNull();
+    fireEvent.click(toggle);
+    const id = toggle.getAttribute("aria-controls");
+    expect(id && document.getElementById(id)).toBeTruthy();
+  });
+
+  test("the summary sits in a status region, so the end of the run is announced", () => {
+    render(
+      <Intl>
+        <EvalRunView output={results() as never} />
+      </Intl>,
+    );
+    expect(screen.getByRole("status").textContent).toContain("1 of 3 passed · pass mark 70");
+  });
+
   test("the jump button opens the set's results: /evals/<evalSetId>", () => {
     render(
       <Intl>
@@ -291,6 +329,7 @@ describe("routine run", () => {
     );
     expect(screen.getByText("“Weekly digest” failed.")).toBeTruthy();
     expect(screen.getByText("The model refused.")).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toContain("“Weekly digest” failed.");
   });
 
   test("completed, still running and not started each say so", () => {
@@ -344,6 +383,62 @@ describe("run parts in the op card", () => {
     expect(screen.getByRole("link", { name: "Open routine" }).getAttribute("href")).toBe("/workflows/r1");
   });
 
+  test("a run seen asking keeps running while its message streams, and is interrupted once it stops", () => {
+    const working = progressPart("sidekick_eval_run", evalInput, progress([{ id: "c1", name: "Late refund", state: "running" }], 0));
+    const { rerender } = render(
+      <Tree>
+        <SidekickOpCard part={asking("sidekick_eval_run", evalInput)} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    rerender(
+      <Tree>
+        <SidekickOpCard part={working} addToolApprovalResponse={vi.fn()} streaming />
+      </Tree>,
+    );
+    expect(screen.getByRole("img", { name: "Running" })).toBeTruthy();
+    expect(screen.queryByText("Interrupted")).toBeNull();
+    // Stop pressed, or the connection dropped: the same part, no longer streaming.
+    rerender(
+      <Tree>
+        <SidekickOpCard part={working} addToolApprovalResponse={vi.fn()} streaming={false} />
+      </Tree>,
+    );
+    expect(screen.getByText("Interrupted")).toBeTruthy();
+    expect(screen.queryByRole("img", { name: "Running" })).toBeNull();
+  });
+
+  test("an approved run the chat has not sent yet (not streaming) is not interrupted", () => {
+    const { rerender } = render(
+      <Tree>
+        <SidekickOpCard part={asking("sidekick_routine_run", routineInput)} addToolApprovalResponse={vi.fn()} />
+      </Tree>,
+    );
+    rerender(
+      <Tree>
+        <SidekickOpCard
+          part={{ ...asking("sidekick_routine_run", routineInput), state: "approval-responded", approval: { id: "ap-1", approved: true } } as unknown as DynamicToolUIPart}
+          addToolApprovalResponse={vi.fn()}
+        />
+      </Tree>,
+    );
+    expect(screen.queryByText("Interrupted")).toBeNull();
+    expect(screen.getByText("Running the routine…")).toBeTruthy();
+  });
+
+  test("a live call whose first render has its input complete while streaming is not interrupted", () => {
+    render(
+      <Tree>
+        <SidekickOpCard
+          part={{ ...asking("sidekick_eval_run", evalInput, "fresh"), state: "input-available", approval: undefined } as unknown as DynamicToolUIPart}
+          addToolApprovalResponse={vi.fn()}
+          streaming
+        />
+      </Tree>,
+    );
+    expect(screen.queryByText("Interrupted")).toBeNull();
+    expect(screen.getByText("Running the tests…")).toBeTruthy();
+  });
+
   test("a run seen asking, then working, shows its progress, then announces its result once", () => {
     const onChange = vi.fn();
     const steps = [
@@ -367,7 +462,7 @@ describe("run parts in the op card", () => {
       rerender(
         <Tree>
           <ChangeProbe onChange={onChange} />
-          <SidekickOpCard part={step} addToolApprovalResponse={vi.fn()} />
+          <SidekickOpCard part={step} addToolApprovalResponse={vi.fn()} streaming={step !== steps[3]} />
         </Tree>,
       );
       if (step === steps[2]) expect(screen.getByText("The routine is running…")).toBeTruthy();
@@ -394,7 +489,7 @@ describe("run parts in the op card", () => {
     rerender(
       <Tree>
         <ChangeProbe onChange={onChange} />
-        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, progress([{ id: "c1", name: "Late refund", state: "running" }], 0))} addToolApprovalResponse={vi.fn()} />
+        <SidekickOpCard part={progressPart("sidekick_eval_run", evalInput, progress([{ id: "c1", name: "Late refund", state: "running" }], 0))} addToolApprovalResponse={vi.fn()} streaming />
       </Tree>,
     );
     rerender(
