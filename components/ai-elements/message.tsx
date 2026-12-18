@@ -30,7 +30,10 @@ export type MessageProps = HTMLAttributes<HTMLDivElement> & {
 export const Message = ({ className, from, ...props }: MessageProps) => (
   <div
     className={cn(
-      "group flex w-full max-w-[95%] flex-col gap-2",
+      // min-w-0: next to an avatar (the Sidekick panel) the message must be able to shrink. A tool card
+      // inside has a fixed intrinsic width (tool.tsx), which otherwise becomes this block's minimum width
+      // and pushes the row past the panel's edge.
+      "group flex w-full min-w-0 max-w-[95%] flex-col gap-2",
       from === "user" ? "is-user ml-auto justify-end" : "is-assistant",
       className
     )}
