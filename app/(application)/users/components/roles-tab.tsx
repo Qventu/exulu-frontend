@@ -144,7 +144,8 @@ export function RolesTab({ createOpen, onCreateOpenChange }: RolesTabProps) {
             const level = formatPermissionLevel(role[field]);
             if (level) items.push({ key, level });
           }
-          if (items.length === 0) {
+          const hasInferenceRight = role.inference === true;
+          if (items.length === 0 && !hasInferenceRight) {
             return (
               <Badge variant="outline" className="text-xs">
                 {t("noPermissions")}
@@ -164,6 +165,11 @@ export function RolesTab({ createOpen, onCreateOpenChange }: RolesTabProps) {
                   {item.level === "write" ? t("rw") : t("r")}
                 </Badge>
               ))}
+              {hasInferenceRight ? (
+                <Badge variant="secondary" className="text-xs font-normal">
+                  {t("permissionAreas.inference")}
+                </Badge>
+              ) : null}
             </div>
           );
         },
@@ -264,6 +270,17 @@ export function RolesTab({ createOpen, onCreateOpenChange }: RolesTabProps) {
                 const level = formatPermissionLevel(row[field]);
                 if (level) items.push({ key, level });
               }
+              const labelsText = [
+                ...items.map(
+                  (item) =>
+                    `${t(`permissionAreas.${item.key}`)} ${
+                      item.level === "write" ? t("rw") : t("r")
+                    }`,
+                ),
+                ...(row.inference === true
+                  ? [t("permissionAreas.inference")]
+                  : []),
+              ];
               return (
                 <div className="flex min-w-0 flex-col gap-1">
                   <div className="flex items-center gap-2">
@@ -277,20 +294,13 @@ export function RolesTab({ createOpen, onCreateOpenChange }: RolesTabProps) {
                       </Badge>
                     ) : null}
                   </div>
-                  {items.length === 0 ? (
+                  {labelsText.length === 0 ? (
                     <p className="text-xs text-muted-foreground">
                       {t("noPermissions")}
                     </p>
                   ) : (
                     <p className="line-clamp-2 text-xs text-muted-foreground">
-                      {items
-                        .map(
-                          (item) =>
-                            `${t(`permissionAreas.${item.key}`)} ${
-                              item.level === "write" ? t("rw") : t("r")
-                            }`,
-                        )
-                        .join(" · ")}
+                      {labelsText.join(" · ")}
                     </p>
                   )}
                 </div>

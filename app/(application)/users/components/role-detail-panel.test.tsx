@@ -55,3 +55,31 @@ it.each([
     ),
   );
 });
+
+it.each([
+  [null, "unchecked", true],
+  [true, "checked", false],
+])(
+  "inference %s loads %s and saves %s after a toggle",
+  async (inference, state, expected) => {
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages} timeZone="UTC">
+        <RoleDetailPanel
+          role={{ id: "staff", name: "Staff", inference }}
+          onSaved={vi.fn()}
+          onDeleted={vi.fn()}
+        />
+      </NextIntlClientProvider>,
+    );
+    const toggle = screen.getByRole("switch", { name: "Allow inference" });
+    expect(toggle.getAttribute("data-state")).toBe(state);
+    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole("button", { name: /^save/i }));
+    await waitFor(() =>
+      expect(update).toHaveBeenCalledWith(
+        "staff",
+        expect.objectContaining({ inference: expected }),
+      ),
+    );
+  },
+);

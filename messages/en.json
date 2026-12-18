@@ -192,7 +192,8 @@
         "users": "Users",
         "api": "API",
         "evals": "Evals",
-        "budgets": "Budgets"
+        "budgets": "Budgets",
+        "inference": "Inference"
       },
       "permissionAreaDescriptions": {
         "agents": "AI agents and their configurations.",
@@ -202,13 +203,15 @@
         "users": "User management and roles.",
         "api": "API access and management.",
         "evals": "Evaluation sets, test cases, and eval runs.",
-        "budgets": "Spend budgets for users, roles, teams, projects, and agents."
+        "budgets": "Spend budgets for users, roles, teams, projects, and agents.",
+        "inference": "Call models directly through the model gateway (IDE and script integrations)."
       },
       "matrix": {
         "none": "None",
         "read": "Read",
         "write": "Write",
         "infoLabel": "About this area",
+        "inferenceSwitch": "Allow inference",
         "agentsEffect": {
           "none": "No agent access through this role. Check the user’s effective access before changing it.",
           "read": "View and use shared agents. Check the agent’s sharing settings and tool and knowledge access separately. Memory follows the agent’s own policy.",

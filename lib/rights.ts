@@ -74,6 +74,14 @@ export function hasRight(
   return granted === "read" || granted === "write";
 }
 
+/**
+ * May call the model gateway directly. Deliberately outside RIGHT_AREAS: an
+ * inference-only role must not count as elevated. Only `true` allows.
+ */
+export function hasInference(user: RightsUser): boolean {
+  return user.super_admin || user.role?.inference === true;
+}
+
 /** SA or any non-null role right (navigation.md "elevated"). */
 export function isElevated(user: RightsUser): boolean {
   if (user.super_admin) return true;

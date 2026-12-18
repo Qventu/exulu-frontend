@@ -192,7 +192,8 @@
         "users": "Benutzer",
         "api": "API",
         "evals": "Evals",
-        "budgets": "Budgets"
+        "budgets": "Budgets",
+        "inference": "Inference"
       },
       "permissionAreaDescriptions": {
         "agents": "KI-Agenten und ihre Konfigurationen.",
@@ -202,13 +203,15 @@
         "users": "Benutzerverwaltung und Rollen.",
         "api": "API-Zugriff und -Verwaltung.",
         "evals": "Evaluations-Sets, Testfälle und Eval-Läufe.",
-        "budgets": "Ausgabebudgets für Benutzer, Rollen, Teams, Projekte und Agenten."
+        "budgets": "Ausgabebudgets für Benutzer, Rollen, Teams, Projekte und Agenten.",
+        "inference": "Modelle direkt über das Model-Gateway aufrufen (IDE- und Skript-Integrationen)."
       },
       "matrix": {
         "none": "Keine",
         "read": "Lesen",
         "write": "Schreiben",
         "infoLabel": "Über diesen Bereich",
+        "inferenceSwitch": "Inference erlauben",
         "agentsEffect": {
           "none": "Diese Rolle gewährt keinen Agentenzugriff. Prüfen Sie vor der Änderung den tatsächlichen Zugriff des Nutzers.",
           "read": "Freigegebene Agenten nutzen und ansehen. Prüfen Sie Freigaben, Tools und Wissen separat. Für Memory gelten die Einstellungen des Agenten.",
