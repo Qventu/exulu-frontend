@@ -52,7 +52,7 @@ export const ToolCallApproval = ({
   onApproveForChat,
 }: ToolCallApprovalProps) => {
   const t = useTranslations("chat");
-  const connectors = useContext(ConnectorsContext);
+  const { list: connectors, status: connectorsStatus } = useContext(ConnectorsContext);
 
   const rawToolName =
     (part as { type: string }).type?.replace("tool-", "") || "command";
@@ -72,6 +72,10 @@ export const ToolCallApproval = ({
   // A tool of a connector that changes data (known from the reviewed list; while the list is
   // missing the generic card below stays): each call is its own decision, so no "allow for this chat".
   const connectorTool = connectorToolForPart(connectors, toolId);
+  // While the list is loading or failed, a connector tool cannot be told from another one, and its
+  // "allow for this chat" would be written down and never honoured by the backend: so it is withheld
+  // from every generic card until the list is ready.
+  const offerForChat = connectorsStatus === "ready";
 
   if (part.state === "approval-responded") {
     const isDenied =
@@ -192,7 +196,7 @@ export const ToolCallApproval = ({
               >
                 {t("approval.allowOnce")}
               </Button>
-              {!isCreateProject && !page && (
+              {!isCreateProject && !page && offerForChat && (
                 <Button
                   variant="outline"
                   className="h-11 sm:h-9 sm:flex-1"

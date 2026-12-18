@@ -1729,7 +1729,7 @@
       "refusedLead": "Die Aktion wurde nicht ausgeführt.",
       "connectorTitle": "Diese Änderung in {connector} erlauben?",
       "connectorGroupTitle": "{count} Änderungen in {connector} erlauben?",
-      "connectorDescription": "Dieses Werkzeug ändert Daten in {connector}. Prüfen Sie die Werte, bevor Sie zustimmen.",
+      "connectorDescription": "Dieses Tool ändert Daten in {connector}. Prüfen Sie die Werte, bevor Sie zustimmen.",
       "connectorGroupDescription": "Diese Aufrufe ändern Daten in {connector}. Prüfen Sie jeden einzelnen, bevor Sie zustimmen."
     },
     "attach": {

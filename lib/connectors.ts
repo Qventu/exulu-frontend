@@ -6,7 +6,7 @@
  */
 import * as React from "react";
 
-import { request } from "@/lib/api/client";
+import { getToken, request } from "@/lib/api/client";
 
 export interface ConnectorTool {
   /** The name the tool has in a conversation: `<connector>_<tool>`, as the part type `tool-<toolName>` carries it. */
@@ -70,17 +70,19 @@ export function connectorLabel(list: readonly ConnectorInfo[], id: string, word:
 }
 
 const TTL_MS = 5 * 60 * 1000;
-let cache: { at: number; promise: Promise<ConnectorInfo[]> } | null = null;
+// Keyed by the session token: `connected` is per person, so a list is never served to the next one signed in.
+let cache: { at: number; key: string | null; promise: Promise<ConnectorInfo[]> } | null = null;
 
 export const resetConnectorsCache = (): void => {
   cache = null;
 };
 
-/** One request for everyone who asks within the next few minutes; a failure is not kept. */
-export function loadConnectors(): Promise<ConnectorInfo[]> {
-  if (cache && Date.now() - cache.at < TTL_MS) return cache.promise;
+/** One request for everyone who asks within the next few minutes (same session); a failure is not kept. */
+export async function loadConnectors(): Promise<ConnectorInfo[]> {
+  const key = await getToken().catch(() => null);
+  if (cache && cache.key === key && Date.now() - cache.at < TTL_MS) return cache.promise;
   const promise = request("/connectors", "GET").then(parseConnectorsResponse);
-  const entry = { at: Date.now(), promise };
+  const entry = { at: Date.now(), key, promise };
   cache = entry;
   promise.catch(() => {
     if (cache === entry) cache = null;
@@ -88,25 +90,42 @@ export function loadConnectors(): Promise<ConnectorInfo[]> {
   return promise;
 }
 
-export const ConnectorsContext = React.createContext<readonly ConnectorInfo[]>([]);
+export type ConnectorsStatus = "loading" | "ready" | "failed";
+export interface ConnectorsState {
+  list: readonly ConnectorInfo[];
+  status: ConnectorsStatus;
+}
 
-/** The list, once `enabled`; null while loading or after a failure (callers then use their generic rendering). */
-export function useConnectors(enabled = true): ConnectorInfo[] | null {
-  const [data, setData] = React.useState<ConnectorInfo[] | null>(null);
+/** Without a provider (public pages, tests) there is nothing to wait for: ready, no connectors. */
+export const ConnectorsContext = React.createContext<ConnectorsState>({ list: [], status: "ready" });
+
+const NONE: readonly ConnectorInfo[] = [];
+
+/**
+ * The list, once `enabled`. `status` is loading until the first answer and failed after an error; the last good
+ * list is kept when a later request fails. A change of `retryKey` asks again (the cache still answers within its window).
+ * Not enabled (guests): ready with no connectors.
+ */
+export function useConnectors(enabled: boolean, retryKey: string | number = 0): ConnectorsState {
+  const [state, setState] = React.useState<{ list: readonly ConnectorInfo[] | null; failed: boolean }>({ list: null, failed: false });
   React.useEffect(() => {
     if (!enabled) return;
     let cancelled = false;
     loadConnectors().then(
       (list) => {
-        if (!cancelled) setData(list);
+        if (!cancelled) setState({ list, failed: false });
       },
       () => {
-        if (!cancelled) setData(null);
+        if (!cancelled) setState((prev) => ({ list: prev.list, failed: true }));
       },
     );
     return () => {
       cancelled = true;
     };
-  }, [enabled]);
-  return data;
+  }, [enabled, retryKey]);
+  return React.useMemo<ConnectorsState>(() => {
+    if (!enabled) return { list: NONE, status: "ready" };
+    if (state.list) return { list: state.list, status: "ready" };
+    return { list: NONE, status: state.failed ? "failed" : "loading" };
+  }, [enabled, state]);
 }

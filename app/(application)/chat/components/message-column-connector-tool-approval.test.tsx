@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("@/lib/api/client", () => ({ request: mocks.request }));
+vi.mock("@/lib/api/client", () => ({ request: mocks.request, getToken: async () => "tok" }));
 vi.mock("@/components/lottie", () => ({ default: () => null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -48,11 +48,12 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const column = (parts: unknown[], shell: Partial<ChatShellContextValue> | null = null) => (
+const column = (parts: unknown[], shell: Partial<ChatShellContextValue> | null = null, guestMode = false) => (
   <NextIntlClientProvider locale="en" messages={en}>
     <UserContext.Provider value={{ user: { id: 1, super_admin: true } } as never}>
       <ChatShellContext.Provider value={shell as ChatShellContextValue | null}>
         <MessageColumn
+          guestMode={guestMode}
           controller={
             {
               addToolApprovalResponse: respond,
@@ -102,27 +103,42 @@ const approval = {
 };
 
 describe("connector tool approval in the message column", () => {
-  it("shows the connector card once the list is read, and asks for the list only because an approval waits", async () => {
+  it("reads the list when the column mounts, so the connector card is there on the first approval", async () => {
     mocks.request.mockResolvedValue(connectorsBody);
-    render(column([approval]));
+    const view = render(column([{ type: "text", text: "hello" }]));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/connectors", "GET"));
+    expect(mocks.request).toHaveBeenCalledTimes(1);
+    view.rerender(column([approval]));
     expect(await screen.findByText("Allow this change in tracker?")).toBeTruthy();
-    expect(mocks.request).toHaveBeenCalledWith("/connectors", "GET");
     expect(screen.queryByText("Allow for this chat")).toBeNull();
     fireEvent.click(screen.getByText("Allow once"));
     expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: true });
   });
 
-  it("keeps the generic card when the list cannot be read", async () => {
-    mocks.request.mockRejectedValue(new Error("401"));
+  it("while the list is still loading the generic card does not offer 'allow for this chat', then switches", async () => {
+    let resolve!: (v: unknown) => void;
+    mocks.request.mockReturnValue(new Promise((r) => (resolve = r)));
     render(column([approval]));
     expect(await screen.findByText("Run tracker create issue?")).toBeTruthy();
-    await new Promise((r) => setTimeout(r, 10));
-    expect(screen.getByText("Allow for this chat")).toBeTruthy();
+    expect(screen.queryByText("Allow for this chat")).toBeNull();
+    resolve(connectorsBody);
+    expect(await screen.findByText("Allow this change in tracker?")).toBeTruthy();
   });
 
-  it("does not ask for the list when nothing waits for an approval", async () => {
-    render(column([{ type: "text", text: "hello" }]));
-    await new Promise((r) => setTimeout(r, 10));
+  it("after a failure withholds it, and asks again on the next pending approval", async () => {
+    mocks.request.mockRejectedValueOnce(new Error("500"));
+    const view = render(column([{ type: "text", text: "hello" }]));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(1));
+    mocks.request.mockResolvedValue(connectorsBody);
+    view.rerender(column([approval]));
+    expect(await screen.findByText("Allow this change in tracker?")).toBeTruthy();
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not ask for the list on a guest surface", async () => {
+    render(column([approval], null, true));
+    expect(await screen.findByText("Run tracker create issue?")).toBeTruthy();
+    expect(screen.getByText("Allow for this chat")).toBeTruthy();
     expect(mocks.request).not.toHaveBeenCalled();
   });
 });

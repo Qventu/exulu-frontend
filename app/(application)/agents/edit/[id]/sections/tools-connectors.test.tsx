@@ -4,10 +4,10 @@ import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ list: null as unknown }));
+const mocks = vi.hoisted(() => ({ list: [] as unknown, status: "ready" as string }));
 vi.mock("@/lib/connectors", async (orig) => ({
   ...(await orig<typeof import("@/lib/connectors")>()),
-  useConnectors: () => mocks.list,
+  useConnectors: () => ({ list: mocks.list, status: mocks.status }),
 }));
 
 import { parseConnectorsResponse } from "@/lib/connectors";
@@ -44,6 +44,7 @@ const mount = (initial: any[], locale: "en" | "de" = "en") =>
   );
 
 beforeEach(() => {
+  mocks.status = "ready";
   mocks.list = parseConnectorsResponse({
     ok: true,
     connectors: [{ id: ID1, name: "tracker", description: "", ready: true, connected: true, tools: [] }],
@@ -67,7 +68,8 @@ describe("Connectors group in the agent's tools section", () => {
   });
 
   it("falls back to the generic name while the list is missing", () => {
-    mocks.list = null;
+    mocks.list = [];
+    mocks.status = "loading";
     mount([connectorRow(ID1)]);
     expect(screen.getByText("Connector 11111111")).toBeTruthy();
   });
@@ -83,6 +85,23 @@ describe("Connectors group in the agent's tools section", () => {
     mount([bash, connectorRow(ID1), keep]);
     fireEvent.click(screen.getByRole("switch", { name: "Use connector tracker" }));
     expect(saved).toEqual([bash, keep]);
+  });
+
+  it("switching one off and on again puts the row back at its place, so nothing is unsaved", () => {
+    const first = connectorRow(ID1, "x");
+    const second = connectorRow(ID2, "y");
+    mount([first, bash, second]);
+    fireEvent.click(screen.getByRole("switch", { name: "Use connector tracker" }));
+    fireEvent.click(screen.getByRole("switch", { name: "Use connector tracker" }));
+    expect(saved).toEqual([first, bash, second]);
+  });
+
+  it("the group icons are hidden from screen readers", () => {
+    mount([connectorRow(ID1)]);
+    const group = screen.getByText("Connectors").closest("div.space-y-3")!;
+    const icons = group.querySelectorAll("svg");
+    expect(icons.length).toBeGreaterThan(0);
+    for (const svg of icons) expect(svg.getAttribute("aria-hidden")).toBe("true");
   });
 
   it("can be switched back on before saving", () => {

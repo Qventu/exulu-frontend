@@ -48,9 +48,17 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
     const fresh = editor.tools.filter((tool) => isConnectorRow(tool) && !knownConnectors.some((k) => k.id === tool.id));
     if (fresh.length > 0) setKnownConnectors([...knownConnectors, ...fresh]);
   }, [editor.tools, knownConnectors]);
-  const connectorList = useConnectors(knownConnectors.length > 0);
-  const setConnectorOn = (row: AgentTool, on: boolean) =>
-    editor.setTools(on ? [...editor.tools, row] : editor.tools.filter((tool) => !(isConnectorRow(tool) && tool.id === row.id)));
+  const originalOrder = React.useRef<string[]>(editor.tools.map((tool) => tool.id));
+  const connectorList = useConnectors(knownConnectors.length > 0).list;
+  const setConnectorOn = (row: AgentTool, on: boolean) => {
+    if (!on) return editor.setTools(editor.tools.filter((tool) => !(isConnectorRow(tool) && tool.id === row.id)));
+    // Back where it was: ahead of the next row that followed it when the screen opened, else at the end.
+    const origin = originalOrder.current;
+    const pos = origin.indexOf(row.id);
+    const next = pos === -1 ? undefined : origin.slice(pos + 1).find((id) => editor.tools.some((tool) => tool.id === id));
+    const at = next === undefined ? editor.tools.length : editor.tools.findIndex((tool) => tool.id === next);
+    editor.setTools([...editor.tools.slice(0, at), row, ...editor.tools.slice(at)]);
+  };
 
   // The catalogue, split the way the groups are. The agentic search tool has
   // its own switch in the Knowledge section and never appears here.
@@ -191,7 +199,7 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
             <div className="space-y-3">
               <div className="flex items-center gap-2 border-b pb-2">
                 <div className="rounded-md bg-muted p-1.5">
-                  <Link2 className="size-4 text-muted-foreground" />
+                  <Link2 aria-hidden="true" className="size-4 text-muted-foreground" />
                 </div>
                 <div className="min-w-0">
                   <h3 className="text-sm font-medium">{t("editor.tools.connectors")}</h3>

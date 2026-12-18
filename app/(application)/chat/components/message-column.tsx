@@ -21,7 +21,7 @@
 
 import { readToolProgress } from "@/components/tool-progress";
 import { ToolProgressBar } from "@/components/ai-elements/tool-progress";
-import { ConnectorsContext, useConnectors, type ConnectorInfo } from "@/lib/connectors";
+import { ConnectorsContext, useConnectors } from "@/lib/connectors";
 import { isDemoMode } from "@/lib/demo/flag";
 import { toolLabel } from "@/lib/demo/overlays";
 import { sidekickToolLabelKey } from "@/lib/sidekick/tool-labels";
@@ -103,8 +103,6 @@ import { summarizeToolGroup } from "./tool-call-group-data";
 import { ToolCallResultGroup } from "./tool-call-result-group";
 import { ToolTrace } from "./tool-trace";
 import { findTrajectoryRefForFeedback } from "./trajectory-ref";
-
-const NO_CONNECTORS: readonly ConnectorInfo[] = [];
 
 export interface MessageColumnProps {
   controller: ChatSessionController;
@@ -578,22 +576,25 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
   const connectorKey = connectorSnapshotKey(messages);
   const connectorSnapshots = useMemo(() => readConnectorSnapshots(connectorKey), [connectorKey]);
 
-  // The reviewed connector tools: read once, and only when something waits for an approval (the approval
-  // card of a connector tool needs them). Until they are there, or when they cannot be had, the generic card shows.
-  const awaitsApproval = useMemo(
+  // The reviewed connector tools, read when the column mounts (one shared request, cached) so the list is
+  // normally there before the first approval. The ids of the calls waiting for an answer are the retry key:
+  // after a failure the next pending approval asks again. Guests never ask. While the list is not ready the
+  // generic approval card withholds "allow for this chat" (see tool-call-approval.tsx).
+  const pendingKey = useMemo(
     () =>
-      !guestMode &&
-      messages.some(
-        (m) => m.role === "assistant" && m.parts?.some((p) => (p as { state?: string }).state === "approval-requested"),
-      ),
-    [messages, guestMode],
+      messages
+        .flatMap((m) => (m.role === "assistant" ? (m.parts ?? []) : []))
+        .filter((p) => (p as { state?: string }).state === "approval-requested")
+        .map((p) => (p as { toolCallId?: string }).toolCallId ?? "")
+        .join(","),
+    [messages],
   );
-  const connectorList = useConnectors(awaitsApproval) ?? NO_CONNECTORS;
+  const connectors = useConnectors(!guestMode, pendingKey);
 
   return (
     <SessionProjectContext.Provider value={controller.session?.project ?? ""}>
       <LiveToolCallsContext.Provider value={liveCalls}>
-      <ConnectorsContext.Provider value={connectorList}>
+      <ConnectorsContext.Provider value={connectors}>
       <ConnectorToolsContext.Provider value={connectorSnapshots}>
         <Conversation data-demo-id="chat-messages">
           {isEmpty && (

@@ -1,7 +1,9 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+// @vitest-environment jsdom
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("@/lib/api/client", () => ({ request: mocks.request }));
+const mocks = vi.hoisted(() => ({ request: vi.fn(), token: "tok-a" }));
+vi.mock("@/lib/api/client", () => ({ request: mocks.request, getToken: async () => mocks.token }));
 
 import {
   connectorLabel,
@@ -9,6 +11,7 @@ import {
   loadConnectors,
   parseConnectorsResponse,
   resetConnectorsCache,
+  useConnectors,
 } from "./connectors";
 
 const body = {
@@ -31,7 +34,9 @@ const body = {
 beforeEach(() => {
   resetConnectorsCache();
   mocks.request.mockReset();
+  mocks.token = "tok-a";
 });
+afterEach(cleanup);
 
 describe("parseConnectorsResponse", () => {
   it("reads connectors and keeps only well-formed tools", () => {
@@ -86,5 +91,53 @@ describe("loadConnectors", () => {
     await expect(loadConnectors()).rejects.toThrow();
     mocks.request.mockResolvedValue(body);
     expect(await loadConnectors()).toHaveLength(1);
+  });
+});
+
+describe("loadConnectors per user", () => {
+  it("does not serve one person's list to the next one signed in", async () => {
+    mocks.request.mockResolvedValue(body);
+    await loadConnectors();
+    mocks.token = "tok-b";
+    await loadConnectors();
+    expect(mocks.request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("useConnectors", () => {
+  it("is loading, then ready with the list", async () => {
+    mocks.request.mockResolvedValue(body);
+    const { result } = renderHook(() => useConnectors(true, 0));
+    expect(result.current.status).toBe("loading");
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.list).toHaveLength(1);
+  });
+
+  it("does nothing, and is ready with no list, when not enabled (guests)", () => {
+    const { result } = renderHook(() => useConnectors(false, 0));
+    expect(result.current).toEqual({ list: [], status: "ready" });
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it("is failed after an error and tries again when the retry key changes", async () => {
+    mocks.request.mockRejectedValueOnce(new Error("500"));
+    const { result, rerender } = renderHook(({ k }) => useConnectors(true, k), { initialProps: { k: 0 } });
+    await waitFor(() => expect(result.current.status).toBe("failed"));
+    mocks.request.mockResolvedValue(body);
+    rerender({ k: 1 });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.list).toHaveLength(1);
+  });
+
+  it("keeps the last good list when a later request fails", async () => {
+    mocks.request.mockResolvedValueOnce(body);
+    const { result, rerender } = renderHook(({ k }) => useConnectors(true, k), { initialProps: { k: 0 } });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    resetConnectorsCache();
+    mocks.request.mockRejectedValue(new Error("500"));
+    await act(async () => rerender({ k: 1 }));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2));
+    expect(result.current.status).toBe("ready");
+    expect(result.current.list).toHaveLength(1);
   });
 });

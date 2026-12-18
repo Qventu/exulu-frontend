@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
-import { ConnectorsContext, parseConnectorsResponse } from "@/lib/connectors";
+import { ConnectorsContext, parseConnectorsResponse, type ConnectorsStatus } from "@/lib/connectors";
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
@@ -27,10 +27,10 @@ const LIST = parseConnectorsResponse({
 const part = (id: string, input: unknown, type = "tool-tracker_create_issue", extra: Record<string, unknown> = {}) =>
   ({ type, toolCallId: id, state: "approval-requested", input, approval: { id: `ap-${id}` }, ...extra }) as never;
 
-const wrap = (node: React.ReactNode, { locale = "en", list = LIST }: { locale?: "en" | "de"; list?: typeof LIST } = {}) =>
+const wrap = (node: React.ReactNode, { locale = "en", list = LIST, status = "ready" }: { locale?: "en" | "de"; list?: typeof LIST; status?: ConnectorsStatus } = {}) =>
   render(
     <NextIntlClientProvider locale={locale} messages={locale === "de" ? de : en}>
-      <ConnectorsContext.Provider value={list}>{node}</ConnectorsContext.Provider>
+      <ConnectorsContext.Provider value={{ list, status }}>{node}</ConnectorsContext.Provider>
     </NextIntlClientProvider>,
   );
 
@@ -70,9 +70,24 @@ describe("connector tool approval card", () => {
     expect(screen.queryByText("Für diesen Chat erlauben")).toBeNull();
   });
 
-  test("without the list (loading or failed) the generic card stays, with 'allow for this chat'", () => {
-    wrap(<ToolCallApproval part={part("c1", { title: "x" })} addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />, { list: [] });
+  test("while the list is loading the generic card does not offer 'allow for this chat'", () => {
+    wrap(<ToolCallApproval part={part("c1", { title: "x" })} addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />, { list: [], status: "loading" });
     expect(screen.getByText("Run tracker create issue?")).toBeTruthy();
+    expect(screen.getByText("Allow once")).toBeTruthy();
+    expect(screen.queryByText("Allow for this chat")).toBeNull();
+  });
+
+  test("after a failure it stays withheld on the generic card", () => {
+    wrap(<ToolCallApproval part={part("c1", { command: "ls" }, "tool-bash")} addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />, { list: [], status: "failed" });
+    expect(screen.queryByText("Allow for this chat")).toBeNull();
+  });
+
+  test("the group card withholds it too while loading, and offers it once ready for a non-connector tool", () => {
+    const parts = [part("c1", { command: "a" }, "tool-bash"), part("c2", { command: "b" }, "tool-bash")];
+    const { unmount } = wrap(<ToolCallApprovalGroup parts={parts} toolType="tool-bash" addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />, { list: [], status: "loading" });
+    expect(screen.queryByText("Allow for this chat")).toBeNull();
+    unmount();
+    wrap(<ToolCallApprovalGroup parts={parts} toolType="tool-bash" addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />);
     expect(screen.getByText("Allow for this chat")).toBeTruthy();
   });
 

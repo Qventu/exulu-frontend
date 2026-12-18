@@ -3,6 +3,11 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// The column reads the connector list when it mounts; these tests are not about it.
+vi.mock("@/lib/connectors", async (orig) => ({
+  ...(await orig<typeof import("@/lib/connectors")>()),
+  useConnectors: () => ({ list: [], status: "ready" }),
+}));
 vi.mock("@/components/lottie", () => ({ default: () => null }));
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
