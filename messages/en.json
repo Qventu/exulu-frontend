@@ -6072,6 +6072,7 @@
     "renewFailed": "Couldn't renew the token. Try again.",
     "renewTitle": "Renew your token?",
     "renewed": "Your token was renewed. Copy the new one.",
+    "renewedNoToken": "Your old tokens were invalidated, but a new one could not be loaded. Reload the page or sign in again.",
     "renewing": "Renewing…",
     "securityNote": "This token acts as you. Keep it private.",
     "sentAs": "Sent as",

@@ -13,7 +13,7 @@ import { Provider } from "next-auth/providers/index";
 import { authorizeCredentials } from "@/lib/auth/authorize-credentials";
 import { readHostRoutingConfig } from "@/lib/host-routing";
 import { isEmailDomainAllowed } from "@/lib/auth/domain-allowlist";
-import { personalTokenMaxAgeDays } from "@/lib/auth/token-lifetime";
+import { signPersonalToken } from "@/lib/auth/sign-personal-token";
 import { isOAuthProvider, microsoftSettings, oauthDisplayName, oauthEmail } from "@/lib/auth/oauth-providers";
 
 const generateJWT = async (payload) => {
@@ -21,16 +21,7 @@ const generateJWT = async (payload) => {
   if (!secret) {
     throw new Error("NEXTAUTH_SECRET is not defined");
   }
-  // Convert the secret to base64url format as required by jose
-  const secretBuffer = Buffer.from(secret, 'utf-8');
-  const base64Secret = secretBuffer.toString('base64url');
-  const jwk = await importJWK({ k: base64Secret, alg: 'HS256', kty: 'oct' });
-  const jwt = await new SignJWT(payload)
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .setExpirationTime(`${personalTokenMaxAgeDays()}d`)
-    .sign(jwk);
-  return jwt;
+  return signPersonalToken(payload, secret);
 };
 
 // Declare a global type for the pool to prevent TypeScript errors

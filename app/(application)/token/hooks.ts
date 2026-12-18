@@ -14,19 +14,6 @@ import { toast } from "sonner";
 
 import { getToken, request } from "@/lib/api/client";
 
-/** Minimal base64url JWT payload decode — no jwt lib needed. */
-export function decodeJwtExpiry(token: string): Date | null {
-  try {
-    const payload = token.split(".")[1];
-    if (!payload) return null;
-    const normalized = payload.replace(/-/g, "+").replace(/_/g, "/");
-    const claims = JSON.parse(atob(normalized));
-    return typeof claims.exp === "number" ? new Date(claims.exp * 1000) : null;
-  } catch {
-    return null;
-  }
-}
-
 function decodeJwtClaims(token: string): Record<string, unknown> | null {
   try {
     const payload = token.split(".")[1];
@@ -36,6 +23,12 @@ function decodeJwtClaims(token: string): Record<string, unknown> | null {
   } catch {
     return null;
   }
+}
+
+/** Minimal base64url JWT payload decode — no jwt lib needed. */
+export function decodeJwtExpiry(token: string): Date | null {
+  const exp = decodeJwtClaims(token)?.exp;
+  return typeof exp === "number" ? new Date(exp * 1000) : null;
 }
 
 /** `iat` claim of a token, in seconds. */
@@ -67,6 +60,47 @@ export async function fetchTokenIssuedAtOrAfter(
     }
   }
   throw new Error("Could not get a token issued after the renewal.");
+}
+
+export type RenewDeps = {
+  post: () => Promise<{ valid_after?: number } | null>;
+  fetchToken: () => Promise<string | null | undefined>;
+  /** Set the displayed token; null clears it. */
+  setToken: (token: string | null) => void;
+  notify: (kind: "renewed" | "renewFailed" | "renewedNoToken") => void;
+  delayMs?: number;
+};
+
+/**
+ * Renewal orchestration. Rejects on failure so ConfirmDialog stays open.
+ * Once the POST has succeeded the old token is revoked, so if the new one
+ * cannot be loaded the displayed token is cleared rather than left usable.
+ */
+export async function renewPersonalToken(deps: RenewDeps): Promise<void> {
+  let validAfter: number;
+  try {
+    const res = await deps.post();
+    if (typeof res?.valid_after !== "number") {
+      throw new Error("Missing valid_after in the renewal response.");
+    }
+    validAfter = res.valid_after;
+  } catch (error) {
+    console.error("Failed to renew token:", error);
+    deps.notify("renewFailed");
+    throw error;
+  }
+  try {
+    const fresh = await fetchTokenIssuedAtOrAfter(validAfter, deps.fetchToken, {
+      delayMs: deps.delayMs,
+    });
+    deps.setToken(fresh);
+    deps.notify("renewed");
+  } catch (error) {
+    console.error("Renewed, but loading the new token failed:", error);
+    deps.setToken(null);
+    deps.notify("renewedNoToken");
+    throw error;
+  }
 }
 
 /**
@@ -141,28 +175,21 @@ export function usePersonalToken() {
   );
 
   const [renewing, setRenewing] = React.useState(false);
-  // Rejects on failure (after the toast) so ConfirmDialog stays open.
   const renew = React.useCallback(async () => {
     setRenewing(true);
     try {
-      const res = (await request("/me/tokens/invalidate", "POST")) as {
-        valid_after?: number;
-      } | null;
-      if (typeof res?.valid_after !== "number") {
-        throw new Error("Missing valid_after in the renewal response.");
-      }
-      // The session callback mints a new token on every read; make sure the
-      // session is re-read, then retry until its iat reaches the cutoff.
-      const fresh = await fetchTokenIssuedAtOrAfter(res.valid_after, async () => {
-        await update();
-        return getToken();
+      await renewPersonalToken({
+        post: () => request("/me/tokens/invalidate", "POST"),
+        // The session callback mints a new token on every read; re-read the
+        // session each attempt.
+        fetchToken: async () => {
+          await update();
+          return getToken();
+        },
+        setToken,
+        notify: (kind) =>
+          kind === "renewed" ? toast.success(t(kind)) : toast.error(t(kind)),
       });
-      setToken(fresh);
-      toast.success(t("renewed"));
-    } catch (error) {
-      console.error("Failed to renew token:", error);
-      toast.error(t("renewFailed"));
-      throw error;
     } finally {
       setRenewing(false);
     }

@@ -1,10 +1,9 @@
-import { readFileSync } from "node:fs";
-import path from "node:path";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import {
   computeExpiryState,
   fetchTokenIssuedAtOrAfter,
+  renewPersonalToken,
   tokenIssuedAt,
 } from "./hooks";
 
@@ -77,14 +76,49 @@ describe("computeExpiryState", () => {
   });
 });
 
-describe("generateJWT", () => {
-  it("signs with the configurable lifetime, not a fixed 365 days", () => {
-    const src = readFileSync(
-      path.join(process.cwd(), "app/api/auth/[...nextauth]/options.ts"),
-      "utf8",
-    );
-    expect(src).not.toContain("'365d'");
-    expect(src).not.toContain('"365d"');
-    expect(src).toContain("personalTokenMaxAgeDays()");
+describe("renewPersonalToken", () => {
+  function setup(over: Partial<Parameters<typeof renewPersonalToken>[0]> = {}) {
+    const state = { token: "old" as string | null, notes: [] as string[] };
+    const deps = {
+      post: async () => ({ valid_after: 100 }),
+      fetchToken: async () => jwt({ iat: 100 }),
+      setToken: (t: string | null) => {
+        state.token = t;
+      },
+      notify: (k: string) => {
+        state.notes.push(k);
+      },
+      delayMs: 0,
+      ...over,
+    } as Parameters<typeof renewPersonalToken>[0];
+    return { state, deps };
+  }
+
+  it("happy path ends with a token issued at or after valid_after", async () => {
+    const tokens = [jwt({ iat: 99 }), jwt({ iat: 100 })];
+    const { state, deps } = setup({ fetchToken: async () => tokens.shift() });
+    await renewPersonalToken(deps);
+    expect(tokenIssuedAt(state.token!)).toBeGreaterThanOrEqual(100);
+    expect(state.notes).toEqual(["renewed"]);
+  });
+
+  it("keeps the old token and says renewFailed when the POST fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { state, deps } = setup({
+      post: async () => {
+        throw new Error("boom");
+      },
+    });
+    await expect(renewPersonalToken(deps)).rejects.toThrow("boom");
+    expect(state.token).toBe("old");
+    expect(state.notes).toEqual(["renewFailed"]);
+  });
+
+  it("clears the token and says renewedNoToken when the POST succeeds but the fetch fails", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const { state, deps } = setup({ fetchToken: async () => jwt({ iat: 1 }) });
+    await expect(renewPersonalToken(deps)).rejects.toThrow();
+    expect(state.token).toBeNull();
+    expect(state.notes).toEqual(["renewedNoToken"]);
   });
 });

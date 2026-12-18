@@ -18,6 +18,14 @@ describe("personalTokenMaxAgeDays", () => {
     ["-5", 90],
     ["30", 30],
     ["365", 365],
+    ["30.9", 30],
+    ["3650", 3650],
+    ["3651", 90],
+    ["0.5", 90],
+    ["1e21", 90],
+    ["1e-7", 90],
+    ["Infinity", 90],
+    ["99999", 90],
   ])("PERSONAL_TOKEN_MAX_AGE_DAYS=%j gives %d", (value, expected) => {
     expect(personalTokenMaxAgeDays({ PERSONAL_TOKEN_MAX_AGE_DAYS: value })).toBe(expected);
   });
