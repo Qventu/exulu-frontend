@@ -2,8 +2,8 @@
 //
 // This mirrors the backend's issuer rules (backend
 // src/graphql/utilities/api-key-issuer-rules.ts), which are the actual
-// protection: a non-super-admin can never issue a super-admin key, gets
-// their own role on a role-scoped key unless they may assign roles
+// protection: no key can be a super admin; a Platform key gets
+// their own role unless they may assign roles
 // (`users: "write"`), and cannot change a super-admin key. The UI only
 // offers what the backend will accept.
 //
@@ -48,25 +48,32 @@ export function canManageKey(
 }
 
 /**
- * The rights part of the create request: `super_admin` and `role`.
+ * The rights part of the create request: just `role`. No key is ever a super
+ * admin, so `super_admin` is never sent.
  *
- * A super admin's request is unchanged from before (an admin-scoped key is a
- * super-admin key). Everyone else never sends `super_admin` at all, and sends
- * a role only for a role-scoped key: the picked one if they may pick,
- * otherwise their own.
+ * A Platform key ("admin" scope) carries a role: the picked one if the issuer
+ * may pick, otherwise their own. An Agents key carries none.
  */
 export function keyCreateGrants(
   caps: IssuerCapabilities,
   scopeMode: KeyScopeMode,
   pickedRoleId: string | undefined,
-): { super_admin?: boolean; role?: string } {
-  if (caps.superAdmin) {
-    return scopeMode === "admin"
-      ? { super_admin: true, role: pickedRoleId || undefined }
-      : { super_admin: false };
-  }
+): { role?: string } {
   if (scopeMode !== "admin") return {};
   const role =
     (caps.canPickRole ? pickedRoleId : undefined) || caps.ownRoleId || undefined;
   return role ? { role } : {};
+}
+
+/**
+ * True for a Platform key (scope null or "admin") that has no role: it acts
+ * with no rights until one is assigned. Older keys can be in this state.
+ */
+export function keyHasNoRights(key: {
+  scope_mode?: string | null;
+  role?: { id?: string } | string | null;
+}): boolean {
+  if (key.scope_mode === "agents") return false;
+  const roleId = typeof key.role === "string" ? key.role : key.role?.id;
+  return !roleId;
 }

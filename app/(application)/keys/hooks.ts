@@ -197,9 +197,8 @@ export function useApiKeys(search = "") {
   /**
    * Generates + stores a key, returning the plaintext exactly once.
    * Mutation contract identical to the legacy page: bcrypt hash + "/" +
-   * name slug in `apikey`, synthetic hash-based email, role only for admin
-   * scope, `super_admin` true for admin scope (the honest UI copy covers
-   * this until the backend's scope-semantics decision lands — U1).
+   * name slug in `apikey`, synthetic hash-based email, role only for a
+   * Platform ("admin") key. `super_admin` is never sent: no key is one.
    */
   const createKey = React.useCallback(
     async (input: CreateKeyInput): Promise<string> => {
@@ -212,10 +211,9 @@ export function useApiKeys(search = "") {
           type: "api",
           apikey: `${hash}${postfix}`,
           email: `${hash}@exulu-api-user.com`,
-          // super_admin + role: a super admin's admin key is a super-admin
-          // key as before; nobody else ever asks for super admin, and gets
-          // their own role unless they may assign roles (./issuer.ts — the
-          // backend enforces the same rules).
+          // role: a Platform key's picked role, or the issuer's own unless
+          // they may assign roles (./issuer.ts — the backend enforces the
+          // same rules).
           ...keyCreateGrants(issuer, input.scopeMode, input.roleId),
           scope_mode: input.scopeMode,
           agent_ids: input.scopeMode === "agents" ? input.agentIds : undefined,

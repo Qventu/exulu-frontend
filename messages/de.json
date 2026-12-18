@@ -192,7 +192,8 @@
         "users": "Benutzer",
         "api": "API",
         "evals": "Evals",
-        "budgets": "Budgets"
+        "budgets": "Budgets",
+        "inference": "Inference"
       },
       "permissionAreaDescriptions": {
         "agents": "KI-Agenten und ihre Konfigurationen.",
@@ -202,13 +203,15 @@
         "users": "Benutzerverwaltung und Rollen.",
         "api": "API-Zugriff und -Verwaltung.",
         "evals": "Evaluations-Sets, Testfälle und Eval-Läufe.",
-        "budgets": "Ausgabebudgets für Benutzer, Rollen, Teams, Projekte und Agenten."
+        "budgets": "Ausgabebudgets für Benutzer, Rollen, Teams, Projekte und Agenten.",
+        "inference": "Modelle direkt über das Model-Gateway aufrufen (IDE- und Skript-Integrationen)."
       },
       "matrix": {
         "none": "Keine",
         "read": "Lesen",
         "write": "Schreiben",
         "infoLabel": "Über diesen Bereich",
+        "inferenceSwitch": "Inference erlauben",
         "agentsEffect": {
           "none": "Diese Rolle gewährt keinen Agentenzugriff. Prüfen Sie vor der Änderung den tatsächlichen Zugriff des Nutzers.",
           "read": "Freigegebene Agenten nutzen und ansehen. Prüfen Sie Freigaben, Tools und Wissen separat. Für Memory gelten die Einstellungen des Agenten.",
@@ -3277,7 +3280,6 @@
     }
   },
   "keys": {
-    "adminRoleNotice": "Admin-Schlüssel agieren derzeit als Super-Admin – die ausgewählte Rolle schränkt sie noch nicht ein.",
     "attribution": {
       "teamLabel": "Team",
       "projectLabel": "Projekt",
@@ -3286,7 +3288,8 @@
       "teamSearchPlaceholder": "Teams suchen…",
       "projectSearchPlaceholder": "Projekte suchen…",
       "teamEmpty": "Keine Teams gefunden.",
-      "projectEmpty": "Keine Projekte gefunden."
+      "projectEmpty": "Keine Projekte gefunden.",
+      "projectHelp": "Dient der Kostenzuordnung. Der Schlüssel erreicht ein Projekt nur, wenn es mit dem Team oder der Rolle des Schlüssels geteilt ist."
     },
     "columns": {
       "created": "Erstellt",
@@ -3312,15 +3315,14 @@
       "revealTitle": "Ihr neuer API-Schlüssel",
       "roleIgnoredForAgents": "Die Rolle wird bei Agenten-Schlüsseln ignoriert.",
       "roleLabel": "Rolle",
+      "roleRequired": "Wählen Sie eine Rolle für diesen Schlüssel aus.",
       "roleLockedHint": "Von Ihnen ausgestellte Schlüssel nutzen Ihre eigene Rolle.",
       "rolePlaceholder": "Rolle auswählen…",
-      "scopeAdminDescription": "Voller Zugriff. Agiert derzeit als Super-Admin, unabhängig von der ausgewählten Rolle.",
-      "scopeAdminTitle": "Admin",
-      "scopeAgentsDescription": "Nur-Lese-Zugriff auf die Agenten der Positivliste.",
-      "scopeAgentsTitle": "Agenten",
+      "scopeAdminDescription": "Zugriff auf die Platform-API und, sofern die Rolle es erlaubt, das Modell-Gateway. Durch eine Rolle begrenzt.",
+      "scopeAdminTitle": "Platform",
+      "scopeAgentsDescription": "Führt die Agenten der Positivliste aus. Keine Platform-API, kein direkter Modellzugriff.",
+      "scopeAgentsTitle": "Agents",
       "scopeLabel": "Geltungsbereich",
-      "scopeRoleDescription": "Handelt mit den Rechten der ausgewählten Rolle. Nie als Super-Admin.",
-      "scopeRoleTitle": "Rolle",
       "submit": "Schlüssel erstellen",
       "title": "API-Schlüssel erstellen"
     },
@@ -3335,7 +3337,7 @@
       "budgetEdit": "Budget bearbeiten",
       "budgetLoadFailed": "Das Budget dieses Schlüssels konnte nicht geladen werden.",
       "activity": "Aktivität",
-      "adminScopeNote": "Dieser Schlüssel hat vollen Zugriff – er agiert derzeit als Super-Admin.",
+      "noRoleNote": "Keine Rolle: Dieser Schlüssel hat keine Rechte, bis Sie ihm eine Rolle zuweisen.",
       "attribution": "Zuordnung",
       "attributionCaption": "Optional. Mit diesem Schlüssel ausgeführte Anfragen werden dem gewählten Team und/oder Projekt für die Kostenverfolgung zugeordnet.",
       "attributionUpdateFailed": "Zuordnung konnte nicht aktualisiert werden",
@@ -3375,6 +3377,7 @@
       "areaAgents": "Agenten",
       "areaUsers": "Benutzer",
       "areaVariables": "Variablen",
+      "areaInference": "Inference",
       "areaWorkflows": "Routinen",
       "empty": "Keine Rollen gefunden.",
       "loading": "Rollen werden geladen…",
@@ -3383,9 +3386,8 @@
       "readWrite": "Lesen/Schreiben",
       "searchPlaceholder": "Rollen suchen…"
     },
-    "scopeAdmin": "Admin",
-    "scopeAgents": "Agenten ({count})",
-    "scopeRole": "Rolle",
+    "scopeAdmin": "Platform",
+    "scopeAgents": "Agents ({count})",
     "searchEmptyDescription": "Keine Schlüssel entsprechen Ihrer Suche. Versuchen Sie einen anderen Namen.",
     "searchEmptyTitle": "Keine passenden Schlüssel",
     "searchPlaceholder": "Schlüssel suchen…",
@@ -4867,6 +4869,7 @@
     "detail": {
       "actions": "Projektaktionen",
       "backToProjects": "Zurück zu Projekten",
+      "configNeedsInference": "Ihre Rolle hat nicht das Recht „Inference“, deshalb würden diese Konfigurationen nicht funktionieren. Bitten Sie einen Admin, es zu aktivieren.",
       "copyId": "Projekt-ID kopieren",
       "deleteProject": "Projekt löschen...",
       "downloadClaudeCodeConfig": "Claude Code-Konfiguration herunterladen",

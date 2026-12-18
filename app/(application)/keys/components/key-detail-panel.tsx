@@ -55,7 +55,7 @@ import {
   useKeyIssuer,
   useKeyRoles,
 } from "../hooks";
-import { canManageKey } from "../issuer";
+import { canManageKey, keyHasNoRights } from "../issuer";
 import { KeyAttributionSelects } from "./key-attribution-selects";
 import { KeysRoleSelector } from "./keys-role-selector";
 import { ScopeBadge } from "./scope-badge";
@@ -87,7 +87,6 @@ export function KeyDetailPanel({
   const issuer = useKeyIssuer();
   // Super-admin keys are read-only below super admin (backend-enforced).
   const readOnly = !canManageKey(issuer, apiKey);
-  const isSuperAdminKey = apiKey.super_admin === true;
 
   const [pendingRoleId, setPendingRoleId] = React.useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
@@ -183,14 +182,8 @@ export function KeyDetailPanel({
             ))}
           </ul>
         ) : (
-          <p
-            className={
-              isSuperAdminKey
-                ? "text-xs text-warning"
-                : "text-xs text-muted-foreground"
-            }
-          >
-            {t(isSuperAdminKey ? "detail.adminScopeNote" : "detail.roleScopeNote")}
+          <p className="text-xs text-muted-foreground">
+            {t("detail.roleScopeNote")}
           </p>
         )}
       </Section>
@@ -209,19 +202,16 @@ export function KeyDetailPanel({
           }
           disabled={isAgentsScoped || readOnly || !issuer.canPickRole}
         />
-        <p
-          className={
-            isAgentsScoped || !isSuperAdminKey
-              ? "text-xs text-muted-foreground"
-              : "text-xs text-warning"
-          }
-        >
+        <p className="text-xs text-muted-foreground">
           {isAgentsScoped
             ? t("detail.roleNotUsedCaption")
-            : isSuperAdminKey
-              ? t("adminRoleNotice")
-              : t("detail.roleScopeCaption")}
+            : t("detail.roleScopeCaption")}
         </p>
+        {keyHasNoRights(apiKey) ? (
+          <p className="text-xs text-warning" role="status">
+            {t("detail.noRoleNote")}
+          </p>
+        ) : null}
       </Section>
 
       {/* Attribution — optional team / project for LiteLLM cost tracking. */}

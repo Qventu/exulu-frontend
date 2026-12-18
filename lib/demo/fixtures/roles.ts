@@ -25,6 +25,7 @@ const role = (id: string, name: string) => ({
   users: "read",
   evals: "read",
   budget_management: "read",
+  inference: null,
 });
 
 export const DEMO_ROLES = [

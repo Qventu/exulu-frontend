@@ -144,6 +144,9 @@ export function KeyAttributionSelects({
           disabled={disabled}
           triggerClassName="w-full"
         />
+        <p className="text-xs text-muted-foreground">
+          {t("attribution.projectHelp")}
+        </p>
       </div>
     </div>
   );

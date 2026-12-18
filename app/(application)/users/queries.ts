@@ -194,6 +194,7 @@ export const GET_USER_ROLES = gql`
         users
         evals
         budget_management
+        inference
         name
       }
     }
@@ -211,6 +212,7 @@ export const CREATE_USER_ROLE = gql`
     $api: String
     $evals: String
     $budget_management: String
+    $inference: Boolean
   ) {
     rolesCreateOne(
       input: {
@@ -223,6 +225,7 @@ export const CREATE_USER_ROLE = gql`
         api: $api
         evals: $evals
         budget_management: $budget_management
+        inference: $inference
       }
     ) {
       item {
@@ -236,6 +239,7 @@ export const CREATE_USER_ROLE = gql`
         users
         evals
         budget_management
+        inference
         name
       }
     }
@@ -254,6 +258,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
     $users: String
     $evals: String
     $budget_management: String
+    $inference: Boolean
   ) {
     rolesUpdateOneById(
       id: $id
@@ -267,6 +272,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
         users: $users
         evals: $evals
         budget_management: $budget_management
+        inference: $inference
       }
     ) {
       item {
@@ -281,6 +287,7 @@ export const UPDATE_USER_ROLE_BY_ID = gql`
         users
         evals
         budget_management
+        inference
         name
       }
     }

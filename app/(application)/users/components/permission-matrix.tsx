@@ -29,6 +29,7 @@ import {
   CodeSquare,
   Database,
   Info,
+  Sparkles,
   Users as UsersIcon,
   Variable,
   Wallet,
@@ -39,6 +40,7 @@ import * as React from "react";
 
 import { RIGHT_AREAS, type RightArea } from "@/lib/rights";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import {
   ToggleGroup,
   ToggleGroupItem,
@@ -94,12 +96,23 @@ export interface PermissionMatrixLabels {
   write: string;
   /** sr-only label for the info tooltip trigger (a11y). */
   infoLabel: string;
+  /** Inference row (a boolean right, not a read/write area). */
+  inferenceLabel: string;
+  inferenceDescription: string;
+  /** aria-label of the inference switch. */
+  inferenceSwitch: string;
 }
 
 export interface PermissionMatrixProps {
   value: PermissionState;
   onChange: (next: PermissionState) => void;
   labels: PermissionMatrixLabels;
+  /**
+   * Inference is a boolean role right, deliberately outside RightArea /
+   * PermissionState so it never counts toward "elevated" accounts.
+   */
+  inference: boolean;
+  onInferenceChange: (next: boolean) => void;
   disabled?: boolean;
 }
 
@@ -129,6 +142,8 @@ export function PermissionMatrix({
   value,
   onChange,
   labels,
+  inference,
+  onInferenceChange,
   disabled,
 }: PermissionMatrixProps) {
   return (
@@ -219,6 +234,41 @@ export function PermissionMatrix({
             </div>
           );
         })}
+        <div className="flex min-h-11 flex-wrap items-center justify-between gap-3 rounded-md border bg-card px-3 py-2 md:min-h-0">
+          <div className="flex min-w-0 items-center gap-2">
+            <Sparkles
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+            <Label
+              htmlFor="perm-inference"
+              className="min-w-0 truncate text-sm font-medium"
+            >
+              {labels.inferenceLabel}
+            </Label>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  aria-label={`${labels.infoLabel}: ${labels.inferenceLabel}`}
+                  className="inline-flex size-5 shrink-0 items-center justify-center rounded-sm text-muted-foreground transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 motion-reduce:transition-none"
+                >
+                  <Info aria-hidden="true" className="size-3.5" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent className="max-w-xs text-xs">
+                {labels.inferenceDescription}
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          <Switch
+            id="perm-inference"
+            checked={inference}
+            onCheckedChange={onInferenceChange}
+            disabled={disabled}
+            aria-label={labels.inferenceSwitch}
+          />
+        </div>
       </div>
     </TooltipProvider>
   );
