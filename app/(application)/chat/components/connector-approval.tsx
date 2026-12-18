@@ -24,7 +24,7 @@
  */
 
 import type { ChatAddToolApproveResponseFunction, DynamicToolUIPart } from "ai";
-import { useTranslations } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import * as React from "react";
 
 import { CheckCircle2, Info, ShieldAlert } from "@/components/icons";
@@ -186,7 +186,7 @@ function ProposeCard({ input, approvalId, respond }: { input: Record<string, unk
           </Fact>
         )}
       </dl>
-      {all.length === 0 && (
+      {(!contact || all.length === 0) && (
         <p role="alert" className="rounded-md border border-destructive/40 px-3 py-2 text-sm">
           {t("noHost")}
         </p>
@@ -197,7 +197,7 @@ function ProposeCard({ input, approvalId, respond }: { input: Record<string, unk
         respond={respond}
         confirm={tOp("allow")}
         cancel={tChat("approval.deny")}
-        disabled={all.length === 0}
+        disabled={!contact}
         onConfirm={(id) => respond({ id, approved: true, reason: JSON.stringify({ v: 1, kind: "connector_propose", hosts: all }) })}
       />
     </CardShell>
@@ -213,6 +213,7 @@ const LONG_DESCRIPTION = 140;
 function ToolRow({ row, choice, onChoose }: { row: ReviewRow; choice: ConnectorChoice; onChoose: (c: ConnectorChoice) => void }) {
   const t = useTranslations("sidekick.connector.review");
   const uid = React.useId();
+  const descId = `${uid}-description`;
   const [open, setOpen] = React.useState(false);
   const shown = row.shown;
   const description = shown?.description.trim() ?? "";
@@ -226,13 +227,16 @@ function ToolRow({ row, choice, onChoose }: { row: ReviewRow; choice: ConnectorC
       </div>
       {shown ? (
         <>
-          <p className={cn("whitespace-pre-wrap break-words text-xs text-muted-foreground", long && !open && "line-clamp-2")}>
+          <p id={descId} className={cn("whitespace-pre-wrap break-words text-xs text-muted-foreground", long && !open && "line-clamp-2")}>
             {description || t("noDescription")}
           </p>
+          {open && shown.descriptionTruncated && <p className="text-xs italic text-muted-foreground">{t("descriptionTruncated")}</p>}
           {long && (
             <button
               type="button"
               aria-expanded={open}
+              aria-controls={descId}
+              aria-label={`${open ? t("showLess") : t("showMore")}: ${row.name}`}
               onClick={() => setOpen((o) => !o)}
               className="rounded text-xs underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             >
@@ -269,12 +273,22 @@ function ReviewCard({ input, approvalId, respond }: { input: Record<string, unkn
   const snapshots = React.useContext(ConnectorToolsContext);
   const rows = React.useMemo(() => reviewRows(input, snapshots), [input, snapshots]);
   const [chosen, setChosen] = React.useState<Record<string, ConnectorChoice>>({});
+  const format = useFormatter();
+  const list = snapshots.get(asText(input.connector).toLowerCase());
+  const storedAt = list?.source === "stored" && list.storedAt ? new Date(list.storedAt) : null;
   const decided = rows.filter((r) => r.shown);
   const connector = asText(input.connector);
   const choiceOf = (r: ReviewRow) => chosen[r.name] ?? r.initial;
 
   return (
     <CardShell title={t("title")}>
+      {list?.source === "stored" && (
+        <p role="note" className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
+          {storedAt && !Number.isNaN(storedAt.getTime())
+            ? t("storedOn", { date: format.dateTime(storedAt, { dateStyle: "medium" }) })
+            : t("stored")}
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">{t("explain")}</p>
       <dl>
         <Fact label={tName("name")}>

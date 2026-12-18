@@ -29,14 +29,14 @@ const tool = (name: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const snapshotMessages = (connector: string, tools: unknown[]) => [
+const snapshotMessages = (connector: string, tools: unknown[], extra: Record<string, unknown> = {}) => [
   {
     role: "assistant",
     parts: [
       {
         type: "tool-sidekick_connector_tools",
         state: "output-available",
-        output: { type: "sidekick_connector_tools", connector: { id: "c1", name: connector, url: "https://x" }, tools, waitsFor: [], whoCanApprove: "", result: "" },
+        output: { type: "sidekick_connector_tools", connector: { id: "c1", name: connector, url: "https://x" }, tools, waitsFor: [], whoCanApprove: "", result: "", ...extra },
       },
     ],
   },
@@ -103,10 +103,14 @@ describe("the propose card", () => {
     expect(reason.hosts).toEqual(["mcp.example.com", "Login.Example.org"]);
   });
 
-  test("an address that cannot be read leaves Allow off", () => {
+  test("an address that cannot be read leaves Allow off, with the reason, even when sign-in hosts are named", () => {
     show(part("sidekick_connector_propose", { ...input, url: "not an address" }));
     expect((screen.getByRole("button", { name: "Allow" }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText("not an address")).toBeTruthy();
+    cleanup();
+    show(part("sidekick_connector_propose", { ...input, url: "not an address", hosts: ["login.example.org"] }));
+    expect((screen.getByRole("button", { name: "Allow" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText("This address cannot be read, so nothing can be allowed.")).toBeTruthy();
   });
 
   test("is written in German with the formal address", () => {
@@ -134,7 +138,7 @@ describe("the review card", () => {
     expect(within(upd).getByRole("radio", { name: "Changes data" }).getAttribute("aria-checked")).toBe("true");
     const old = screen.getByRole("radiogroup", { name: /old_tool/ });
     expect(within(old).getByRole("radio", { name: "Changes data" }).getAttribute("aria-checked")).toBe("true");
-    expect(within(read).getAllByRole("radio").map((r) => r.textContent || r.getAttribute("aria-label") || (r as HTMLElement).id).length).toBe(3);
+    for (const name of ["Reads", "Changes data", "Off"]) expect(within(read).getByRole("radio", { name })).toBeTruthy();
     expect(screen.getByText("Reads a deal")).toBeTruthy();
     expect(screen.getAllByText("New").length).toBeGreaterThan(0);
     expect(screen.getByText("Changed since the last review")).toBeTruthy();
@@ -180,12 +184,67 @@ describe("the review card", () => {
     show(part("sidekick_connector_review", { connector: "crm", fingerprints: { big: "fp-big" } }), vi.fn(), snapshotMessages("crm", [tool("big", { description: long })]));
     const text = screen.getByText(long.trim());
     expect(text.className).toContain("line-clamp-2");
-    const more = screen.getByRole("button", { name: "Show more" });
+    const more = screen.getByRole("button", { name: "Show more: big" });
     expect(more.getAttribute("aria-expanded")).toBe("false");
     fireEvent.click(more);
     expect(text.className).not.toContain("line-clamp-2");
-    expect(screen.getByRole("button", { name: "Show less" }).getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Show less: big" }).getAttribute("aria-expanded")).toBe("true");
     expect(screen.getByRole("region", { name: "Tools of crm" }).className).toContain("overflow-y-auto");
+  });
+
+  test("a saved setting is the pre-selection; without one the hint decides", () => {
+    show(
+      part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a", b: "fp-b", c: "fp-c" } }),
+      vi.fn(),
+      snapshotMessages("crm", [tool("a", { readOnlyHint: true, setting: "off" }), tool("b", { readOnlyHint: true, setting: "changes" }), tool("c", { readOnlyHint: false, setting: null })]),
+    );
+    const checked = (n: RegExp) => within(screen.getByRole("radiogroup", { name: n })).getByRole("radio", { checked: true }).getAttribute("value");
+    expect(checked(/What a may do/)).toBe("off");
+    expect(checked(/What b may do/)).toBe("changes");
+    expect(checked(/What c may do/)).toBe("changes");
+  });
+
+  test("a shortened description says so under the expanded text", () => {
+    const long = "Long text. ".repeat(30);
+    show(
+      part("sidekick_connector_review", { connector: "crm", fingerprints: { big: "fp-big" } }),
+      vi.fn(),
+      snapshotMessages("crm", [tool("big", { description: long, descriptionTruncated: true })]),
+    );
+    expect(screen.queryByText("This description is longer than shown.")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Show more.*big/ }));
+    expect(screen.getByText("This description is longer than shown.")).toBeTruthy();
+  });
+
+  test("expand buttons name their tool and point at the description", () => {
+    const long = "Long text. ".repeat(30);
+    show(
+      part("sidekick_connector_review", { connector: "crm", fingerprints: { one: "fp-one", two: "fp-two" } }),
+      vi.fn(),
+      snapshotMessages("crm", [tool("one", { description: long }), tool("two", { description: long })]),
+    );
+    const b1 = screen.getByRole("button", { name: "Show more: one" });
+    const b2 = screen.getByRole("button", { name: "Show more: two" });
+    expect(b1.getAttribute("aria-controls")).toBeTruthy();
+    expect(document.getElementById(b1.getAttribute("aria-controls")!)?.textContent).toContain("Long text.");
+    expect(b1.getAttribute("aria-controls")).not.toBe(b2.getAttribute("aria-controls"));
+  });
+
+  test("a stored list says who-less: stored by another person, on a date, maybe out of date", () => {
+    show(
+      part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a" } }),
+      vi.fn(),
+      snapshotMessages("crm", [tool("a")], { source: "stored", storedBy: "42", storedAt: "2026-12-10T09:00:00.000Z" }),
+    );
+    const line = screen.getByText(/stored by another person/);
+    expect(line.textContent).toContain("Dec 10, 2026");
+    expect(line.textContent).toContain("out of date");
+    expect(line.textContent).not.toContain("42");
+  });
+
+  test("a live list has no stored line", () => {
+    show(part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a" } }), vi.fn(), snapshotMessages("crm", [tool("a")], { source: "live" }));
+    expect(screen.queryByText(/stored by another person/)).toBeNull();
   });
 
   test("a short description has no expand control", () => {
@@ -286,7 +345,12 @@ describe("snapshots of the tool list", () => {
   test("the latest list of a connector wins and is found by lower-case name", () => {
     const messages = [...snapshotMessages("CRM", [tool("a", { description: "old" })]), ...snapshotMessages("CRM", [tool("a", { description: "new" })])];
     const snap = readConnectorSnapshots(connectorSnapshotKey(messages as never));
-    expect(snap.get("crm")?.get("a")?.description).toBe("new");
+    expect(snap.get("crm")?.tools.get("a")?.description).toBe("new");
+  });
+
+  test("a tool named __proto__ is kept", () => {
+    const snap = readConnectorSnapshots(connectorSnapshotKey(snapshotMessages("crm", [tool("__proto__")]) as never));
+    expect(snap.get("crm")?.tools.get("__proto__")?.fingerprint).toBe("fp-__proto__");
   });
 });
 

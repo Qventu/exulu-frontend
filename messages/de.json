@@ -7264,7 +7264,10 @@
         "noDescription": "Keine Beschreibung",
         "unavailable": "Die Beschreibung dieses Tools ist in diesem Chat nicht mehr vorhanden, daher wird es nicht geändert.",
         "none": "Keines dieser Tools kann angezeigt werden. Bitten Sie den Sidekick, sie erneut aufzulisten.",
-        "save": "Prüfung speichern"
+        "save": "Prüfung speichern",
+        "descriptionTruncated": "Diese Beschreibung ist länger, als hier angezeigt.",
+        "stored": "Diese Liste wurde von einer anderen Person gespeichert und ist möglicherweise veraltet.",
+        "storedOn": "Diese Liste wurde am {date} von einer anderen Person gespeichert und ist möglicherweise veraltet."
       },
       "remove": {
         "title": "Diesen Konnektor entfernen?",
