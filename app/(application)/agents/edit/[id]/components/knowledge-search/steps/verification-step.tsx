@@ -12,7 +12,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { AgentModelSelector } from "@/app/(application)/agents/components/agent-model-selector";
+import { AgentModelSelector } from "@/components/widgets/agent-model-selector";
 import { Button } from "@/components/ui/button";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,

@@ -74,9 +74,11 @@ export const PUBLIC_ASSET_ROOTS = [
   "/agent-responding.json",
   "/agent-world",
   "/ai",
+  "/analytics",
   "/assets",
   "/exulu_logo.svg",
   "/fonts",
+  "/knowledge",
   "/favicon.ico",
   "/manifest.webmanifest",
 ] as const;

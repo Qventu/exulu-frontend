@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/select";
 import { useQuery } from "@apollo/client";
 import { useTranslations } from "next-intl";
-import { GET_AGENT_LITELLM_CATALOG } from "@/app/(application)/agents/queries";
+import { GET_AGENT_LITELLM_CATALOG } from "@/lib/graphql/operations/litellm-catalog";
 import { Input } from "@/components/ui/input";
 import { ProviderLogo } from "@/components/provider-logo";
 import { Badge } from "@/components/ui/badge";

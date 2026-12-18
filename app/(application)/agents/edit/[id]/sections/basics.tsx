@@ -13,7 +13,7 @@ import { FileText, Image as ImageIcon, Text, Video, Volume2 } from "@/components
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { AgentModelSelector } from "@/app/(application)/agents/components/agent-model-selector";
+import { AgentModelSelector } from "@/components/widgets/agent-model-selector";
 import {
   Form,
   FormControl,

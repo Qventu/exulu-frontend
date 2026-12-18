@@ -251,7 +251,7 @@ function BaseDialog({
   const existing: Field[] = base?.fields ?? [
     { name: "content", type: "markdown", index: false } as const,
   ];
-  const useTemplate = (key: string) => {
+  const applyTemplate = (key: string) => {
     if (key === starting) return;
     const keep = fields.filter(
       (f) =>
@@ -499,7 +499,7 @@ function BaseDialog({
                             }
                             className="rounded-lg border p-2 text-left text-xs shadow-sm disabled:opacity-50 aria-pressed:border-primary aria-pressed:bg-primary/5 aria-pressed:text-primary sm:p-3 sm:text-sm"
                             aria-pressed={starting === k}
-                            onClick={() => useTemplate(k)}
+                            onClick={() => applyTemplate(k)}
                           >
                             <span className="flex flex-wrap items-center gap-1.5 font-medium">
                               <Icon className="size-4" />
