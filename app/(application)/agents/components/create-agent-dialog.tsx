@@ -44,7 +44,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 import { useCreateAgent } from "../hooks";
-import { AgentModelSelector } from "./agent-model-selector";
+import { AgentModelSelector } from "@/components/widgets/agent-model-selector";
 
 export interface CreateAgentDialogProps {
   open: boolean;
