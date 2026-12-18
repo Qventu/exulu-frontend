@@ -36,6 +36,8 @@ export type AgentChanges = {
   max_tool_steps?: number;
   tools?: { enable?: string[]; disable?: string[]; web_search?: { provider?: WebSearchProviderId; variable: string } };
   skills?: { attach?: string[]; detach?: string[] };
+  /** Connector names (or ids); `tools` omitted means every reviewed tool. */
+  connectors?: { attach?: Array<{ id: string; tools?: string[] }>; detach?: string[] };
   knowledge?: {
     contexts?: string[];
     glossary?: Array<{ term: string; meaning: string }>;
@@ -211,6 +213,8 @@ function hasTool(raw: unknown, id: string): boolean {
 export type ChangeNames = {
   tools?: Map<string, string>;
   skills?: Map<string, string>;
+  /** Connector id → name; a change usually names connectors by name already. */
+  connectors?: Map<string, string>;
   contexts?: Map<string, string>;
   users?: Map<string, string>;
   roles?: Map<string, string>;
@@ -246,6 +250,7 @@ export const CHANGE_LABEL_KEYS: Record<string, string> = {
   max_tool_steps: "editor.chatExperience.maxToolStepsLabel",
   tools: "editor.tools.tools",
   skills: "editor.tools.skills",
+  connectors: "editor.tools.connectors",
   knowledge: "editor.sections.knowledge",
   memory: "editor.knowledge.memoryTitle",
   access: "editor.sections.access",
@@ -390,7 +395,7 @@ export function describeChanges(
   }
 
   // A known group of the wrong shape is left whole to the raw lines below.
-  const group = (key: "tools" | "skills" | "knowledge" | "knowledge_editor" | "memory" | "access" | "guest_access") => {
+  const group = (key: "tools" | "skills" | "connectors" | "knowledge" | "knowledge_editor" | "memory" | "access" | "guest_access") => {
     const value: unknown = changes[key];
     if (!isRecord(value)) return null;
     cover(key);
@@ -422,6 +427,38 @@ export function describeChanges(
     }
   }
   idLines("skills", [["attach", "change.skillsAttach", names.skills], ["detach", "change.skillsDetach", names.skills]]);
+
+  // Connectors: each one switched on, with the tools when the change names a subset; each one switched off.
+  const connectors = group("connectors");
+  if (connectors) {
+    const connectorName = (ref: string) => names.connectors?.get(ref) || ref;
+    const attach = connectors.attach;
+    const attachValid =
+      Array.isArray(attach) &&
+      attach.every((a) => isRecord(a) && typeof a.id === "string" && (a.tools === undefined || list(a.tools) !== null));
+    if (attachValid) {
+      cover("connectors.attach");
+      const items = attach as Array<{ id: string; tools?: string[] }>;
+      if (items.length) {
+        push({
+          id: "connectors.attach",
+          label: sidekick("change.connectorsAttach"),
+          after: items
+            .map((a) =>
+              a.tools
+                ? sidekick("change.connectorSomeTools", { name: connectorName(a.id), tools: a.tools.join(", ") || sidekick("change.empty") })
+                : sidekick("change.connectorAllTools", { name: connectorName(a.id) }),
+            )
+            .join(", "),
+        });
+      }
+    }
+    const detach = list(connectors.detach);
+    if (detach) {
+      cover("connectors.detach");
+      if (detach.length) push({ id: "connectors.detach", label: sidekick("change.connectorsDetach"), after: detach.map(connectorName).join(", ") });
+    }
+  }
 
   const knowledge = (group("knowledge") ?? {}) as NonNullable<AgentChanges["knowledge"]>;
   const contexts = list(knowledge.contexts);

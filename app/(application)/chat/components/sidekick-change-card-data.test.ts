@@ -310,3 +310,31 @@ describe("partialCreateAgentId", () => {
     expect(partialCreateAgentId(`Agent "" was created (id ${ID}${tail}`, "")).toBeNull();
   });
 });
+
+describe("describeChanges: connectors", () => {
+  test("switching a connector on names it and the tools when a subset is given; switching off names it", () => {
+    const lines = byId(
+      describe_(
+        { connectors: { attach: [{ id: "crm" }, { id: "9f8e7d6c-1111-4111-8111-111111111111", tools: ["read_deal", "list_deals"] }], detach: ["tracker"] } },
+        null,
+        { connectors: new Map([["9f8e7d6c-1111-4111-8111-111111111111", "sales"]]) },
+      ),
+    );
+    expect(lines["connectors.attach"]).toMatchObject({
+      label: "Connectors switched on",
+      after: "crm (every reviewed tool), sales (only: read_deal, list_deals)",
+    });
+    expect(lines["connectors.detach"]).toMatchObject({ label: "Connectors switched off", after: "tracker" });
+    // Nothing is left to a raw line.
+    expect(Object.keys(lines).filter((id) => id.startsWith("connectors")).sort()).toEqual(["connectors.attach", "connectors.detach"]);
+  });
+
+  test("a malformed attach entry stays a raw line", () => {
+    const lines = byId(describe_({ connectors: { attach: "crm" } }));
+    expect(lines["connectors.attach"]).toMatchObject({ label: "connectors.attach", after: "crm" });
+  });
+
+  test("the changed list names connectors in the editor's word", () => {
+    expect(changedLabels(["connectors"], tr.agents, tr.sidekick)).toEqual(["Connectors"]);
+  });
+});

@@ -51,6 +51,7 @@ import { useSidekick } from "@/components/sidekick/sidekick-provider";
 import { useAgentChangeRefs } from "@/components/sidekick/use-agent-change-refs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { ConnectorsContext } from "@/lib/connectors";
 import { sidekickUpdateApprovalKeys } from "@/lib/sidekick/approval-keys";
 import { shouldEmitChange } from "@/lib/sidekick/change-tracking";
 import { resourceHref } from "@/lib/sidekick/resource-href";
@@ -87,6 +88,10 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
   const { dirty, getDirtyActions, emitChanged } = useSidekick();
   const userContext = React.useContext(UserContext) as { user?: { id?: string | number | null } | null } | null;
   const creatorId = userContext?.user?.id ?? null;
+  // Connector names by id, from the list the chat already holds (no request of its own): a change names
+  // connectors by name, so an id is only seldom left to look up.
+  const { list: connectorList } = React.useContext(ConnectorsContext);
+  const connectorNames = React.useMemo(() => new Map(connectorList.map((c) => [c.id, c.name])), [connectorList]);
 
   const request = React.useMemo(() => readChangeRequest(part), [part]);
   const output = React.useMemo(
@@ -208,7 +213,7 @@ export function SidekickChangeCard({ part, addToolApprovalResponse, onApproveFor
     request.changes,
     { agents: tAgents as unknown as Tr, sidekick: t as unknown as Tr },
     request.kind === "update" ? (refs.before as AgentBefore | null) : null,
-    refs.names,
+    { ...refs.names, connectors: connectorNames },
     { kind: request.kind, creatorId },
   );
   const lines = described.filter((line) => !line.warning);
