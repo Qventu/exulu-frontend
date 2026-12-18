@@ -74,7 +74,8 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
     return { agentCatalogue: agents, toolCatalogue: tools };
   }, [refs.tools]);
 
-  const pickerTools = React.useMemo(() => [...toolCatalogue, ...connectorCatalogue], [toolCatalogue, connectorCatalogue]);
+  // Connectors first: an instance has dozens of tools, and at the end of the list a new connector was not found.
+  const pickerTools = React.useMemo(() => [...connectorCatalogue, ...toolCatalogue], [toolCatalogue, connectorCatalogue]);
   const enabledIds = React.useMemo(() => new Set(editor.tools.map((t) => t.id)), [editor.tools]);
   const enabledSkillIds = React.useMemo(() => new Set(editor.skills.map((s) => s.id)), [editor.skills]);
   const byId = React.useMemo(() => new Map(refs.tools.map((t) => [t.id, t])), [refs.tools]);
