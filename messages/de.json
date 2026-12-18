@@ -4868,6 +4868,7 @@
     "detail": {
       "actions": "Projektaktionen",
       "backToProjects": "Zurück zu Projekten",
+      "configNeedsInference": "Ihre Rolle hat nicht das Recht „Inference“, deshalb würden diese Konfigurationen nicht funktionieren. Bitten Sie einen Admin, es zu aktivieren.",
       "copyId": "Projekt-ID kopieren",
       "deleteProject": "Projekt löschen...",
       "downloadClaudeCodeConfig": "Claude Code-Konfiguration herunterladen",

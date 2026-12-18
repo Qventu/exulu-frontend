@@ -3,7 +3,7 @@
  * The project page's tabs: ?tab=files is the shared folder, ?tab=knowledge is
  * the pinned-items curation (the old "files" tab, renamed).
  */
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -81,6 +81,10 @@ vi.mock("@/components/primitives/relative-time", () => ({
 vi.mock("@/components/artifacts/share-artifact-dialog", () => ({
   ShareArtifactDialog: () => null,
 }));
+vi.mock("@/app/(application)/authenticated", async () => {
+  const React = await import("react");
+  return { UserContext: React.createContext<unknown>(null) };
+});
 vi.mock("@/lib/api/session-files", () => ({ sessionFilesApi: {} }));
 const api = vi.hoisted(() => ({ list: vi.fn() }));
 vi.mock("@/lib/api/project-files", async (orig) => ({
@@ -88,11 +92,14 @@ vi.mock("@/lib/api/project-files", async (orig) => ({
   projectFilesApi: { list: api.list },
 }));
 
+import { UserContext } from "@/app/(application)/authenticated";
 import { ProjectDetailView } from "./project-detail-view";
 
-const view = () => (
+const view = (user: object = { super_admin: true, role: null }) => (
   <NextIntlClientProvider locale="en" messages={enMessages}>
-    <ProjectDetailView projectId="p1" />
+    <UserContext.Provider value={{ user }}>
+      <ProjectDetailView projectId="p1" />
+    </UserContext.Provider>
   </NextIntlClientProvider>
 );
 
@@ -137,5 +144,40 @@ describe("ProjectDetailView tabs", () => {
     expect(await screen.findByText("card ctx/item1")).toBeTruthy();
     expect(screen.getByText("1 / 15 knowledge items")).toBeTruthy();
     expect(screen.queryByText("brief.pdf")).toBeNull();
+  });
+});
+
+describe("ProjectDetailView model config downloads", () => {
+  const HINT =
+    "Your role does not have the Inference right, so these configurations would not work. Ask an admin to enable it.";
+  const NAMES = [
+    "Download Cowork config",
+    "Download Claude Code config",
+    "Download continue.dev config",
+  ];
+  const openMenu = () => {
+    nav.search = "";
+    const trigger = screen.getByRole("button", { name: "Project actions" });
+    fireEvent.keyDown(trigger, { key: "Enter" });
+  };
+
+  it("disables all three actions and shows the hint without the Inference right", async () => {
+    render(view({ super_admin: false, role: { inference: null } }));
+    openMenu();
+    for (const name of NAMES) {
+      const item = await screen.findByRole("menuitem", { name: new RegExp(name) });
+      expect(item.getAttribute("aria-disabled")).toBe("true");
+    }
+    expect(screen.getAllByText(HINT).length).toBeGreaterThan(0);
+  });
+
+  it("enables the actions and omits the hint with the Inference right", async () => {
+    render(view({ super_admin: false, role: { inference: true } }));
+    openMenu();
+    for (const name of NAMES) {
+      const item = await screen.findByRole("menuitem", { name });
+      expect(item.getAttribute("aria-disabled")).toBeNull();
+    }
+    expect(screen.queryByText(HINT)).toBeNull();
   });
 });

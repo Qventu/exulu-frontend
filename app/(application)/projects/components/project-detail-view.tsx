@@ -40,7 +40,9 @@ import { MobileTopbarAction } from "@/components/shell/mobile-topbar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { UserContext } from "@/app/(application)/authenticated";
 import { hasCappedBudget } from "@/lib/budget";
+import { hasInference } from "@/lib/rights";
 
 import {
   MAX_PROJECT_ITEMS,
@@ -82,6 +84,14 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
   const deleteProjectCascade = useDeleteProjectCascade();
   const { downloadCoworkConfig, downloadClaudeCodeConfig, downloadContinueDevConfig } =
     useProjectConfigDownloads(projectId, project?.name ?? "");
+  // The configs point at the model gateway, which answers 403 without the
+  // Inference right: offer them disabled, with the reason, instead.
+  const currentUser = React.useContext(UserContext)?.user;
+  const canDownloadConfigs = hasInference({
+    super_admin: currentUser?.super_admin === true,
+    role: currentUser?.role ?? null,
+  });
+  const configHint = canDownloadConfigs ? undefined : t("detail.configNeedsInference");
 
   /* ------------------------- URL-backed tab state ------------------------- */
 
@@ -312,16 +322,22 @@ export function ProjectDetailView({ projectId }: { projectId: string }) {
                 {
                   label: t("detail.downloadCoworkConfig"),
                   icon: Download,
+                  disabled: !canDownloadConfigs,
+                  description: configHint,
                   onSelect: downloadCoworkConfig,
                 },
                 {
                   label: t("detail.downloadClaudeCodeConfig"),
                   icon: Download,
+                  disabled: !canDownloadConfigs,
+                  description: configHint,
                   onSelect: downloadClaudeCodeConfig,
                 },
                 {
                   label: t("detail.downloadContinueDevConfig"),
                   icon: Download,
+                  disabled: !canDownloadConfigs,
+                  description: configHint,
                   dividerAfter: true,
                   onSelect: downloadContinueDevConfig,
                 },

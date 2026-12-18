@@ -4868,6 +4868,7 @@
     "detail": {
       "actions": "Project actions",
       "backToProjects": "Back to projects",
+      "configNeedsInference": "Your role does not have the Inference right, so these configurations would not work. Ask an admin to enable it.",
       "copyId": "Copy project ID",
       "deleteProject": "Delete project...",
       "downloadClaudeCodeConfig": "Download Claude Code config",
