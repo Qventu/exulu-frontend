@@ -36,6 +36,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { StatusDot } from "@/components/primitives/status-dot";
 import { useIsMobile } from "@/hooks/use-mobile";
+import { withoutConnectorRows } from "@/lib/connectors";
 import { hiddenApprovalRow } from "@/lib/sidekick/approval-keys";
 import { cn } from "@/lib/utils";
 
@@ -217,7 +218,7 @@ function CapabilityContent({
         <CapabilitySection
           title={t("capabilities.tools")}
           icon={Wrench}
-          items={agent.tools ?? []}
+          items={withoutConnectorRows(agent.tools)}
           controller={controller}
         />
         <ApprovedSection controller={controller} />

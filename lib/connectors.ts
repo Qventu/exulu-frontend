@@ -103,7 +103,15 @@ export function agentHasConnector(agent: { tools?: unknown } | null | undefined)
   return Array.isArray(rows) && rows.some((r) => isRecord(r) && r.type === "connector");
 }
 
-export type ConnectorsStatus = "loading" | "ready" | "failed";
+/**
+ * An agent's rows without its connector rows. A connector is not a tool the chat can switch off: the backend reads
+ * it back with an empty name and never honours `disabledTools` for connector tools, so a switch would mislead.
+ */
+export function withoutConnectorRows<T>(rows: readonly T[] | null | undefined): T[] {
+  return (rows ?? []).filter((r) => !(isRecord(r) && r.type === "connector"));
+}
+
+export type ConnectorsStatus ="loading" | "ready" | "failed";
 export interface ConnectorsState {
   list: readonly ConnectorInfo[];
   status: ConnectorsStatus;

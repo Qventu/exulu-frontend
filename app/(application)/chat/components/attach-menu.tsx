@@ -36,6 +36,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
+import { withoutConnectorRows } from "@/lib/connectors";
 import { cn } from "@/lib/utils";
 
 import type { ChatSessionController } from "../hooks";
@@ -103,14 +104,15 @@ export function AttachMenu({
   const [open, setOpen] = React.useState(false);
 
   const { agent } = controller;
-  const hasCapabilities =
-    (agent.skills?.length ?? 0) > 0 || (agent.tools?.length ?? 0) > 0;
+  // Connector rows are not switchable in the chat (lib/connectors.ts).
+  const tools = React.useMemo(() => withoutConnectorRows(agent.tools), [agent.tools]);
+  const hasCapabilities = (agent.skills?.length ?? 0) > 0 || tools.length > 0;
 
   // "N off" counts only ids that belong to this agent's capabilities so a
   // stale disabled id can never inflate the badge.
   const capabilityIds = React.useMemo(
-    () => [...(agent.skills ?? []), ...(agent.tools ?? [])].map((item) => item.id),
-    [agent.skills, agent.tools],
+    () => [...(agent.skills ?? []), ...tools].map((item) => item.id),
+    [agent.skills, tools],
   );
   const disabledCount = capabilityIds.filter((id) =>
     controller.disabledTools.includes(id),

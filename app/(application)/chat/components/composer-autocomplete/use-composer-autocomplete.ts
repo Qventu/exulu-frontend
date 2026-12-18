@@ -12,6 +12,7 @@ import { useLazyQuery } from "@apollo/client";
 import { useTranslations } from "next-intl";
 
 import { projectFilesApi } from "@/lib/api/project-files";
+import { withoutConnectorRows } from "@/lib/connectors";
 import { sessionFilesApi, type SessionFile } from "@/lib/api/session-files";
 import type { AgentTool } from "@/types/models/agent";
 
@@ -118,10 +119,11 @@ export function useComposerAutocomplete({
 
   // ── Trigger detection ────────────────────────────────────────────────────
   // Legacy agents may store tools as string[] ids (agent-detail-panel.tsx
-  // applies the same tolerance).
+  // applies the same tolerance). Connector rows are left out: they are not
+  // tools the chat can name or switch off (lib/connectors.ts).
   const tools = React.useMemo(
     () =>
-      ((agent.tools ?? []) as Array<AgentTool | string>).map((t) =>
+      withoutConnectorRows((agent.tools ?? []) as Array<AgentTool | string>).map((t) =>
         typeof t === "string" ? { id: t, name: t } : { id: t.id, name: t.name },
       ),
     [agent.tools],
