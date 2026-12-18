@@ -27,6 +27,8 @@ interface Role {
   workflows?: string
   variables?: string
   users?: string
+  /** Boolean right: only `true` allows the model gateway. */
+  inference?: boolean | null
 }
 
 /** Localized labels for the derived permission summary on each role row. */
@@ -36,6 +38,8 @@ export interface RoleSelectorPermissionCopy {
   workflows: string
   variables: string
   users: string
+  /** Optional so existing consumers keep compiling; falls back to "Inference". */
+  inference?: string
   readWrite: string
   read: string
   none: string
@@ -47,6 +51,7 @@ const DEFAULT_PERMISSION_COPY: RoleSelectorPermissionCopy = {
   workflows: "Routines",
   variables: "Variables",
   users: "Users",
+  inference: "Inference",
   readWrite: "Read/Write",
   read: "Read",
   none: "No specific permissions configured",
@@ -115,6 +120,10 @@ export function RoleSelector({
       } else if (perms.includes('read') || perms.includes('view')) {
         permissions.push(`${permissionCopy[area]}: ${permissionCopy.read}`)
       }
+    }
+
+    if (role.inference === true) {
+      permissions.push(permissionCopy.inference ?? "Inference")
     }
 
     return permissions.length > 0 ? permissions : [permissionCopy.none]

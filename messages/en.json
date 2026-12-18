@@ -3377,6 +3377,7 @@
       "areaAgents": "Agents",
       "areaUsers": "Users",
       "areaVariables": "Variables",
+      "areaInference": "Inference",
       "areaWorkflows": "Routines",
       "empty": "No roles found.",
       "loading": "Loading roles…",

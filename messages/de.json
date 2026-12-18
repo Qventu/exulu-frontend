@@ -3377,6 +3377,7 @@
       "areaAgents": "Agenten",
       "areaUsers": "Benutzer",
       "areaVariables": "Variablen",
+      "areaInference": "Inference",
       "areaWorkflows": "Routinen",
       "empty": "Keine Rollen gefunden.",
       "loading": "Rollen werden geladen…",
@@ -3386,7 +3387,7 @@
       "searchPlaceholder": "Rollen suchen…"
     },
     "scopeAdmin": "Platform",
-    "scopeAgents": "Agenten ({count})",
+    "scopeAgents": "Agents ({count})",
     "searchEmptyDescription": "Keine Schlüssel entsprechen Ihrer Suche. Versuchen Sie einen anderen Namen.",
     "searchEmptyTitle": "Keine passenden Schlüssel",
     "searchPlaceholder": "Schlüssel suchen…",

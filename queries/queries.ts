@@ -661,6 +661,7 @@ export const GET_USER_ROLES = gql`
         users
         evals
         budget_management
+        inference
         name
       }
     }
@@ -857,33 +858,6 @@ export const UPDATE_USER_BY_ID = gql`
           item {
             ${USER_FIELDS}
           }
-        }
-    }
-`;
-export const CREATE_API_USER = gql`
-    mutation CreateUser(
-      $firstname: String,
-      $type: String,
-      $apikey: String,
-      $email: String,
-      $role: String,
-      $super_admin: Boolean,
-      $scope_mode: String,
-      $agent_ids: JSON
-     ) {
-      usersCreateOne(input: {
-            firstname: $firstname,
-            type: $type,
-            apikey: $apikey,
-            email: $email,
-            role: $role,
-            super_admin: $super_admin,
-            scope_mode: $scope_mode,
-            agent_ids: $agent_ids
-        }) {
-            item {
-              id
-            }
         }
     }
 `;
