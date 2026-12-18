@@ -4,7 +4,7 @@
  * /token — the masked, expiry-honest, grab-and-go card (keys-token.md §3).
  * Primary persona P4: copy a working bearer token in under five seconds.
  *
- * - One card; the page's single purple element is the "Copy token" action
+ * - One card; the page's single accent element is the "Copy token" action
  *   (PageHeader slot + the same action in the mobile top bar) — the job is
  *   copying, not reading.
  * - The token renders in a SecretField: masked by default, deliberate reveal
@@ -22,13 +22,14 @@
  *   "Sign in again" action (rows 26/31).
  */
 
-import { Check, ChevronRight, Copy } from "@/components/icons";
+import { Check, ChevronRight, Copy, RefreshCw } from "@/components/icons";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
 import { CopyButton } from "@/components/primitives/copy-button";
+import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { EmptyState } from "@/components/primitives/empty-state";
 import { PageHeader } from "@/components/primitives/page-header";
 import { PageShell } from "@/components/primitives/page-shell";
@@ -52,7 +53,8 @@ import { type TokenExpiryState, usePersonalToken } from "../hooks";
 export function TokenView() {
   const t = useTranslations("token");
   const tCommon = useTranslations("common");
-  const { status, token, loading, expiry } = usePersonalToken();
+  const { status, token, loading, expiry, renew, renewing } = usePersonalToken();
+  const [renewOpen, setRenewOpen] = React.useState(false);
   const config = React.useContext(ConfigContext);
   const userContext = React.useContext(UserContext);
 
@@ -121,7 +123,10 @@ export function TokenView() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
+              {/* key={token}: after a renewal the field remounts masked, so it can
+                  neither show nor copy the old, revoked token it held in state. */}
               <SecretField
+                key={token}
                 getValue={async () => token}
                 copyLabel={t("copyToken")}
               />
@@ -134,6 +139,28 @@ export function TokenView() {
               <p className="text-xs text-muted-foreground">
                 {t("securityNote")}
               </p>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={renewing}
+                onClick={() => setRenewOpen(true)}
+              >
+                <RefreshCw
+                  aria-hidden="true"
+                  className={`mr-2 size-4${renewing ? " animate-spin" : ""}`}
+                />
+                {renewing ? t("renewing") : t("renew")}
+              </Button>
+              <ConfirmDialog
+                open={renewOpen}
+                onOpenChange={setRenewOpen}
+                title={t("renewTitle")}
+                description={t("renewDescription")}
+                confirmLabel={t("renewConfirm")}
+                onConfirm={renew}
+              />
 
               {/* L2: usage example disclosure */}
               <Collapsible className="group">
@@ -183,7 +210,7 @@ export function TokenView() {
 
 /**
  * The page's primary action: a labeled copy button with the standard
- * Copy→Check feedback (2 s revert) and toast — the one purple element.
+ * Copy→Check feedback (2 s revert) and toast — the one accent element.
  */
 function CopyTokenButton({
   token,
@@ -256,6 +283,11 @@ function ExpiryChip({
         return {
           status: "success" as const,
           label: t("expiresInHours", { hours: expiry.hours }),
+        };
+      case "days":
+        return {
+          status: "success" as const,
+          label: t("expiresInDays", { days: expiry.days }),
         };
       case "noExpiry":
       default:
