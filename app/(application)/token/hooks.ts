@@ -37,6 +37,12 @@ export function tokenIssuedAt(token: string): number | null {
   return typeof iat === "number" ? iat : null;
 }
 
+/** The bearer token carried by a next-auth session (see lib/api/client#getToken). */
+export function tokenFromSession(session: unknown): string | null {
+  const jwt = (session as { user?: { jwt?: unknown } } | null | undefined)?.user?.jwt;
+  return typeof jwt === "string" && jwt ? jwt : null;
+}
+
 /**
  * Fetch tokens until one has `iat >= validAfter`. `iat` has one-second
  * resolution and this server's clock can trail the backend's, so the first
@@ -180,12 +186,10 @@ export function usePersonalToken() {
     try {
       await renewPersonalToken({
         post: () => request("/me/tokens/invalidate", "POST"),
-        // The session callback mints a new token on every read; re-read the
-        // session each attempt.
-        fetchToken: async () => {
-          await update();
-          return getToken();
-        },
+        // The session callback mints a new token on every read. update() runs
+        // that callback and returns the session it produced, so one call per
+        // attempt yields a freshly minted token.
+        fetchToken: async () => tokenFromSession(await update()),
         setToken,
         notify: (kind) =>
           kind === "renewed" ? toast.success(t(kind)) : toast.error(t(kind)),

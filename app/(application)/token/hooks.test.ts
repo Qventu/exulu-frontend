@@ -4,6 +4,7 @@ import {
   computeExpiryState,
   fetchTokenIssuedAtOrAfter,
   renewPersonalToken,
+  tokenFromSession,
   tokenIssuedAt,
 } from "./hooks";
 
@@ -12,6 +13,18 @@ function jwt(claims: Record<string, unknown>): string {
   const payload = Buffer.from(JSON.stringify(claims)).toString("base64url");
   return `header.${payload}.signature`;
 }
+
+describe("tokenFromSession", () => {
+  it("reads the jwt a session carries", () => {
+    expect(tokenFromSession({ user: { jwt: "a.b.c" } })).toBe("a.b.c");
+  });
+  it("returns null for no session or no jwt", () => {
+    expect(tokenFromSession(null)).toBeNull();
+    expect(tokenFromSession(undefined)).toBeNull();
+    expect(tokenFromSession({ user: {} })).toBeNull();
+    expect(tokenFromSession({ user: { jwt: "" } })).toBeNull();
+  });
+});
 
 describe("tokenIssuedAt", () => {
   it("reads iat in seconds", () => {

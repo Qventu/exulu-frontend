@@ -123,7 +123,10 @@ export function TokenView() {
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-3">
+              {/* key={token}: after a renewal the field remounts masked, so it can
+                  neither show nor copy the old, revoked token it held in state. */}
               <SecretField
+                key={token}
                 getValue={async () => token}
                 copyLabel={t("copyToken")}
               />
