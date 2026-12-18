@@ -1,6 +1,12 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, ChevronRight, Leaf, Users } from "@/components/icons";
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronRight,
+  Leaf,
+  Users,
+} from "@/components/icons";
 import { useLocale, useTranslations } from "next-intl";
 import Link from "next/link";
 import { useId, useState, type CSSProperties } from "react";
@@ -11,11 +17,13 @@ import { useOptimizationSavings } from "@/lib/session-savings/use-savings";
 import {
   DAY,
   milestones,
+  reachedStop,
   type GroupReport,
   type Metric,
   type Report,
 } from "./adoption";
 import { Mountain } from "./mountain";
+import type { JourneyActivity } from "./use-journey-activity";
 
 export const percent = (n: number | null, locale: string) =>
   n === null
@@ -64,9 +72,15 @@ export function TeamSelect({
 export function Trend({
   group,
   metric,
+  historical,
+  unavailable,
+  pending,
 }: {
   group: GroupReport;
   metric: Metric;
+  historical: boolean;
+  unavailable?: boolean;
+  pending: boolean;
 }) {
   const locale = useLocale(),
     t = useTranslations("analytics.journey");
@@ -82,7 +96,8 @@ export function Trend({
   const floor = Math.max(0, Math.floor((low - 1) / step) * step);
   const ceiling = Math.min(100, Math.ceil((high + 1) / step) * step);
   const top = (v: number) => (100 * (ceiling - v)) / (ceiling - floor);
-  const left = (i: number) => (100 * i) / 7;
+  const first = valid[0]?.i ?? 0;
+  const left = (i: number) => (100 * (i - first)) / Math.max(1, 7 - first);
   const line = valid.map(({ i, v }) => `${left(i)},${top(v)}`).join(" ");
   function reading(i: number) {
     const s = group.series[i];
@@ -92,7 +107,21 @@ export function Trend({
     <section className="trend-report">
       <h3>{t("overTime", { metric: t(metric) })}</h3>
       {valid.length < 2 ? (
-        <p className="note my-4">{t("needHistory")}</p>
+        <p className="note my-4">
+          {valid.length === 1 && (
+            <>
+              <strong>{reading(valid[0].i)}</strong>
+              <br />
+            </>
+          )}
+          {pending
+            ? t("loading")
+            : !group.current.size
+              ? t("empty")
+              : unavailable && metric !== "power"
+                ? t("historyUnavailable")
+                : t(metric === "power" ? "powerHistory" : "needHistory")}
+        </p>
       ) : (
         <>
           <div className="trend-meta">
@@ -149,13 +178,15 @@ export function Trend({
                 }
               >
                 <i />
-                {[0, 3, 7].includes(i) && (
+                {(i === first ||
+                  i === 7 ||
+                  (first < 4 && i === Math.floor((first + 7) / 2))) && (
                   <span>{date(group.series[i].end - DAY, locale)}</span>
                 )}
               </button>
             ))}
           </div>
-          <p className="note">{t("trend")}</p>
+          <p className="note">{t(historical ? "historicalTrend" : "trend")}</p>
         </>
       )}
     </section>
@@ -237,6 +268,10 @@ export function Savings({ details = false }: { details?: boolean }) {
 export function Overview({
   report,
   group,
+  teams,
+  estimated,
+  historicalGroup,
+  activity,
   onTeam,
   index,
   select,
@@ -245,6 +280,10 @@ export function Overview({
 }: {
   report: Report;
   group: GroupReport;
+  teams: GroupReport[];
+  estimated: boolean;
+  historicalGroup?: GroupReport;
+  activity?: JourneyActivity;
   onTeam: (id: string) => void;
   index: number;
   select: (index: number) => void;
@@ -257,7 +296,9 @@ export function Overview({
     label = t(metric);
   const { current, previous, matched } = group;
   const count = current.value(metric);
-  const sorted = [...report.groups].sort(
+  const reached = reachedStop(current);
+  const historicalTrend = metric !== "power" && historicalGroup;
+  const sorted = [...teams].sort(
     (a, b) => (b.current.share(metric) ?? -1) - (a.current.share(metric) ?? -1),
   );
   const declines = sorted
@@ -269,7 +310,11 @@ export function Overview({
       : (declines[0] ?? sorted.at(-1) ?? group);
   const focusName = focus.name || t(focus.id ? "unassigned" : "all");
   const threshold = t(
-    report.proxy && metric === "active" ? "proxyActive" : `rule_${metric}`,
+    estimated && metric !== "power"
+      ? `historical_${metric}`
+      : report.proxy && metric === "active"
+        ? "proxyActive"
+        : `rule_${metric}`,
   );
   const change = group.change(metric);
   const title =
@@ -288,7 +333,25 @@ export function Overview({
   return (
     <section aria-labelledby="journey-title">
       <div className="journey-head">
-        <h2 id="journey-title">{t("title")}</h2>
+        <div>
+          <h2 id="journey-title">{t("title")}</h2>
+          <div className="journey-progress" aria-live="polite">
+            <span title={t("methodClimber")}>
+              {t("climber", {
+                stage: reached < 0 ? t("baseCamp") : t(milestones[reached]),
+              })}
+            </span>
+            {activity && (
+              <span>
+                {activity.current
+                  ? t("thisWeek", {
+                      count: activity.current.get(group.id) ?? 0,
+                    })
+                  : t("weekUnavailable")}
+              </span>
+            )}
+          </div>
+        </div>
         <div className="journey-controls">
           <TeamSelect report={report} team={group.id} onTeam={onTeam} />
           <div className="step-controls">
@@ -299,7 +362,7 @@ export function Overview({
             >
               <ArrowLeft />
             </button>
-            <span id="position">{index + 1} / 4</span>
+            <span id="position">{t("exploreMetric", { step: index + 1 })}</span>
             <button
               disabled={index === 3}
               aria-label={t("next")}
@@ -326,7 +389,7 @@ export function Overview({
                 ? t(
                     !current.size
                       ? "empty"
-                      : report.proxy
+                      : estimated || report.proxy
                         ? "noFeatures"
                         : "noActivity",
                   )
@@ -340,7 +403,11 @@ export function Overview({
                 t("declined", { team: focusName })}
             </p>
           </div>
-          {count === null ? (
+          {estimated ? (
+            <Link className="primary" href="/analytics?section=usage">
+              {t("usage")} <ArrowRight />
+            </Link>
+          ) : count === null ? (
             <button className="primary" onClick={() => explore("users")}>
               {t("viewUsers")} <ArrowRight />
             </button>
@@ -352,7 +419,14 @@ export function Overview({
         </div>
       </div>
       <div className="highlights">
-        <Trend key={metric + group.id} group={group} metric={metric} />
+        <Trend
+          key={metric + group.id + Boolean(historicalTrend)}
+          group={historicalTrend || group}
+          metric={metric}
+          historical={!!historicalTrend}
+          unavailable={activity?.unavailable}
+          pending={!activity}
+        />
         <section className="compare-report">
           <h3>{t("byTeam", { metric: label })}</h3>
           <div className="team-bars">

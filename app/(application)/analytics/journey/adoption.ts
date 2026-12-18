@@ -3,6 +3,7 @@ import { isExternalUser } from "@/lib/rights";
 export const DAY = 86_400_000;
 export const WEEK = 7 * DAY;
 export const PERIOD = 4 * WEEK;
+export const TREND_WEEKS = 11;
 export const milestones = ["active", "returned", "regular", "power"] as const;
 export type Metric = (typeof milestones)[number];
 export type Entity = { id: string; name: string };
@@ -53,6 +54,10 @@ type Activity = {
   project?: string;
 };
 type Person = Entity & { team: string; joined: number; activity: Activity[] };
+type Member = Pick<Person, "team" | "joined">;
+type GroupMember = Member & {
+  measure: (end: number) => { count: number; power: boolean };
+};
 export const stages = [
   "unobserved",
   "inactive",
@@ -100,7 +105,7 @@ function classify(
 }
 
 function snapshot(
-  people: Person[],
+  people: GroupMember[],
   end: number,
   start: number | null,
   proxy: boolean,
@@ -111,7 +116,7 @@ function snapshot(
   const full = known && start <= end - PERIOD;
   const totals = { active: 0, returned: 0, regular: 0, power: 0 };
   for (const person of eligible) {
-    const { count, power } = participation(person.activity, end);
+    const { count, power } = person.measure(end);
     if (count) totals.active++;
     if (count >= 2) totals.returned++;
     if (count >= 3) totals.regular++;
@@ -130,10 +135,21 @@ function snapshot(
 }
 export type Snapshot = ReturnType<typeof snapshot>;
 
+// The metric being explored is independent of the team's position. -1 is
+// base camp, including when there is no eligible population or observation.
+export function reachedStop(current: Snapshot) {
+  let stop = -1;
+  for (const [i, metric] of milestones.entries()) {
+    if ((current.share(metric) ?? 0) < 0.5) break;
+    stop = i;
+  }
+  return stop;
+}
+
 function groupReport(
   entity: Entity,
-  people: Person[],
-  { end, start, proxy }: Source,
+  people: GroupMember[],
+  { end, start, proxy }: Pick<Source, "end" | "start" | "proxy">,
 ) {
   const series = Array.from({ length: 8 }, (_, i) =>
     snapshot(people, end - (7 - i) * WEEK, start, proxy),
@@ -158,6 +174,61 @@ function groupReport(
   return { ...entity, current, previous, matched, series, change };
 }
 export type GroupReport = ReturnType<typeof groupReport>;
+
+function aggregateGroups(
+  roster: GroupMember[],
+  teams: Map<string, Entity>,
+  source: Pick<Source, "end" | "start" | "proxy">,
+) {
+  const all = groupReport({ id: "", name: "" }, roster, source);
+  const grouped = new Map<string, GroupMember[]>();
+  for (const p of roster) {
+    if (!grouped.has(p.team)) grouped.set(p.team, []);
+    grouped.get(p.team)!.push(p);
+  }
+  const groups = Array.from(grouped, ([id, members]) =>
+    groupReport({ id, name: teams.get(id)?.name ?? "" }, members, source),
+  ).sort(byName);
+  return { all, groups };
+}
+
+// The old counters identify active weeks only. Keep this series out of
+// individual profiles, project/agent attribution, follow-ups and Power users.
+export function historicalGroups(
+  data: Report,
+  start: number,
+  weeks: Set<string>[],
+) {
+  if (!data.users.some(({ id }) => weeks.some((ids) => ids.has(id)))) return;
+  const roster: GroupMember[] = data.users.map(({ id }) => ({
+    ...data.members.get(id)!,
+    measure(end) {
+      const until = weeks.length - (data.end - end) / WEEK;
+      let count = 0;
+      for (let i = until - 4; i < until; i++) {
+        if (weeks[i].has(id)) count++;
+      }
+      return { count, power: false };
+    },
+  }));
+  return aggregateGroups(roster, new Map(data.groups.map((g) => [g.id, g])), {
+    start,
+    end: data.end,
+    proxy: true,
+  });
+}
+
+export function weeklyCounts(members: Map<string, Member>, ids: Set<string>) {
+  const counts = new Map<string, number>();
+  for (const id of ids) {
+    const member = members.get(id);
+    if (!member) continue;
+    for (const scope of ["", member.team]) {
+      counts.set(scope, (counts.get(scope) ?? 0) + 1);
+    }
+  }
+  return counts;
+}
 
 function resourceReports(
   resources: Entity[],
@@ -211,6 +282,7 @@ export function report(source: Source) {
   const { end, start, proxy } = source;
   const roles = new Map(source.roles.map((r) => [r.id, r]));
   const teams = new Map(source.teams.map((t) => [t.id, t]));
+  const members = new Map<string, Member>();
   const people = new Map<string, Person>();
   for (const a of source.accounts) {
     if (
@@ -221,6 +293,9 @@ export function report(source: Source) {
     const id = String(a.id);
     const joined = Date.parse(a.createdAt);
     if (!Number.isFinite(joined)) throw new Error("Missing membership date");
+    const team = teams.has(a.team ?? "") ? a.team! : "unassigned";
+    // The separate "this week" count includes new colleagues, too.
+    members.set(id, { team, joined });
     if (joined > end - PERIOD) continue;
     const name =
       [a.firstname, a.lastname].filter(Boolean).join(" ") ||
@@ -231,7 +306,7 @@ export function report(source: Source) {
       id,
       name,
       joined,
-      team: teams.has(a.team ?? "") ? a.team! : "unassigned",
+      team,
       activity: [],
     });
   }
@@ -240,7 +315,7 @@ export function report(source: Source) {
     if (!person) continue;
     const date = Date.parse(day.createdAt);
     if (!Number.isFinite(date)) throw new Error("Missing activity date");
-    if (date >= end || date < end - 11 * WEEK) continue;
+    if (date >= end || date < end - TREND_WEEKS * WEEK) continue;
     const [agent, ...features]: string[] = proxy
       ? [day.label]
       : JSON.parse(day.label);
@@ -252,15 +327,15 @@ export function report(source: Source) {
     });
   }
   const roster = Array.from(people.values()).sort(byName);
-  const all = groupReport({ id: "", name: "" }, roster, source);
-  const grouped = new Map<string, Person[]>();
-  for (const p of roster) {
-    if (!grouped.has(p.team)) grouped.set(p.team, []);
-    grouped.get(p.team)!.push(p);
-  }
-  const groups = Array.from(grouped, ([id, members]) =>
-    groupReport({ id, name: teams.get(id)?.name ?? "" }, members, source),
-  ).sort(byName);
+  const { all, groups } = aggregateGroups(
+    roster.map(({ joined, team, activity }) => ({
+      joined,
+      team,
+      measure: (until) => participation(activity, until),
+    })),
+    teams,
+    source,
+  );
   const users = roster.map((p) => {
     const current = participation(p.activity, end);
     const previous =
@@ -279,6 +354,7 @@ export function report(source: Source) {
   return {
     all,
     groups,
+    members,
     users,
     start,
     end,

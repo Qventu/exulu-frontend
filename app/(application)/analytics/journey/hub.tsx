@@ -6,11 +6,18 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 
-import { DAY, PERIOD, milestones, type GroupReport } from "./adoption";
+import {
+  DAY,
+  PERIOD,
+  milestones,
+  reachedStop,
+  type GroupReport,
+} from "./adoption";
 import { FollowUps } from "./follow-ups";
 import { Overview, Savings, date } from "./overview";
 import { Reports, Review, type Detail, type Dimension } from "./reports";
 import { useAdoption } from "./use-adoption";
+import { useJourneyActivity } from "./use-journey-activity";
 
 import "./journey.css";
 
@@ -41,12 +48,21 @@ export function AnalyticsHub({ section }: { section: Section }) {
   const t = useTranslations("analytics.journey"),
     locale = useLocale();
   const { data, error, end, retry } = useAdoption(section !== "usage");
+  const activity = useJourneyActivity(data, section === "journey");
   const [team, setTeam] = useState("");
   const [selected, setIndex] = useState<number>();
-  const index = selected ?? (data?.start && !data.all.current.full ? 0 : 2);
   const [detail, setDetail] = useState<Detail>();
   const [plan, setPlan] = useState<GroupReport>();
   const group = data?.groups.find((g) => g.id === team) ?? data?.all;
+  const history = section === "journey" ? activity?.history : undefined;
+  const historicalGroup =
+    history?.groups.find((g) => g.id === team) ?? history?.all;
+  // Use historical estimates for the overview only while there are no
+  // completed-week measurements. Drill-downs always use the original report.
+  const estimated = !!historicalGroup && !data?.start;
+  const overview = estimated ? historicalGroup : group;
+  const index =
+    selected ?? (overview ? Math.max(0, reachedStop(overview.current)) : 0);
   const raw = params?.get("group");
   const dimension = raw === "users" || raw === "projects" ? raw : "teams";
   function explore(group: Dimension) {
@@ -92,28 +108,39 @@ export function AnalyticsHub({ section }: { section: Section }) {
           <button onClick={retry}>{t("retry")}</button>
           <Savings />
         </div>
-      ) : !data || !group ? (
+      ) : !data ||
+        !group ||
+        !overview ||
+        (section === "journey" && !data.start && !activity) ? (
         <div className="journey-placeholder" role="status">
           {t("loading")}
         </div>
       ) : (
         <>
-          {(data.proxy ||
-            (!data.all.current.full &&
-              (section !== "journey" || data.start !== null))) && (
-            <div className="coverage">
-              {data.proxy && t("proxy")}{" "}
-              {!data.start
-                ? t("noActivity")
-                : !data.all.current.full
-                  ? t("partial", { date: date(data.start, locale) })
-                  : null}
-            </div>
+          {estimated ? (
+            <div className="coverage">{t("historicalOverview")}</div>
+          ) : (
+            (data.proxy ||
+              (!data.all.current.full &&
+                (section !== "journey" || data.start !== null))) && (
+              <div className="coverage">
+                {data.proxy && t("proxy")}{" "}
+                {!data.start
+                  ? t("noActivity")
+                  : !data.all.current.full
+                    ? t("partial", { date: date(data.start, locale) })
+                    : null}
+              </div>
+            )
           )}
           {section === "journey" ? (
             <Overview
               report={data}
-              group={group}
+              group={overview}
+              teams={estimated ? history!.groups : data.groups}
+              estimated={estimated}
+              historicalGroup={historicalGroup}
+              activity={activity}
               onTeam={setTeam}
               index={index}
               select={setIndex}
@@ -154,6 +181,8 @@ export function AnalyticsHub({ section }: { section: Section }) {
           <details className="methodology">
             <summary>{t("how")}</summary>
             <p>{t("methodRoster")}</p>
+            <p>{t("methodClimber")}</p>
+            {history && <p>{t("methodHistory")}</p>}
             <p>{t(data.proxy ? "proxy" : "methodActivity")}</p>
             {data.start && (
               <p>

@@ -9,6 +9,7 @@ import {
   monday,
   PERIOD,
   report,
+  TREND_WEEKS,
   WEEK,
   type Account,
   type Entity,
@@ -113,7 +114,7 @@ const AGENTS = gql`
 const START = gql`
   query JourneyFirstObservation($name: String!) {
     trackingOne(
-      filters: { name: { eq: $name } }
+      filters: { name: { eq: $name }, type: { eq: AGENT_RUN } }
       sort: { field: "createdAt", direction: ASC }
     ) {
       createdAt
@@ -215,7 +216,7 @@ async function observations(client: Client, end: number, signal: AbortSignal) {
     if (start >= end) continue;
     const days = await pages<Observation>(client, DAYS, signal, {
       name,
-      from: iso(end - 11 * WEEK),
+      from: iso(end - TREND_WEEKS * WEEK),
       until: iso(end),
     });
     return { days, start, proxy: name === "optimization_input_tokens" };

@@ -2,10 +2,10 @@
 
 import { useId, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { useTranslations } from "next-intl";
-import { milestones, type Snapshot } from "./adoption";
+import { milestones, reachedStop, type Snapshot } from "./adoption";
 
 const stops = [
-  { x: 133, y: 246 },
+  { x: 133, y: 246, approach: "C80 256 99 250 133 246" },
   {
     x: 419,
     y: 201,
@@ -25,6 +25,7 @@ const stops = [
       "C802 144 766 124 795 121 S887 120 894 110 C906 91 855 108 909 98 Q995 90 1032 81",
   },
 ];
+const trailStops = [{ x: 55, y: 260 }, ...stops];
 
 function Climber() {
   return (
@@ -111,23 +112,24 @@ export function Mountain({
   const trail = useId();
   const route = useRef<SVGGElement>(null);
   const traveller = useRef<HTMLDivElement>(null);
-  const previous = useRef(index);
+  const stage = reachedStop(current) + 1;
+  const previous = useRef(stage);
   const touch = useRef<{ x: number; y: number } | null>(null);
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
   useLayoutEffect(() => {
     const from = previous.current;
-    previous.current = index;
+    previous.current = stage;
     const figure = traveller.current;
     if (
       !figure?.animate ||
       !route.current ||
-      from === index ||
+      from === stage ||
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
     const paths = Array.from(route.current.querySelectorAll("path")).slice(
-      Math.min(from, index),
-      Math.max(from, index),
+      Math.min(from, stage),
+      Math.max(from, stage),
     );
     const frames = paths.flatMap((path) => {
       const length = path.getTotalLength();
@@ -137,8 +139,8 @@ export function Mountain({
       });
     });
     figure.classList.add("walking");
-    figure.classList.toggle("descending", from > index);
-    const walk = figure.animate(from > index ? frames.reverse() : frames, {
+    figure.classList.toggle("descending", from > stage);
+    const walk = figure.animate(from > stage ? frames.reverse() : frames, {
       duration: 820 + 230 * (paths.length - 1),
       easing: "cubic-bezier(.36,0,.24,1)",
     });
@@ -147,7 +149,7 @@ export function Mountain({
       walk.cancel();
       figure.classList.remove("walking");
     };
-  }, [index]);
+  }, [stage]);
 
   return (
     <div
@@ -172,8 +174,11 @@ export function Mountain({
         <svg className="route" viewBox="0 0 1200 360" aria-hidden="true">
           <defs>
             <g ref={route} id={trail}>
-              {stops.slice(1).map(({ approach }, i) => (
-                <path key={i} d={`M${stops[i].x} ${stops[i].y} ${approach}`} />
+              {stops.map(({ approach }, i) => (
+                <path
+                  key={i}
+                  d={`M${trailStops[i].x} ${trailStops[i].y} ${approach}`}
+                />
               ))}
             </g>
           </defs>
@@ -190,7 +195,11 @@ export function Mountain({
             strokeWidth="4"
           />
         </svg>
-        <div className="traveller" ref={traveller}>
+        <div
+          className="traveller"
+          ref={traveller}
+          style={position(trailStops[stage])}
+        >
           <Climber />
         </div>
         {stops.map((stop, i) => {
@@ -204,6 +213,7 @@ export function Mountain({
               }}
               style={position(stop)}
               aria-pressed={i === index}
+              aria-current={i + 1 === stage ? "step" : undefined}
               aria-controls="chapter"
               tabIndex={i === index ? 0 : -1}
               onClick={() => select(i)}
