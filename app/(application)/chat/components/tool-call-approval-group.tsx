@@ -21,6 +21,7 @@ import type {
 } from "ai";
 import { CheckCircle2, ShieldAlert, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
+import { useContext } from "react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,8 +30,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConnectorsContext, connectorToolForPart } from "@/lib/connectors";
 import { cn } from "@/lib/utils";
 
+import { ConnectorCallInputs, ConnectorToolHeading } from "./connector-tool-details";
 import { summarizeToolGroup } from "./tool-call-group-data";
 
 /** Input previews listed up front before the rest collapse into a count. */
@@ -53,6 +56,8 @@ export const ToolCallApprovalGroup = ({
   onApproveForChat,
 }: ToolCallApprovalGroupProps) => {
   const t = useTranslations("chat");
+  const connectors = useContext(ConnectorsContext);
+  const connectorTool = connectorToolForPart(connectors, toolType);
 
   const web = toolType === "tool-Internet_Search";
   // The page reader asks only for addresses that are new to the conversation:
@@ -118,6 +123,47 @@ export const ToolCallApprovalGroup = ({
   // singular copy at one — "Allow all 1" reads like a bug.
   const pendingCount = summary.pendingApprovalIds.length;
   const isSingle = pendingCount === 1;
+
+  if (connectorTool) {
+    // Every pending call of the run, with its own values: the person answers for all of them at once.
+    const pending = parts.filter((p) => p.state === "approval-requested");
+    const name = connectorTool.connector.name;
+    return (
+      <Card className="mt-3 border-border bg-card">
+        <CardHeader className="pb-3">
+          <div className="flex items-start gap-2">
+            <ShieldAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <div className="min-w-0 space-y-1">
+              <CardTitle className="text-base font-medium">
+                {isSingle ? t("approval.connectorTitle", { connector: name }) : t("approval.connectorGroupTitle", { connector: name, count: pendingCount })}
+              </CardTitle>
+              <p className="text-sm text-muted-foreground">
+                {isSingle ? t("approval.connectorDescription", { connector: name }) : t("approval.connectorGroupDescription", { connector: name })}
+              </p>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <ConnectorToolHeading tool={connectorTool.tool} />
+          <ul className="space-y-2">
+            {pending.map((p, index) => (
+              <li key={p.toolCallId ?? index}>
+                <ConnectorCallInputs input={p.input} />
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button className="h-11 sm:h-9 sm:flex-1" onClick={() => respondToAll(true)}>
+              {isSingle ? t("approval.allowOnce") : t("approval.groupAllowAll", { count: pendingCount })}
+            </Button>
+            <Button variant="outline" className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1" onClick={() => respondToAll(false)}>
+              {isSingle ? t("approval.deny") : t("approval.groupDenyAll")}
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   const visible = summary.inputSummaries
     .filter((value, i): value is string => !!value && (!full || parts[i]?.state === "approval-requested"))

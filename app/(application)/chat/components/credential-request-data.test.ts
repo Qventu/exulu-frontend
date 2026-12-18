@@ -56,6 +56,20 @@ describe("extractOauthRequest", () => {
     expect(extractOauthRequest(part)).toEqual({ authorizationUrl: "https://x/auth" });
   });
 
+  it("extracts it from a typed output that carries a tool list next to it", () => {
+    const part = toolPart({
+      output: {
+        type: "sidekick_connector_tools",
+        connector: { id: "c1", name: "crm", url: "https://mcp.example.com/mcp" },
+        tools: [{ name: "read_deal", description: "d", state: "new", fingerprint: "fp" }],
+        source: "stored",
+        oauth: { authorizationUrl: "https://x/auth" },
+        result: "1 tool",
+      },
+    });
+    expect(extractOauthRequest(part)).toEqual({ authorizationUrl: "https://x/auth" });
+  });
+
   it("returns null when absent", () => {
     expect(extractOauthRequest(toolPart({ output: { result: "[]" } }))).toBeNull();
   });

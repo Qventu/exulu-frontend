@@ -1015,7 +1015,12 @@
         "providerLabel": "Search provider",
         "apiKeyLabel": "API key of the search provider",
         "guide": "Give an agent a task. Add searchable records such as a product catalogue under Knowledge. A skill describes a repeatable procedure and can include reference files. A tool performs an action, such as a web search.",
-        "authorSkills": "Create and edit skills"
+        "authorSkills": "Create and edit skills",
+        "connectors": "Connectors",
+        "connectorsHint": "Remote services this agent can use. Each person signs in with their own account.",
+        "connectorsHelp": "Adding a connector stays with the Sidekick in this version.",
+        "connectorFallback": "Connector",
+        "connectorSwitchAria": "Use connector {name}"
       },
       "unsavedChanges": "Unsaved changes to this agent",
       "sessionOptimization": {
@@ -1721,7 +1726,11 @@
       "noValues": "No values are sent.",
       "lookingUp": "Looking up the address…",
       "lookupFailed": "The address could not be looked up. Check the values below before you allow this.",
-      "refusedLead": "The action was not run."
+      "refusedLead": "The action was not run.",
+      "connectorTitle": "Allow this change in {connector}?",
+      "connectorGroupTitle": "Allow {count} changes in {connector}?",
+      "connectorDescription": "This tool changes data in {connector}. Check the values before you allow it.",
+      "connectorGroupDescription": "These calls change data in {connector}. Check each one before you allow them."
     },
     "attach": {
       "addKnowledge": "Add knowledge",

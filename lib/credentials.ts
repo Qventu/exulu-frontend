@@ -10,6 +10,8 @@ import { request } from "@/lib/api/client";
 
 export interface StoredCredential {
   provider: string;
+  /** What to show for the row: the connector's name for a connector, else the provider key. Older backends omit it. */
+  label?: string;
   authType: "oauth" | "user_credentials";
   createdAt: string;
   updatedAt: string;

@@ -20,6 +20,7 @@ import type {
 } from "ai";
 import { CheckCircle2, ShieldAlert, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
+import { useContext } from "react";
 
 import { isDemoMode } from "@/lib/demo/flag";
 import { toolLabel } from "@/lib/demo/overlays";
@@ -30,8 +31,10 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { ConnectorsContext, connectorToolForPart } from "@/lib/connectors";
 import { cn } from "@/lib/utils";
 
+import { ConnectorCallInputs, ConnectorToolHeading } from "./connector-tool-details";
 import { CreateProjectApprovalSummary } from "./create-project-card";
 import { ChangeDataApproval } from "./integration-approval";
 import { getInputSummary } from "./tool-call-group-data";
@@ -49,6 +52,7 @@ export const ToolCallApproval = ({
   onApproveForChat,
 }: ToolCallApprovalProps) => {
   const t = useTranslations("chat");
+  const connectors = useContext(ConnectorsContext);
 
   const rawToolName =
     (part as { type: string }).type?.replace("tool-", "") || "command";
@@ -65,6 +69,9 @@ export const ToolCallApproval = ({
   // The id persisted for pre-approval — byte-identical to today's behavior
   // (the raw part type, e.g. "tool-bash").
   const toolId = (part as { type: string }).type;
+  // A tool of a connector that changes data (known from the reviewed list; while the list is
+  // missing the generic card below stays): each call is its own decision, so no "allow for this chat".
+  const connectorTool = connectorToolForPart(connectors, toolId);
 
   if (part.state === "approval-responded") {
     const isDenied =
@@ -114,6 +121,38 @@ export const ToolCallApproval = ({
     // backend ignores "allow for this chat" for it): the card says where and
     // with which values, and offers Allow once or Deny.
     const isChangeData = toolId === "tool-run_skill_action";
+
+    if (connectorTool) {
+      return (
+        <Card className="mt-3 border-border bg-card" data-demo-id="chat-tool-approval">
+          <CardHeader className="pb-3">
+            <div className="flex items-start gap-2">
+              <ShieldAlert className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              <div className="min-w-0 space-y-1">
+                <CardTitle className="text-base font-medium">{t("approval.connectorTitle", { connector: connectorTool.connector.name })}</CardTitle>
+                <p className="text-sm text-muted-foreground">{t("approval.connectorDescription", { connector: connectorTool.connector.name })}</p>
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <ConnectorToolHeading tool={connectorTool.tool} />
+            <ConnectorCallInputs input={part.input} />
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <Button className="h-11 sm:h-9 sm:flex-1" onClick={() => addToolApprovalResponse({ id: approvalId, approved: true })}>
+                {t("approval.allowOnce")}
+              </Button>
+              <Button
+                variant="outline"
+                className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1"
+                onClick={() => addToolApprovalResponse({ id: approvalId, approved: false })}
+              >
+                {t("approval.deny")}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      );
+    }
 
     return (
       <Card className="mt-3 border-border bg-card" data-demo-id="chat-tool-approval">

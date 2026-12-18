@@ -9,13 +9,15 @@
  * dozen tools no longer renders eighty cards.
  */
 
-import { BookOpen, Layers, Network, Plus, X } from "@/components/icons";
+import { BookOpen, Layers, Link2, Network, Plus, X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Switch } from "@/components/ui/switch";
+import { connectorLabel, useConnectors } from "@/lib/connectors";
 import type { AgentTool } from "@/types/models/agent";
 import type { ExuluTool } from "@/types/models/tool";
 
@@ -28,12 +30,27 @@ import { KbEditingConfigPanel } from "../components/kb-editing/kb-editing-config
 import { ToolConfigurationElement, type ToolConfigEntry } from "../components/tool-config-fields";
 import type { EditorSectionProps } from "./types";
 
+/** The agent.tools row type of a connector; the row's id is the connector's id. */
+const CONNECTOR_ROW_TYPE = "connector";
+
 type SkillRef = { id: string; name: string; description?: string };
 
 export function ToolsSection({ editor, refs }: EditorSectionProps) {
   const t = useTranslations("agents");
   const [sheetOpen, setSheetOpen] = React.useState<boolean | string>(false);
   const [picker, setPicker] = React.useState<PickerKind | null>(null);
+
+  // The connectors switched on for this agent. Switching one off removes its row from the staged tools (saved
+  // with the rest); the row stays listed, off, until the screen is left, so it can be switched back on as it was.
+  const isConnectorRow = (tool: AgentTool) => tool.type === CONNECTOR_ROW_TYPE;
+  const [knownConnectors, setKnownConnectors] = React.useState<AgentTool[]>(() => editor.tools.filter(isConnectorRow));
+  React.useEffect(() => {
+    const fresh = editor.tools.filter((tool) => isConnectorRow(tool) && !knownConnectors.some((k) => k.id === tool.id));
+    if (fresh.length > 0) setKnownConnectors([...knownConnectors, ...fresh]);
+  }, [editor.tools, knownConnectors]);
+  const connectorList = useConnectors(knownConnectors.length > 0);
+  const setConnectorOn = (row: AgentTool, on: boolean) =>
+    editor.setTools(on ? [...editor.tools, row] : editor.tools.filter((tool) => !(isConnectorRow(tool) && tool.id === row.id)));
 
   // The catalogue, split the way the groups are. The agentic search tool has
   // its own switch in the Knowledge section and never appears here.
@@ -55,7 +72,7 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
   // instance keep a minimal card so they can still be removed.
   const enabledAgents = agentCatalogue.filter((t) => enabledIds.has(t.id));
   const enabledTools = toolCatalogue.filter((t) => enabledIds.has(t.id));
-  const orphanTools = editor.tools.filter((et) => !byId.has(et.id) && et.id !== "agentic_context_search");
+  const orphanTools = editor.tools.filter((et) => !byId.has(et.id) && et.id !== "agentic_context_search" && !isConnectorRow(et));
   const enabledSkills: SkillRef[] = editor.skills.map((s) => refs.skills.find((r) => r.id === s.id) ?? s);
 
   const addTools = (tools: ExuluTool[]) => {
@@ -168,6 +185,37 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
               </ul>
             )}
           </div>
+
+          {/* Connectors: only when the agent has any. Adding one stays with the Sidekick. */}
+          {knownConnectors.length > 0 && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2 border-b pb-2">
+                <div className="rounded-md bg-muted p-1.5">
+                  <Link2 className="size-4 text-muted-foreground" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-medium">{t("editor.tools.connectors")}</h3>
+                  <p className="text-xs text-muted-foreground">{t("editor.tools.connectorsHint")}</p>
+                </div>
+              </div>
+              <ul className="divide-y rounded-lg border">
+                {knownConnectors.map((row) => {
+                  const name = connectorLabel(connectorList ?? [], row.id, t("editor.tools.connectorFallback"));
+                  const on = editor.tools.some((tool) => isConnectorRow(tool) && tool.id === row.id);
+                  return (
+                    <li key={row.id} className="flex items-center gap-3 px-4 py-3">
+                      <div className="rounded-md bg-muted p-2">
+                        <Link2 aria-hidden="true" className="size-4 text-muted-foreground" />
+                      </div>
+                      <p className="min-w-0 flex-1 truncate font-medium">{name}</p>
+                      <Switch checked={on} onCheckedChange={(next) => setConnectorOn(row, next)} aria-label={t("editor.tools.connectorSwitchAria", { name })} />
+                    </li>
+                  );
+                })}
+              </ul>
+              <p className="text-xs text-muted-foreground">{t("editor.tools.connectorsHelp")}</p>
+            </div>
+          )}
 
           {/* Tools */}
           <div className="space-y-3">

@@ -24,6 +24,8 @@ import {
   type StoredCredential,
 } from "@/lib/credentials";
 
+const labelOf = (credential: StoredCredential): string => credential.label || credential.provider;
+
 export function ConnectionsSection() {
   const t = useTranslations("settings");
   const { data, loading, error, refetch } = useStoredCredentials();
@@ -78,7 +80,7 @@ export function ConnectionsSection() {
                 className="flex items-center justify-between gap-3 py-3"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-medium">{credential.provider}</p>
+                  <p className="truncate text-sm font-medium">{labelOf(credential)}</p>
                   <p className="text-xs text-muted-foreground">
                     {t("connections.connectedOn", {
                       date: new Date(credential.updatedAt).toLocaleDateString(),
@@ -104,10 +106,10 @@ export function ConnectionsSection() {
           if (!open) setRevokeTarget(null);
         }}
         title={t("connections.revokeConfirmTitle", {
-          provider: revokeTarget?.provider ?? "",
+          provider: revokeTarget ? labelOf(revokeTarget) : "",
         })}
         description={t("connections.revokeConfirmDescription", {
-          provider: revokeTarget?.provider ?? "",
+          provider: revokeTarget ? labelOf(revokeTarget) : "",
         })}
         confirmLabel={t("connections.revokeConfirmAction")}
         onConfirm={confirmRevoke}
