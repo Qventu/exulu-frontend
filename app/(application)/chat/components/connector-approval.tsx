@@ -10,11 +10,10 @@
  *       the hosts the card showed (the server approves nothing it did not ask
  *       for, so none is added, dropped or re-cased here).
  *   sidekick_connector_review   one compact row per tool with a Reads / Changes
- *       data / Off choice. The call carries only names and fingerprints, so the
- *       definitions come from the tool list shown earlier in the chat
- *       (ConnectorToolsContext); a tool whose shown definition cannot be found
- *       is listed but never decided. Save sends the choice and the fingerprint
- *       of the definition shown for each decided tool.
+ *       data / Off choice. The call names the connector only: the card loads
+ *       the stored tool list from the server itself (a large server's
+ *       definitions do not fit into a tool result). Save sends the choice and
+ *       the fingerprint of the definition shown for each tool.
  *   sidekick_connector_remove   removes the connector for everyone.
  *
  * A person who may not approve never gets a card: the backend asks only a
@@ -33,21 +32,23 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { loadConnectorReviewList } from "@/lib/connectors";
 import { revealHidden } from "@/lib/skills/review-display";
 import { cn } from "@/lib/utils";
 
 import {
   CONNECTOR_CHOICES,
-  ConnectorToolsContext,
   connectorCardKind,
   connectorInput,
   isConnectorAppResultPart,
   proposeHosts,
   readConnectorOutput,
+  parseReviewList,
   reviewRows,
   type ConnectorCardKind,
   type ConnectorCardOutput,
   type ConnectorChoice,
+  type ConnectorReviewList,
   type ReviewRow,
 } from "./connector-card-data";
 import { ResultBox, StatusLine } from "./sidekick-card-parts";
@@ -230,20 +231,19 @@ function ToolRow({ row, choice, onChoose }: { row: ReviewRow; choice: ConnectorC
   const descId = `${uid}-description`;
   const [open, setOpen] = React.useState(false);
   const shown = row.shown;
-  const description = shown?.description.trim() ?? "";
+  const description = shown.description.trim();
   const long = description.length > LONG_DESCRIPTION || description.includes("\n");
-  const inputs = shown?.inputs ?? [];
+  const inputs = shown.inputs;
   // The inputs are shown in the expanded row, so a row with inputs can always be expanded.
-  const expandable = long || inputs.length > 0 || shown?.inputsTruncated === true;
+  const expandable = long || inputs.length > 0 || shown.inputsTruncated === true;
   return (
     <li className="space-y-1.5 px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <code className="break-all text-xs font-medium">{revealHidden(row.name)}</code>
-        {shown?.state === "new" && <Badge variant="info">{t("isNew")}</Badge>}
-        {shown?.state === "changed" && <Badge variant="warning">{t("isChanged")}</Badge>}
+        {shown.state === "new" && <Badge variant="info">{t("isNew")}</Badge>}
+        {shown.state === "changed" && <Badge variant="warning">{t("isChanged")}</Badge>}
       </div>
-      {shown ? (
-        <>
+      <>
           <p id={descId} className={cn("whitespace-pre-wrap break-words text-xs text-muted-foreground", long && !open && "line-clamp-2")}>
             {description ? revealHidden(description) : t("noDescription")}
           </p>
@@ -293,32 +293,54 @@ function ToolRow({ row, choice, onChoose }: { row: ReviewRow; choice: ConnectorC
               </div>
             ))}
           </RadioGroup>
-        </>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t("unavailable")}</p>
-      )}
+      </>
     </li>
   );
+}
+
+type ReviewLoad = { status: "loading" } | { status: "failed" } | { status: "ready"; list: ConnectorReviewList };
+
+/** The stored tool list of `connector`, loaded when the card appears; `retry` loads it again. */
+function useReviewList(connector: string): { load: ReviewLoad; retry: () => void } {
+  const [attempt, setAttempt] = React.useState(0);
+  const [load, setLoad] = React.useState<ReviewLoad>({ status: "loading" });
+  React.useEffect(() => {
+    let current = true;
+    setLoad({ status: "loading" });
+    loadConnectorReviewList(connector)
+      .then((json) => {
+        if (!current) return;
+        const list = parseReviewList(json);
+        setLoad(list ? { status: "ready", list } : { status: "failed" });
+      })
+      .catch(() => {
+        if (current) setLoad({ status: "failed" });
+      });
+    return () => {
+      current = false;
+    };
+  }, [connector, attempt]);
+  return { load, retry: () => setAttempt((n) => n + 1) };
 }
 
 function ReviewCard({ input, approvalId, respond }: { input: Record<string, unknown>; approvalId: string | undefined; respond: Respond }) {
   const t = useTranslations("sidekick.connector.review");
   const tName = useTranslations("sidekick.connector.propose");
   const tChat = useTranslations("chat");
-  const snapshots = React.useContext(ConnectorToolsContext);
-  const rows = React.useMemo(() => reviewRows(input, snapshots), [input, snapshots]);
+  const connector = asText(input.connector);
+  const { load, retry } = useReviewList(connector);
+  const list = load.status === "ready" ? load.list : null;
+  const rows = React.useMemo(() => reviewRows(list), [list]);
   // A Map: a provider's tool may be named "constructor" or "__proto__".
   const [chosen, setChosen] = React.useState<ReadonlyMap<string, ConnectorChoice>>(() => new Map());
   const format = useFormatter();
-  const list = snapshots.get(asText(input.connector).toLowerCase());
-  const storedAt = list?.source === "stored" && list.storedAt ? new Date(list.storedAt) : null;
-  const decided = rows.filter((r) => r.shown);
-  const connector = asText(input.connector);
+  const storedAt = list && !list.own && list.storedAt ? new Date(list.storedAt) : null;
+  const decided = rows;
   const choiceOf = (r: ReviewRow) => chosen.get(r.name) ?? r.initial;
 
   return (
     <CardShell title={t("title")}>
-      {list?.source === "stored" && (
+      {list && !list.own && rows.length > 0 && (
         <p role="note" className="rounded-md border border-warning/40 bg-warning/5 px-3 py-2 text-sm">
           {storedAt && !Number.isNaN(storedAt.getTime())
             ? t("storedOn", { date: format.dateTime(storedAt, { dateStyle: "medium" }) })
@@ -328,10 +350,24 @@ function ReviewCard({ input, approvalId, respond }: { input: Record<string, unkn
       <p className="text-sm text-muted-foreground">{t("explain")}</p>
       <dl>
         <Fact label={tName("name")}>
-          {revealHidden(connector)} <span className="font-normal text-muted-foreground">({t("count", { count: rows.length })})</span>
+          {revealHidden(connector)}
+          {list && <span className="font-normal text-muted-foreground"> ({t("count", { count: rows.length })})</span>}
         </Fact>
       </dl>
-      {decided.length === 0 && (
+      {load.status === "loading" && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {t("loading")}
+        </p>
+      )}
+      {load.status === "failed" && (
+        <div role="alert" className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border border-destructive/40 px-3 py-2 text-sm">
+          <span>{t("loadFailed")}</span>
+          <Button variant="outline" size="sm" onClick={retry}>
+            {t("retry")}
+          </Button>
+        </div>
+      )}
+      {list && rows.length === 0 && (
         <p role="alert" className="rounded-md border border-destructive/40 px-3 py-2 text-sm">
           {t("none")}
         </p>
@@ -442,12 +478,12 @@ function ConnectorResult({ output, callName }: { output: ConnectorCardOutput; ca
     case "sidekick_error":
       return <ResultBox tone="error" lead={t("op.errorLead")} text={output.result} />;
     case "sidekick_changed_meanwhile":
-      return <Done icon="info" lead={tc("result.changedMeanwhile")} text={output.result} />;
+      return <Done icon="info" lead={tc("result.changedMeanwhile")} />;
     case "sidekick_connector_remove":
-      return <Done lead={tc("result.removed", { name: output.name || callName })} text={output.result} />;
+      return <Done lead={tc("result.removed", { name: output.name || callName })} />;
     case "sidekick_connector_propose":
       return (
-        <Done icon={output.state === "unknown" ? "info" : "done"} lead={tc(PROPOSE_LEAD[output.state], { name: output.name || callName })} text={output.result}>
+        <Done icon={output.state === "unknown" ? "info" : "done"} lead={tc(PROPOSE_LEAD[output.state], { name: output.name || callName })}>
           <ResultFacts
             facts={[
               [tc("result.signInHost"), output.signInHost],
@@ -460,14 +496,14 @@ function ConnectorResult({ output, callName }: { output: ConnectorCardOutput; ca
       );
     case "sidekick_connector_app":
       return (
-        <Done lead={tc("result.appSaved", { name: output.name || callName })} text={output.result}>
+        <Done lead={tc("result.appSaved", { name: output.name || callName })}>
           <ResultFacts facts={[[tc("result.redirectAddress"), output.redirectAddress]]} />
           <StillToDo waits={output.waitsFor} />
         </Done>
       );
     case "sidekick_connector_review":
       return (
-        <Done lead={tc("result.reviewed", { count: output.pinned.length, name: output.name })} text={output.result}>
+        <Done lead={tc("result.reviewed", { count: output.pinned.length, name: output.name })}>
           {output.pinned.length > 0 && (
             <ul className="space-y-0.5 text-xs">
               {output.pinned.map((p) => (
@@ -499,14 +535,17 @@ function StillToDo({ waits }: { waits: string[] }) {
   );
 }
 
-function Done({ lead, text, icon = "done", children }: { lead: string; text: string; icon?: "done" | "info"; children?: React.ReactNode }) {
+/**
+ * A finished step: the lead in the person's language, then the facts. The tool's own `result` sentence is
+ * written for the model, in English, so it is not shown here (it stood under a German lead on a German screen).
+ */
+function Done({ lead, icon = "done", children }: { lead: string; icon?: "done" | "info"; children?: React.ReactNode }) {
   const Icon = icon === "done" ? CheckCircle2 : Info;
   return (
     <div className="my-2 flex items-start gap-3 rounded-lg border border-border bg-card p-4">
       <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", icon === "done" ? "text-success" : "text-muted-foreground")} />
       <div className="min-w-0 space-y-1.5">
         <p className="text-sm font-medium">{lead}</p>
-        {text && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{text}</p>}
         {children}
       </div>
     </div>

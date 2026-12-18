@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   can,
+  hasInference,
   hasRight,
   isElevated,
   isExternalUser,
@@ -181,5 +182,35 @@ describe("isExternalUser", () => {
   it("tolerates a missing or null role", () => {
     expect(isExternalUser({})).toBe(false);
     expect(isExternalUser({ role: null, type: null })).toBe(false);
+  });
+});
+
+describe("inference right", () => {
+  it("hasInference: super admin, or role.inference === true only", () => {
+    expect(hasInference({ super_admin: true, role: null })).toBe(true);
+    expect(
+      hasInference({
+        super_admin: false,
+        role: { id: "r", name: "n", inference: true },
+      }),
+    ).toBe(true);
+    for (const v of [null, undefined, false])
+      expect(
+        hasInference({
+          super_admin: false,
+          role: { id: "r", name: "n", inference: v },
+        }),
+      ).toBe(false);
+    expect(hasInference({ super_admin: false, role: null })).toBe(false);
+  });
+
+  it("inference alone does not make an account elevated", () => {
+    expect(
+      isElevated({
+        super_admin: false,
+        role: { id: "r", name: "n", inference: true },
+      }),
+    ).toBe(false);
+    expect(RIGHT_AREAS).not.toContain("inference");
   });
 });

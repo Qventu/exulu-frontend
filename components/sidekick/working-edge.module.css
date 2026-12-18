@@ -1,8 +1,12 @@
 /*
- * The Sidekick's working edge: while a turn runs, a slow glow travels around
- * the panel's inner edge (a conic gradient masked to a thin ring) over a soft
- * inner shadow that breathes. Pure CSS: React only adds or removes the edge on
- * a status change, never per frame.
+ * The Sidekick's working edge: while a turn runs, a glow travels around the
+ * edge of the whole panel. Three layers, all CSS:
+ *   - the ring: a conic gradient masked to a thin line, with a bright arc and
+ *     a smaller spark opposite it, travelling clockwise;
+ *   - the bloom: the same gradient, wider and blurred, so the arc throws light
+ *     into the panel as it passes;
+ *   - a soft inner shadow that breathes.
+ * React only adds or removes the edge on a status change, never per frame.
  *
  * Brand colours only: petrol and teal, amber as the second colour. Fixed
  * values rather than theme tokens on purpose: the theme's --primary and
@@ -17,13 +21,34 @@
   initial-value: 0deg;
 }
 
-.root {
+/* On the edge too: it is drawn on the panel element, outside .root. */
+.root,
+.edge {
   --edge-petrol: hsl(190 72% 24%);
   --edge-teal: hsl(173 80% 40%);
   --edge-amber: hsl(38 92% 50%);
   --edge-glow: hsl(173 80% 40% / 0.2);
   --edge-width: 2px;
+  --edge-bloom: 0.55;
+  --edge-ring: conic-gradient(
+    from var(--edge-angle),
+    transparent 0%,
+    var(--edge-petrol) 8%,
+    var(--edge-teal) 20%,
+    var(--edge-amber) 27%,
+    var(--edge-teal) 34%,
+    var(--edge-petrol) 44%,
+    transparent 54%,
+    transparent 66%,
+    var(--edge-teal) 74%,
+    var(--edge-amber) 77%,
+    var(--edge-teal) 80%,
+    transparent 88%,
+    transparent 100%
+  );
+}
 
+.root {
   position: relative;
   display: flex;
   height: 100%;
@@ -31,11 +56,13 @@
   width: 100%;
 }
 
-:global(.dark) .root {
+:global(.dark) .root,
+:global(.dark) .edge {
   --edge-petrol: hsl(188 60% 36%);
   --edge-teal: hsl(172 66% 50%);
   --edge-amber: hsl(40 95% 58%);
-  --edge-glow: hsl(172 66% 50% / 0.18);
+  --edge-glow: hsl(172 66% 50% / 0.22);
+  --edge-bloom: 0.8;
 }
 
 /* Over the content, outside the layout, never in the way of a click. */
@@ -48,24 +75,14 @@
   animation: edge-in 600ms ease-out both;
 }
 
-/* The ring: a conic gradient whose bright arc travels around the edge. */
+/* The ring: a thin line around the panel whose bright arc and spark travel around it. */
 .edge::before {
   content: "";
   position: absolute;
   inset: 0;
   padding: var(--edge-width);
   border-radius: inherit;
-  background: conic-gradient(
-    from var(--edge-angle),
-    transparent 0%,
-    var(--edge-petrol) 12%,
-    var(--edge-teal) 26%,
-    var(--edge-amber) 34%,
-    var(--edge-teal) 42%,
-    var(--edge-petrol) 56%,
-    transparent 70%,
-    transparent 100%
-  );
+  background: var(--edge-ring);
   -webkit-mask:
     linear-gradient(#000 0 0) content-box,
     linear-gradient(#000 0 0);
@@ -73,7 +90,26 @@
   mask:
     linear-gradient(#000 0 0) content-box exclude,
     linear-gradient(#000 0 0);
-  animation: edge-travel 7s linear infinite;
+  animation: edge-travel 6s linear infinite;
+}
+
+/* The bloom: the same travelling gradient, wider and blurred, so the arc lights the panel's edge from inside. */
+.bloom {
+  position: absolute;
+  inset: 0;
+  padding: 10px;
+  border-radius: inherit;
+  background: var(--edge-ring);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  filter: blur(14px);
+  opacity: var(--edge-bloom);
+  animation: edge-travel 6s linear infinite;
 }
 
 /* The soft inner shadow under it. Only its opacity moves. */
@@ -84,7 +120,7 @@
   border-radius: inherit;
   box-shadow:
     inset 0 0 0 1px var(--edge-glow),
-    inset 0 0 24px 0 var(--edge-glow);
+    inset 0 0 36px 0 var(--edge-glow);
   animation: edge-breathe 3.5s ease-in-out infinite alternate;
 }
 
@@ -146,8 +182,13 @@
 @media (prefers-reduced-motion: reduce) {
   .edge,
   .edge::before,
-  .edge::after {
+  .edge::after,
+  .bloom {
     animation: none;
+  }
+
+  .bloom {
+    display: none;
   }
 
   /* A static thin teal outline instead of the travelling glow. */

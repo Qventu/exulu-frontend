@@ -29,7 +29,7 @@ import { useQuery } from "@apollo/client";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { AgentModelSelector } from "@/app/(application)/agents/components/agent-model-selector";
+import { AgentModelSelector } from "@/components/widgets/agent-model-selector";
 import { GET_AGENT_LITELLM_CATALOG } from "@/app/(application)/agents/queries";
 import { CHAT_COLUMN } from "@/app/(application)/chat/components/chat-shell";
 import type { ChatSessionController } from "@/app/(application)/chat/hooks";

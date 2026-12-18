@@ -9,7 +9,7 @@
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
-import { AgentModelSelector } from "@/app/(application)/agents/components/agent-model-selector";
+import { AgentModelSelector } from "@/components/widgets/agent-model-selector";
 import type { MeasureValues } from "@/app/(application)/session-optimization/types";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";

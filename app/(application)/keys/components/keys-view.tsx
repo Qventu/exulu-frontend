@@ -48,7 +48,7 @@ import {
 } from "../hooks";
 import { KeyCreateDialog } from "./key-create-dialog";
 import { KeyDetailPanel } from "./key-detail-panel";
-import { ScopeBadge } from "./scope-badge";
+import { NoRoleMarker, ScopeBadge } from "./scope-badge";
 
 export function KeysView() {
   const t = useTranslations("keys");
@@ -120,7 +120,12 @@ export function KeysView() {
       {
         id: "scope",
         header: t("columns.scope"),
-        cell: ({ row }) => <ScopeBadge apiKey={row.original} />,
+        cell: ({ row }) => (
+          <span className="flex items-center gap-2">
+            <ScopeBadge apiKey={row.original} />
+            <NoRoleMarker apiKey={row.original} />
+          </span>
+        ),
       },
       {
         id: "team",
@@ -271,7 +276,10 @@ export function KeysView() {
                     <span className="min-w-0 truncate font-medium">
                       {keyDisplayName(row)}
                     </span>
-                    <ScopeBadge apiKey={row} />
+                    <span className="flex shrink-0 items-center gap-2">
+                      <ScopeBadge apiKey={row} />
+                      <NoRoleMarker apiKey={row} />
+                    </span>
                   </div>
                   <p className="text-xs text-muted-foreground">
                     {t("columns.lastUsed")}{" "}

@@ -33,6 +33,7 @@ export function KeysRoleSelector(props: KeysRoleSelectorProps) {
         workflows: t("roles.areaWorkflows"),
         variables: t("roles.areaVariables"),
         users: t("roles.areaUsers"),
+        inference: t("roles.areaInference"),
         readWrite: t("roles.readWrite"),
         read: t("roles.read"),
         none: t("roles.noPermissions"),

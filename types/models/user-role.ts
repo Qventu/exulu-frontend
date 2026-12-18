@@ -14,6 +14,8 @@ export type UserRole = {
   api?: "read" | "write" | null;
   evals?: "read" | "write" | null;
   budget_management?: "read" | "write" | null;
+  /** Model-gateway right: only `true` allows; null/false deny. Not a RightArea. */
+  inference?: boolean | null;
   createdAt?: string;
   updatedAt?: string;
 };

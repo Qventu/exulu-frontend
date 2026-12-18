@@ -198,7 +198,8 @@
         "users": "Benutzer",
         "api": "API",
         "evals": "Evals",
-        "budgets": "Budgets"
+        "budgets": "Budgets",
+        "inference": "Inference"
       },
       "permissionAreaDescriptions": {
         "agents": "KI-Agenten und ihre Konfigurationen.",
@@ -208,13 +209,15 @@
         "users": "Benutzerverwaltung und Rollen.",
         "api": "API-Zugriff und -Verwaltung.",
         "evals": "Evaluations-Sets, Testfälle und Eval-Läufe.",
-        "budgets": "Ausgabebudgets für Benutzer, Rollen, Teams, Projekte und Agenten."
+        "budgets": "Ausgabebudgets für Benutzer, Rollen, Teams, Projekte und Agenten.",
+        "inference": "Modelle direkt über das Model-Gateway aufrufen (IDE- und Skript-Integrationen)."
       },
       "matrix": {
         "none": "Keine",
         "read": "Lesen",
         "write": "Schreiben",
         "infoLabel": "Über diesen Bereich",
+        "inferenceSwitch": "Inference erlauben",
         "agentsEffect": {
           "none": "Diese Rolle gewährt keinen Agentenzugriff. Prüfen Sie vor der Änderung den tatsächlichen Zugriff des Nutzers.",
           "read": "Freigegebene Agenten nutzen und ansehen. Prüfen Sie Freigaben, Tools und Wissen separat. Für Memory gelten die Einstellungen des Agenten.",
@@ -1023,10 +1026,10 @@
         "guide": "Geben Sie dem Agenten eine Aufgabe. Unter Wissen hinterlegen Sie durchsuchbare Daten wie einen Produktkatalog. Ein Skill beschreibt einen wiederholbaren Ablauf und kann Referenzdateien enthalten. Ein Tool führt eine Aktion aus, etwa eine Websuche.",
         "authorSkills": "Skills erstellen und bearbeiten",
         "connectors": "Konnektoren",
-        "connectorsHint": "Externe Dienste, die dieser Agent nutzen kann. Jede Person meldet sich mit dem eigenen Konto an.",
-        "connectorsHelp": "Das Hinzufügen eines Konnektors übernimmt in dieser Version der Sidekick.",
         "connectorFallback": "Konnektor",
-        "connectorSwitchAria": "Konnektor {name} verwenden"
+        "connectorPickerHint": "Konnektor: Jede Person meldet sich mit ihrem eigenen Konto an. {count, plural, one {# geprüftes Tool} other {# geprüfte Tools}}.",
+        "connectorRowHint": "{count, plural, =0 {Derzeit ist keines seiner Tools verfügbar.} one {# geprüftes Tool. Jede Person meldet sich mit ihrem eigenen Konto an.} other {# geprüfte Tools. Jede Person meldet sich mit ihrem eigenen Konto an.}}",
+        "connectorUnknown": "Dieser Konnektor ist nicht mehr vorhanden. Sie können ihn entfernen."
       },
       "unsavedChanges": "Ungespeicherte Änderungen an diesem Agenten",
       "sessionOptimization": {
@@ -3283,7 +3286,6 @@
     }
   },
   "keys": {
-    "adminRoleNotice": "Admin-Schlüssel agieren derzeit als Super-Admin – die ausgewählte Rolle schränkt sie noch nicht ein.",
     "attribution": {
       "teamLabel": "Team",
       "projectLabel": "Projekt",
@@ -3292,7 +3294,8 @@
       "teamSearchPlaceholder": "Teams suchen…",
       "projectSearchPlaceholder": "Projekte suchen…",
       "teamEmpty": "Keine Teams gefunden.",
-      "projectEmpty": "Keine Projekte gefunden."
+      "projectEmpty": "Keine Projekte gefunden.",
+      "projectHelp": "Dient der Kostenzuordnung. Der Schlüssel erreicht ein Projekt nur, wenn es mit dem Team oder der Rolle des Schlüssels geteilt ist."
     },
     "columns": {
       "created": "Erstellt",
@@ -3318,15 +3321,14 @@
       "revealTitle": "Ihr neuer API-Schlüssel",
       "roleIgnoredForAgents": "Die Rolle wird bei Agenten-Schlüsseln ignoriert.",
       "roleLabel": "Rolle",
+      "roleRequired": "Wählen Sie eine Rolle für diesen Schlüssel aus.",
       "roleLockedHint": "Von Ihnen ausgestellte Schlüssel nutzen Ihre eigene Rolle.",
       "rolePlaceholder": "Rolle auswählen…",
-      "scopeAdminDescription": "Voller Zugriff. Agiert derzeit als Super-Admin, unabhängig von der ausgewählten Rolle.",
-      "scopeAdminTitle": "Admin",
-      "scopeAgentsDescription": "Nur-Lese-Zugriff auf die Agenten der Positivliste.",
-      "scopeAgentsTitle": "Agenten",
+      "scopeAdminDescription": "Zugriff auf die Platform-API und, sofern die Rolle es erlaubt, das Modell-Gateway. Durch eine Rolle begrenzt.",
+      "scopeAdminTitle": "Platform",
+      "scopeAgentsDescription": "Führt die Agenten der Positivliste aus. Keine Platform-API, kein direkter Modellzugriff.",
+      "scopeAgentsTitle": "Agents",
       "scopeLabel": "Geltungsbereich",
-      "scopeRoleDescription": "Handelt mit den Rechten der ausgewählten Rolle. Nie als Super-Admin.",
-      "scopeRoleTitle": "Rolle",
       "submit": "Schlüssel erstellen",
       "title": "API-Schlüssel erstellen"
     },
@@ -3341,7 +3343,7 @@
       "budgetEdit": "Budget bearbeiten",
       "budgetLoadFailed": "Das Budget dieses Schlüssels konnte nicht geladen werden.",
       "activity": "Aktivität",
-      "adminScopeNote": "Dieser Schlüssel hat vollen Zugriff – er agiert derzeit als Super-Admin.",
+      "noRoleNote": "Keine Rolle: Dieser Schlüssel hat keine Rechte, bis Sie ihm eine Rolle zuweisen.",
       "attribution": "Zuordnung",
       "attributionCaption": "Optional. Mit diesem Schlüssel ausgeführte Anfragen werden dem gewählten Team und/oder Projekt für die Kostenverfolgung zugeordnet.",
       "attributionUpdateFailed": "Zuordnung konnte nicht aktualisiert werden",
@@ -3381,6 +3383,7 @@
       "areaAgents": "Agenten",
       "areaUsers": "Benutzer",
       "areaVariables": "Variablen",
+      "areaInference": "Inference",
       "areaWorkflows": "Routinen",
       "empty": "Keine Rollen gefunden.",
       "loading": "Rollen werden geladen…",
@@ -3389,9 +3392,8 @@
       "readWrite": "Lesen/Schreiben",
       "searchPlaceholder": "Rollen suchen…"
     },
-    "scopeAdmin": "Admin",
-    "scopeAgents": "Agenten ({count})",
-    "scopeRole": "Rolle",
+    "scopeAdmin": "Platform",
+    "scopeAgents": "Agents ({count})",
     "searchEmptyDescription": "Keine Schlüssel entsprechen Ihrer Suche. Versuchen Sie einen anderen Namen.",
     "searchEmptyTitle": "Keine passenden Schlüssel",
     "searchPlaceholder": "Schlüssel suchen…",
@@ -4873,6 +4875,7 @@
     "detail": {
       "actions": "Projektaktionen",
       "backToProjects": "Zurück zu Projekten",
+      "configNeedsInference": "Ihre Rolle hat nicht das Recht „Inference“, deshalb würden diese Konfigurationen nicht funktionieren. Bitten Sie einen Admin, es zu aktivieren.",
       "copyId": "Projekt-ID kopieren",
       "deleteProject": "Projekt löschen...",
       "downloadClaudeCodeConfig": "Claude Code-Konfiguration herunterladen",
@@ -7330,8 +7333,10 @@
         "showMore": "Mehr anzeigen",
         "showLess": "Weniger anzeigen",
         "noDescription": "Keine Beschreibung",
-        "unavailable": "Die Beschreibung dieses Tools ist in diesem Chat nicht mehr vorhanden, daher wird es nicht geändert.",
-        "none": "Keines dieser Tools kann angezeigt werden. Bitten Sie den Sidekick, sie erneut aufzulisten.",
+        "none": "Für diesen Konnektor ist noch keine Tool-Liste gespeichert. Bitten Sie den Sidekick, die Tools zuerst aufzulisten.",
+        "loading": "Die Tools werden geladen…",
+        "loadFailed": "Die Tools konnten nicht geladen werden.",
+        "retry": "Erneut versuchen",
         "save": "Prüfung speichern",
         "descriptionTruncated": "Diese Beschreibung ist länger, als hier angezeigt.",
         "stored": "Diese Liste wurde von einer anderen Person gespeichert und ist möglicherweise veraltet.",

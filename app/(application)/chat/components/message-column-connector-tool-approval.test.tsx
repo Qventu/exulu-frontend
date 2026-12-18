@@ -187,7 +187,7 @@ describe("the tool list with a Connect address next to it", () => {
     type: "tool-sidekick_connector_review",
     toolCallId: "t10",
     state: "approval-requested",
-    input: { connector: "crm", fingerprints: { read_deal: "fp1" } },
+    input: { connector: "crm" },
     approval: { id: "ap-r" },
   };
 
@@ -196,10 +196,16 @@ describe("the tool list with a Connect address next to it", () => {
     expect(screen.getByRole("button", { name: "Connect" })).toBeTruthy();
   });
 
-  it("still lets the review card read the tool list from that output", () => {
+  it("the review card next to it loads its tool list from the server, not from that output", async () => {
+    mocks.request.mockImplementation(async (path: string) =>
+      path.startsWith("/connectors/review-list")
+        ? { ok: true, own: true, storedAt: null, tools: [{ name: "read_deal", description: "From the server", readOnlyHint: true, state: "new", fingerprint: "fp1", setting: null, inputs: [] }] }
+        : { ok: true, connectors: [] },
+    );
     render(column([withOauth, review]));
-    expect(screen.getByText("read_deal")).toBeTruthy();
-    expect(screen.getByText("Reads a deal")).toBeTruthy();
+    expect(await screen.findByText("From the server")).toBeTruthy();
+    expect(mocks.request).toHaveBeenCalledWith("/connectors/review-list?connector=crm", "GET");
+    expect(screen.queryByText("Reads a deal")).toBeNull();
   });
 });
 

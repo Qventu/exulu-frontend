@@ -128,7 +128,7 @@ export const GET_KEY_ROLES = gql`
   }
 `;
 
-/** Copy of CREATE_API_USER — identical mutation root, input fields and variables. */
+/** Creates an API key through usersCreateOne. No `super_admin` variable: no key is one. */
 export const CREATE_API_KEY = gql`
   mutation CreateApiKeyUser(
     $firstname: String
@@ -136,7 +136,6 @@ export const CREATE_API_KEY = gql`
     $apikey: String
     $email: String
     $role: String
-    $super_admin: Boolean
     $scope_mode: String
     $agent_ids: JSON
     $team: String
@@ -149,7 +148,6 @@ export const CREATE_API_KEY = gql`
         apikey: $apikey
         email: $email
         role: $role
-        super_admin: $super_admin
         scope_mode: $scope_mode
         agent_ids: $agent_ids
         team: $team

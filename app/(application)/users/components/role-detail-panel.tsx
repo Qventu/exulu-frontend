@@ -42,18 +42,20 @@ import { Label } from "@/components/ui/label";
 import type { UserRole } from "@/types/models/user-role";
 
 import {
-  type RoleFormPayload,
   useCreateUserRole,
   useRemoveUserRole,
   useUpdateUserRole,
 } from "../hooks";
 import {
-  EMPTY_PERMISSIONS,
-  normalizePermissionLevel,
   PermissionMatrix,
   PERMISSION_AREAS,
   type PermissionState,
 } from "./permission-matrix";
+import {
+  buildPayload,
+  inferenceFromRole,
+  permissionsFromRole,
+} from "./role-form-state";
 
 export interface RoleDetailPanelProps {
   /** Null for create mode. */
@@ -67,37 +69,6 @@ export interface RoleDetailPanelProps {
 }
 
 const RESERVED = new Set(["admin", "default"]);
-
-/** Hydrate the matrix state from a UserRole record. */
-function permissionsFromRole(role: UserRole | null): PermissionState {
-  if (!role) return { ...EMPTY_PERMISSIONS };
-  return {
-    agents: normalizePermissionLevel(role.agents),
-    knowledge: normalizePermissionLevel(role.knowledge),
-    workflows: normalizePermissionLevel(role.workflows),
-    variables: normalizePermissionLevel(role.variables),
-    users: normalizePermissionLevel(role.users),
-    api: normalizePermissionLevel(role.api),
-    evals: normalizePermissionLevel(role.evals),
-    budget_management: normalizePermissionLevel(role.budget_management),
-  };
-}
-
-/** Project state -> RoleFormPayload (empty strings become null). */
-function buildPayload(name: string, state: PermissionState): RoleFormPayload {
-  const nullify = (v: string) => (v ? v : null);
-  return {
-    name: name.trim(),
-    agents: nullify(state.agents),
-    knowledge: nullify(state.knowledge),
-    workflows: nullify(state.workflows),
-    variables: nullify(state.variables),
-    users: nullify(state.users),
-    api: nullify(state.api),
-    evals: nullify(state.evals),
-    budget_management: nullify(state.budget_management),
-  };
-}
 
 function stateEquals(a: PermissionState, b: PermissionState): boolean {
   return PERMISSION_AREAS.every((k) => a[k] === b[k]);
@@ -134,22 +105,26 @@ export function RoleDetailPanel({
   const [name, setName] = React.useState(initialName);
   const [permissions, setPermissions] =
     React.useState<PermissionState>(initialPermissions);
+  const initialInference = inferenceFromRole(role);
+  const [inference, setInference] = React.useState(initialInference);
 
   // Resync if the parent swaps the role under us (e.g. after a refetch).
   React.useEffect(() => {
     setName(initialName);
     setPermissions(initialPermissions);
-  }, [initialName, initialPermissions]);
+    setInference(initialInference);
+  }, [initialName, initialPermissions, initialInference]);
 
   const dirty =
     name.trim() !== initialName.trim() ||
-    !stateEquals(permissions, initialPermissions);
+    !stateEquals(permissions, initialPermissions) ||
+    inference !== initialInference;
 
   const canSave = name.trim().length > 0 && (dirty || isCreate);
 
   const handleSave = React.useCallback(async () => {
     if (!canSave) return;
-    const payload = buildPayload(name, permissions);
+    const payload = buildPayload(name, permissions, inference);
     try {
       if (isCreate) {
         const result = await createRole(payload);
@@ -172,6 +147,7 @@ export function RoleDetailPanel({
     canSave,
     name,
     permissions,
+    inference,
     isCreate,
     role,
     createRole,
@@ -187,7 +163,8 @@ export function RoleDetailPanel({
     }
     setName(initialName);
     setPermissions(initialPermissions);
-  }, [isCreate, onCancelCreate, initialName, initialPermissions]);
+    setInference(initialInference);
+  }, [isCreate, onCancelCreate, initialName, initialPermissions, initialInference]);
 
   return (
     <div className="flex h-full flex-col">
@@ -233,6 +210,8 @@ export function RoleDetailPanel({
           <PermissionMatrix
             value={permissions}
             onChange={setPermissions}
+            inference={inference}
+            onInferenceChange={setInference}
             disabled={submitting}
             labels={{
               area: (key) => tArea(key === "budget_management" ? "budgets" : key),
@@ -243,6 +222,9 @@ export function RoleDetailPanel({
               read: tMatrix("read"),
               write: tMatrix("write"),
               infoLabel: tMatrix("infoLabel"),
+              inferenceLabel: tArea("inference"),
+              inferenceDescription: tAreaDesc("inference"),
+              inferenceSwitch: tMatrix("inferenceSwitch"),
             }}
           />
           <p className="rounded-md border border-muted bg-muted/30 px-3 py-2 text-xs text-muted-foreground">

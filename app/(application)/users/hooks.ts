@@ -320,6 +320,7 @@ export interface RoleFormPayload {
   api: string | null;
   evals: string | null;
   budget_management: string | null;
+  inference: boolean;
 }
 
 export function useCreateUserRole() {

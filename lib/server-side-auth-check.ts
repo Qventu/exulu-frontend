@@ -59,7 +59,8 @@ export const serverSideAuthCheck = cache(
               'users', roles.users,
               'api', roles.api,
               'evals', roles.evals,
-              'budget_management', roles.budget_management
+              'budget_management', roles.budget_management,
+              'inference', to_jsonb(roles)->'inference'
             ) as role
           FROM users
           LEFT JOIN roles ON users.role = roles.id

@@ -3,10 +3,9 @@
 /**
  * Create-key dialog (L3) — keys-token.md §3 "Create-key Dialog".
  *
- * Step 1: name + scope option cards (Admin / Agents) with one-line
- * consequence copy each — including the honest "acts as a super admin"
- * wording for Admin scope until the backend's U1 decision lands; RoleSelector
- * for Admin scope, allowlist builder for Agents scope (the role field is
+ * Step 1: name + scope option cards (Platform / Agents) with one-line
+ * consequence copy each; a required RoleSelector for Platform scope (no key
+ * is a super admin), allowlist builder for Agents scope (the role field is
  * REPLACED by the allowlist when scope = Agents, ladder row 5). Inline field
  * errors, CTA disabled until valid (ladder row 8).
  *
@@ -70,9 +69,9 @@ export function KeyCreateDialog({
 }: KeyCreateDialogProps) {
   const t = useTranslations("keys");
   const tCommon = useTranslations("common");
-  // A non-super-admin's "admin" scope is a role-bounded key: it acts with a
-  // role (their own, unless they may assign roles) and is never a super
-  // admin. The backend enforces this; the dialog just says and offers it.
+  // A Platform ("admin" scope) key always acts with a role: the picked one,
+  // or the issuer's own when they may not pick. The backend enforces this;
+  // the dialog just says and offers it.
   const issuer = useKeyIssuer();
   const lockedRoleId = issuer.canPickRole ? "" : (issuer.ownRoleId ?? "");
 
@@ -87,6 +86,7 @@ export function KeyCreateDialog({
   const [createdKey, setCreatedKey] = React.useState<string | null>(null);
   const [nameTouched, setNameTouched] = React.useState(false);
   const [agentsTouched, setAgentsTouched] = React.useState(false);
+  const [roleTouched, setRoleTouched] = React.useState(false);
 
   // Fresh state every time the dialog opens.
   React.useEffect(() => {
@@ -94,7 +94,7 @@ export function KeyCreateDialog({
       setStep("form");
       setName("");
       setScopeMode("admin");
-      setRoleId(issuer.superAdmin ? "" : (issuer.ownRoleId ?? ""));
+      setRoleId(issuer.canPickRole ? "" : (issuer.ownRoleId ?? ""));
       setAgentIds([]);
       setTeamId(null);
       setProjectId(null);
@@ -102,12 +102,17 @@ export function KeyCreateDialog({
       setCreatedKey(null);
       setNameTouched(false);
       setAgentsTouched(false);
+      setRoleTouched(false);
     }
-  }, [open, issuer.superAdmin, issuer.ownRoleId]);
+  }, [open, issuer.canPickRole, issuer.ownRoleId]);
 
   const nameError = name.trim().length === 0;
   const agentsError = scopeMode === "agents" && agentIds.length === 0;
-  const valid = !nameError && !agentsError;
+  // A Platform key needs a role. Issuers who may not pick send their own
+  // (locked), so only a picker can be missing one.
+  const roleError =
+    scopeMode === "admin" && issuer.canPickRole && roleId.length === 0;
+  const valid = !nameError && !agentsError && !roleError;
   // The one-time key (or an in-flight create) must not be lost to a stray
   // Esc / outside click — closing then requires the explicit Done button.
   const lockClose = submitting || step === "reveal";
@@ -200,16 +205,8 @@ export function KeyCreateDialog({
                   <ScopeCard
                     value="admin"
                     selected={scopeMode === "admin"}
-                    title={t(
-                      issuer.superAdmin
-                        ? "create.scopeAdminTitle"
-                        : "create.scopeRoleTitle",
-                    )}
-                    description={t(
-                      issuer.superAdmin
-                        ? "create.scopeAdminDescription"
-                        : "create.scopeRoleDescription",
-                    )}
+                    title={t("create.scopeAdminTitle")}
+                    description={t("create.scopeAdminDescription")}
                   />
                   <ScopeCard
                     value="agents"
@@ -231,18 +228,20 @@ export function KeyCreateDialog({
                   <Label>{t("create.roleLabel")}</Label>
                   <KeysRoleSelector
                     value={lockedRoleId || roleId}
-                    onChange={setRoleId}
+                    onChange={(id) => {
+                      setRoleId(id);
+                      setRoleTouched(true);
+                    }}
                     placeholder={t("create.rolePlaceholder")}
                     disabled={!issuer.canPickRole}
                   />
-                  {issuer.superAdmin ? (
-                    /* A super admin's admin key is a super-admin key. */
-                    <p className="text-xs text-warning">
-                      {t("adminRoleNotice")}
-                    </p>
-                  ) : !issuer.canPickRole ? (
+                  {!issuer.canPickRole ? (
                     <p className="text-xs text-muted-foreground">
                       {t("create.roleLockedHint")}
+                    </p>
+                  ) : roleTouched && roleError ? (
+                    <p className="text-xs text-destructive" role="alert">
+                      {t("create.roleRequired")}
                     </p>
                   ) : null}
                 </div>

@@ -149,6 +149,51 @@ function violetColours(text: string): string[] {
   return found;
 }
 
+describe("where the edge is drawn", () => {
+  const inPanel = (role: "complementary" | "dialog", activity: TurnActivity) =>
+    render(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <aside role={role} data-testid="panel">
+          <header>Sidekick</header>
+          <WorkingEdge activity={activity}>
+            <div>conversation</div>
+          </WorkingEdge>
+        </aside>
+      </NextIntlClientProvider>,
+    );
+
+  // Reported from a live instance: the glow stopped below the panel's header.
+  test.each(["complementary", "dialog"] as const)("inside a panel (%s) it is drawn on the panel itself, so it goes around the header too", (role) => {
+    const { container } = inPanel(role, "thinking");
+    const panel = screen.getByTestId("panel");
+    const edge = container.querySelector("[data-edge]")!;
+    expect(edge.parentElement).toBe(panel);
+    expect(wrapper(container).querySelector("[data-edge]")).toBeNull();
+    expect(container.querySelectorAll("[data-edge]")).toHaveLength(1);
+  });
+
+  test("it leaves the panel when the work ends", () => {
+    const view = inPanel("complementary", "thinking");
+    expect(view.container.querySelector("[data-edge]")).not.toBeNull();
+    view.rerender(
+      <NextIntlClientProvider locale="en" messages={enMessages}>
+        <aside role="complementary" data-testid="panel">
+          <header>Sidekick</header>
+          <WorkingEdge activity="idle">
+            <div>conversation</div>
+          </WorkingEdge>
+        </aside>
+      </NextIntlClientProvider>,
+    );
+    expect(view.container.querySelector("[data-edge]")).toBeNull();
+  });
+
+  test("outside a panel it stays on its own wrapper", () => {
+    const { container } = renderEdge("thinking");
+    expect(wrapper(container).querySelector("[data-edge]")).not.toBeNull();
+  });
+});
+
 describe("the working edge stylesheet", () => {
   test("the violet check catches violet, purple and pink in every notation", () => {
     for (const sample of [
@@ -193,6 +238,8 @@ describe("the working edge stylesheet", () => {
     );
     expect(reduced).not.toBeNull();
     expect(reduced![1]).toMatch(/animation:\s*none/);
+    // The blurred bloom is motion-only decoration: it is not shown at all.
+    expect(reduced![1]).toMatch(/\.bloom\s*\{\s*display:\s*none/);
     expect(reduced![1]).toMatch(/border|outline|box-shadow/);
   });
 

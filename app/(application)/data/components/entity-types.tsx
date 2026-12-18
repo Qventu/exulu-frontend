@@ -43,7 +43,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 
-import { AgentModelSelector } from "@/app/(application)/agents/components/agent-model-selector";
+import { AgentModelSelector } from "@/components/widgets/agent-model-selector";
 import {
   BACKFILL_ENTITIES,
   CREATE_ENTITY_TYPE,
