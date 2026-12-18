@@ -13,6 +13,7 @@ import { Provider } from "next-auth/providers/index";
 import { authorizeCredentials } from "@/lib/auth/authorize-credentials";
 import { readHostRoutingConfig } from "@/lib/host-routing";
 import { isEmailDomainAllowed } from "@/lib/auth/domain-allowlist";
+import { personalTokenMaxAgeDays } from "@/lib/auth/token-lifetime";
 import { isOAuthProvider, microsoftSettings, oauthDisplayName, oauthEmail } from "@/lib/auth/oauth-providers";
 
 const generateJWT = async (payload) => {
@@ -27,7 +28,7 @@ const generateJWT = async (payload) => {
   const jwt = await new SignJWT(payload)
     .setProtectedHeader({ alg: 'HS256' })
     .setIssuedAt()
-    .setExpirationTime('365d')
+    .setExpirationTime(`${personalTokenMaxAgeDays()}d`)
     .sign(jwk);
   return jwt;
 };
