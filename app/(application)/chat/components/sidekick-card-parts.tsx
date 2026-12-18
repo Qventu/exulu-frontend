@@ -113,7 +113,7 @@ export function ResultBox({
       )}
     >
       <p className="font-medium">{lead}</p>
-      {text && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{text}</p>}
+      {text && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{text}</p>}
       {children}
     </div>
   );

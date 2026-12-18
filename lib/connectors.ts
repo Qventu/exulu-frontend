@@ -64,13 +64,60 @@ export function connectorToolForPart(
   return null;
 }
 
-/** A connector's name by id; "Connector 1a2b3c4d" (the word given by the caller) when the list has no entry. */
+/**
+ * The connector tool a part asks to approve on the connector card: a connector tool that changes data. A reading
+ * connector tool, or another tool that happens to share the name, keeps the generic card.
+ */
+export function changingConnectorToolForPart(
+  list: readonly ConnectorInfo[],
+  partType: string | undefined,
+): { connector: ConnectorInfo; tool: ConnectorTool } | null {
+  const found = connectorToolForPart(list, partType);
+  return found?.tool.changesData ? found : null;
+}
+
+/**
+ * The connector a Connect output is for: the connector the output names, else the `connector` input of the
+ * Sidekick's connector tools, else the connector of a connector tool part; null when none is known.
+ */
+export function connectorNameForConnect(
+  part: { type?: string; input?: unknown; output?: unknown },
+  list: readonly ConnectorInfo[],
+): string | null {
+  const output = isRecord(part.output) ? part.output : null;
+  const named = output && isRecord(output.connector) ? output.connector.name : undefined;
+  if (typeof named === "string" && named.trim()) return named;
+  const input = isRecord(part.input) ? part.input.connector : undefined;
+  if (part.type?.startsWith("tool-sidekick_connector_") && typeof input === "string" && input.trim()) return input;
+  return connectorToolForPart(list, part.type)?.connector.name ?? null;
+}
+
+/** A connector's name by id;"Connector 1a2b3c4d" (the word given by the caller) when the list has no entry. */
 export function connectorLabel(list: readonly ConnectorInfo[], id: string, word: string): string {
   return list.find((c) => c.id === id)?.name ?? `${word} ${id.slice(0, 8)}`;
 }
 
 const TTL_MS = 5 * 60 * 1000;
-// Keyed by the session token: `connected` is per person, so a list is never served to the next one signed in.
+/**
+ * The cache key for a session: a hash of the session token, so the token itself is not kept in this module.
+ * A plain 53-bit string hash (cyrb53), not a cryptographic one: crypto.subtle is missing outside secure contexts,
+ * and the key only has to tell one signed-in session from the next.
+ */
+export function connectorsCacheKey(token: string | null | undefined): string | null {
+  if (!token) return null;
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < token.length; i++) {
+    const c = token.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 2654435761);
+    h2 = Math.imul(h2 ^ c, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+// Keyed by a hash of the session token: `connected` is per person, so a list is never served to the next one signed in.
 let cache: { at: number; key: string | null; promise: Promise<ConnectorInfo[]> } | null = null;
 
 export const resetConnectorsCache = (): void => {
@@ -79,7 +126,7 @@ export const resetConnectorsCache = (): void => {
 
 /** One request for everyone who asks within the next few minutes (same session); a failure is not kept. */
 export async function loadConnectors(): Promise<ConnectorInfo[]> {
-  const key = await getToken().catch(() => null);
+  const key = connectorsCacheKey(await getToken().catch(() => null));
   if (cache && cache.key === key && Date.now() - cache.at < TTL_MS) return cache.promise;
   const promise = request("/connectors", "GET").then(parseConnectorsResponse);
   const entry = { at: Date.now(), key, promise };

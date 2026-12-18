@@ -124,6 +124,29 @@ describe("MessageColumn: the connector cards", () => {
     expect(screen.queryByRole("button", { name: "Allow for this chat" })).toBeNull();
   });
 
+  it("a finished app details call is a result with the redirect address in view, not a closed trace", () => {
+    render(
+      column([
+        {
+          type: "tool-sidekick_connector_app",
+          toolCallId: "a1",
+          state: "output-available",
+          input: { connector: "crm", clientId: "id", hasClientSecret: true },
+          output: {
+            type: "sidekick_connector_app",
+            connector: { id: "c1", name: "crm", url: "https://mcp.example.com/mcp" },
+            redirectAddress: "https://imp.example.com/connectors/callback",
+            waitsFor: ["first_sign_in"],
+            whoCanApprove: "",
+            result: "The app details of \"crm\" were saved.",
+          },
+        },
+      ]),
+    );
+    expect(screen.getByText("The app details of “crm” were saved.")).toBeTruthy();
+    expect(screen.getByText("https://imp.example.com/connectors/callback")).toBeTruthy();
+  });
+
   it("a finished tool list uses the plain label, not the raw tool name", () => {
     render(column([list]));
     expect(screen.getByText("Listing the connector's tools")).toBeTruthy();

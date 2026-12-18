@@ -23,9 +23,11 @@ vi.mock("@apollo/client", async (importOriginal) => {
 
 import { resetConnectorsCache } from "@/lib/connectors";
 import { UserContext } from "@/app/(application)/authenticated";
+import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
 import { ChatShellContext, type ChatShellContextValue } from "./chat-shell";
+import { OauthConnectCard } from "./credential-request-card";
 import { MessageColumn } from "./message-column";
 
 vi.stubGlobal(
@@ -40,7 +42,9 @@ vi.stubGlobal(
 const CONNECTOR_ROWS = [{ id: "c1", type: "connector", name: "", config: [] }];
 const respond = vi.fn();
 const approveToolForChat = vi.fn();
+const sendUserMessage = vi.fn();
 beforeEach(() => {
+  sendUserMessage.mockClear();
   resetConnectorsCache();
   mocks.request.mockReset();
   mocks.request.mockResolvedValue({ ok: true, connectors: [] });
@@ -63,6 +67,7 @@ const column = (parts: unknown[], shell: Partial<ChatShellContextValue> | null =
               setMessages: vi.fn(),
               addFileItem: vi.fn(),
               sendQuestionAnswer: vi.fn(),
+              sendUserMessage,
               claimChecks: {},
               agent: { id: "a1", name: "Support", tools },
               messages: [
@@ -91,7 +96,10 @@ const connectorsBody = {
       description: "Issues",
       ready: true,
       connected: true,
-      tools: [{ toolName: "tracker_create_issue", name: "create_issue", description: "Creates one issue.", changesData: true }],
+      tools: [
+        { toolName: "tracker_create_issue", name: "create_issue", description: "Creates one issue.", changesData: true },
+        { toolName: "tracker_list_issues", name: "list_issues", description: "Lists issues.", changesData: false },
+      ],
     },
   ],
 };
@@ -192,5 +200,133 @@ describe("the tool list with a Connect address next to it", () => {
     render(column([withOauth, review]));
     expect(screen.getByText("read_deal")).toBeTruthy();
     expect(screen.getByText("Reads a deal")).toBeTruthy();
+  });
+});
+
+describe("only a connector tool that changes data gets the connector card", () => {
+  const reading = { type: "tool-tracker_list_issues", toolCallId: "t3", state: "approval-requested", input: { q: "open" }, approval: { id: "ap-3" } };
+
+  it("a reading connector tool keeps the generic card", async () => {
+    mocks.request.mockResolvedValue(connectorsBody);
+    render(column([reading]));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalled());
+    expect(await screen.findByText("Run tracker list issues?")).toBeTruthy();
+    expect(screen.queryByText(/Allow this change in tracker/)).toBeNull();
+  });
+
+  it("a run of reading calls keeps the generic group card", async () => {
+    mocks.request.mockResolvedValue(connectorsBody);
+    render(column([reading, { ...reading, toolCallId: "t4", approval: { id: "ap-4" } }]));
+    await waitFor(() => expect(mocks.request).toHaveBeenCalled());
+    expect(await screen.findByText("Run tracker list issues 2 times?")).toBeTruthy();
+    expect(screen.queryByText(/changes in tracker/)).toBeNull();
+  });
+});
+
+describe("the Connect card names the connector", () => {
+  const authorizationUrl = "https://auth.example.com/authorize?x=1";
+
+  it("a stored tool list: the connector of the output", () => {
+    render(
+      column([
+        {
+          type: "tool-sidekick_connector_tools",
+          toolCallId: "t5",
+          state: "output-available",
+          input: { connector: "crm" },
+          output: {
+            type: "sidekick_connector_tools",
+            connector: { id: "c9", name: "crm", url: "https://mcp.example.com/mcp" },
+            tools: [],
+            source: "stored",
+            oauth: { authorizationUrl },
+            waitsFor: [],
+            whoCanApprove: "",
+            result: "0 tools",
+          },
+        },
+      ]),
+    );
+    expect(screen.getByText("Connect crm")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "I've connected — retry" }));
+    expect(sendUserMessage).toHaveBeenCalledWith("crm connected — please retry.");
+  });
+
+  it("the Sidekick's Connect output without a connector: the connector the call names", () => {
+    render(
+      column([
+        {
+          type: "tool-sidekick_connector_tools",
+          toolCallId: "t6",
+          state: "output-available",
+          input: { connector: "crm" },
+          output: { result: "crm is not connected for you yet.", oauth: { authorizationUrl } },
+        },
+      ]),
+    );
+    expect(screen.getByText("Connect crm")).toBeTruthy();
+  });
+
+  it("a connector tool in a chat: the connector it belongs to", async () => {
+    mocks.request.mockResolvedValue(connectorsBody);
+    render(
+      column([
+        {
+          type: "tool-tracker_create_issue",
+          toolCallId: "t7",
+          state: "output-available",
+          input: { title: "x" },
+          output: { result: "tracker is not connected for this person yet.", oauth: { authorizationUrl } },
+        },
+      ]),
+    );
+    expect(await screen.findByText("Connect tracker")).toBeTruthy();
+  });
+
+  it("is written in German with the formal address", () => {
+    render(
+      <NextIntlClientProvider locale="de" messages={de}>
+        <OauthConnectCard toolCallId="t8" payload={{ authorizationUrl } as never} providerLabel="crm" onSubmitted={vi.fn()} />
+      </NextIntlClientProvider>,
+    );
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("Verbinden Sie Ihr Konto");
+    expect(text).not.toMatch(/\b(dein|deine|Verbinde|komm)\b/);
+  });
+});
+
+describe("a connector tool that was not run", () => {
+  it("a refusal is a plain result with the sentence in view, not a finished trace", async () => {
+    render(
+      column([
+        {
+          type: "tool-tracker_create_issue",
+          toolCallId: "t11",
+          state: "output-available",
+          input: { title: "x" },
+          output: { type: "connector_refused", result: "tracker did not complete the call (protocol). The other system answered: bad\u202Einput" },
+        },
+      ]),
+    );
+    expect(screen.getByText("The tool of the connector was not run.")).toBeTruthy();
+    const sentence = screen.getByText(/did not complete the call/);
+    expect(sentence.textContent).toBe("tracker did not complete the call (protocol). The other system answered: bad‹U+202E›input");
+    expect(screen.queryByText(/"type"/)).toBeNull();
+  });
+
+  it("an unavailable tool says so in plain words", async () => {
+    render(
+      column([
+        {
+          type: "tool-tracker_create_issue",
+          toolCallId: "t12",
+          state: "output-available",
+          input: { title: "x" },
+          output: { type: "connector_unavailable", result: "\"create_issue\" in tracker is not available right now: it was turned off or waits for a new review." },
+        },
+      ]),
+    );
+    expect(screen.getByText("The tool of the connector is not available.")).toBeTruthy();
+    expect(screen.getByText(/is not available right now/)).toBeTruthy();
   });
 });

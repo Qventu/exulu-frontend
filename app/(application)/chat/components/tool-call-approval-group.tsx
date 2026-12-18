@@ -30,7 +30,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ConnectorsContext, connectorToolForPart } from "@/lib/connectors";
+import { ConnectorsContext, changingConnectorToolForPart } from "@/lib/connectors";
 import { cn } from "@/lib/utils";
 
 import { ConnectorCallInputs, ConnectorToolHeading } from "./connector-tool-details";
@@ -57,7 +57,7 @@ export const ToolCallApprovalGroup = ({
 }: ToolCallApprovalGroupProps) => {
   const t = useTranslations("chat");
   const { list: connectors, status: connectorsStatus } = useContext(ConnectorsContext);
-  const connectorTool = connectorToolForPart(connectors, toolType);
+  const connectorTool = changingConnectorToolForPart(connectors, toolType);
 
   const web = toolType === "tool-Internet_Search";
   // The page reader asks only for addresses that are new to the conversation:

@@ -323,6 +323,31 @@ export function SkillRequestRefused({ part }: { part: DynamicToolUIPart }) {
   return <ResultBox tone="neutral" lead={t("refusedLead")} text={revealHidden(asText(output?.result))} />;
 }
 
+/**
+ * A connector tool the platform did not run (refused in words, or not available), or null. Its `result` is a
+ * sentence for people too; it can end with what the other system answered, which is provider text.
+ */
+export const connectorNotRunKind = (part: unknown): "refused" | "unavailable" | null => {
+  const p = part as { state?: unknown; preliminary?: unknown; output?: unknown } | null;
+  if (p?.state !== "output-available" || p.preliminary === true) return null;
+  const type = (p.output as { type?: unknown } | null | undefined)?.type;
+  return type === "connector_refused" ? "refused" : type === "connector_unavailable" ? "unavailable" : null;
+};
+
+/** A connector tool that was not run, in plain words: the platform's sentence, hidden characters made visible. */
+export function ConnectorNotRun({ part }: { part: DynamicToolUIPart }) {
+  const t = useTranslations("chat.approval");
+  const kind = connectorNotRunKind(part);
+  const output = part.output as { result?: unknown } | undefined;
+  return (
+    <ResultBox
+      tone="neutral"
+      lead={t(kind === "unavailable" ? "connectorUnavailableLead" : "connectorRefusedLead")}
+      text={revealHidden(asText(output?.result))}
+    />
+  );
+}
+
 /** True for the output of a refused request action. */
 export const isSkillRequestRefused = (part: unknown): boolean => {
   const p = part as { type?: unknown; state?: unknown; output?: unknown } | null;

@@ -6,7 +6,10 @@ const mocks = vi.hoisted(() => ({ request: vi.fn(), token: "tok-a" }));
 vi.mock("@/lib/api/client", () => ({ request: mocks.request, getToken: async () => mocks.token }));
 
 import {
+  changingConnectorToolForPart,
   connectorLabel,
+  connectorNameForConnect,
+  connectorsCacheKey,
   connectorToolForPart,
   loadConnectors,
   parseConnectorsResponse,
@@ -101,6 +104,36 @@ describe("loadConnectors per user", () => {
     mocks.token = "tok-b";
     await loadConnectors();
     expect(mocks.request).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("connectorsCacheKey", () => {
+  it("never is the session token itself, is stable for one token and differs between tokens", () => {
+    const token = "eyJhbGciOiJIUzI1NiJ9.payload.signature";
+    expect(connectorsCacheKey(token)).not.toContain(token);
+    expect(connectorsCacheKey(token)).not.toContain("signature");
+    expect(connectorsCacheKey(token)).toBe(connectorsCacheKey(token));
+    expect(connectorsCacheKey(token)).not.toBe(connectorsCacheKey(`${token}x`));
+    expect(connectorsCacheKey(null)).toBeNull();
+  });
+});
+
+describe("changingConnectorToolForPart", () => {
+  const list = parseConnectorsResponse(body);
+  it("is the connector tool only when it changes data", () => {
+    expect(changingConnectorToolForPart(list, "tool-tracker_create_issue")?.tool.name).toBe("create_issue");
+    expect(changingConnectorToolForPart(list, "tool-tracker_list_issues")).toBeNull();
+    expect(changingConnectorToolForPart(list, "tool-bash")).toBeNull();
+  });
+});
+
+describe("connectorNameForConnect", () => {
+  const list = parseConnectorsResponse(body);
+  it("prefers the output's connector, then the Sidekick call's connector, then the tool's connector", () => {
+    expect(connectorNameForConnect({ type: "tool-sidekick_connector_tools", input: { connector: "x" }, output: { connector: { name: "crm" } } }, list)).toBe("crm");
+    expect(connectorNameForConnect({ type: "tool-sidekick_connector_test", input: { connector: "crm" }, output: { result: "r" } }, list)).toBe("crm");
+    expect(connectorNameForConnect({ type: "tool-tracker_create_issue", input: { connector: "nope" }, output: { result: "r" } }, list)).toBe("tracker");
+    expect(connectorNameForConnect({ type: "tool-other", output: { result: "r" } }, list)).toBeNull();
   });
 });
 

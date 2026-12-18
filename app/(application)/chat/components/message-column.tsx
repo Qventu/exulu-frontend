@@ -21,7 +21,7 @@
 
 import { readToolProgress } from "@/components/tool-progress";
 import { ToolProgressBar } from "@/components/ai-elements/tool-progress";
-import { ConnectorsContext, agentHasConnector, useConnectors } from "@/lib/connectors";
+import { ConnectorsContext, agentHasConnector, connectorNameForConnect, useConnectors } from "@/lib/connectors";
 import { isDemoMode } from "@/lib/demo/flag";
 import { toolLabel } from "@/lib/demo/overlays";
 import { sidekickToolLabelKey } from "@/lib/sidekick/tool-labels";
@@ -89,14 +89,20 @@ import { SidekickSecretCard } from "./sidekick-secret-card";
 import { isSidekickSecretPart } from "./sidekick-secret-card-data";
 import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
 import { ConnectorCard } from "./connector-approval";
-import { ConnectorToolsContext, connectorSnapshotKey, isConnectorCardPart, readConnectorSnapshots } from "./connector-card-data";
+import {
+  ConnectorToolsContext,
+  connectorSnapshotKey,
+  isConnectorAppResultPart,
+  isConnectorCardPart,
+  readConnectorSnapshots,
+} from "./connector-card-data";
 import { isSidekickOpPart } from "./sidekick-op-card-data";
 import { SkillCard } from "./skill-card";
 import { isSkillToolPart } from "./skill-card-data";
 import { RecalledMemories } from "./recalled-memories";
 import { OpenProjectLink, SessionProjectContext } from "./create-project-card";
 import { describeCreateProjectInput } from "../lib/create-project";
-import { isSkillRequestRefused, SkillRequestRefused } from "./integration-approval";
+import { ConnectorNotRun, connectorNotRunKind, isSkillRequestRefused, SkillRequestRefused } from "./integration-approval";
 import { ToolCallApproval } from "./tool-call-approval";
 import { ToolCallApprovalGroup } from "./tool-call-approval-group";
 import { summarizeToolGroup } from "./tool-call-group-data";
@@ -150,6 +156,7 @@ function makeUntypedToolPart(
   }) => {
     const tSidekick = useTranslations("sidekick");
     const liveCalls = useContext(LiveToolCallsContext);
+    const { list: connectors } = useContext(ConnectorsContext);
     const output = untypedToolPart.output as any;
     // Replace - and _, replace 'tool-' prefix
     let styleToolName = untypedToolPart.type?.replace(/ /g, "-");
@@ -195,7 +202,8 @@ function makeUntypedToolPart(
     }
     // The connector setup cards (allow an address, review the tools, remove)
     // are security decisions too: always their own card, on every surface.
-    if (isConnectorCardPart(untypedToolPart)) {
+    // The app details result joins them: it carries the redirect address to copy.
+    if (isConnectorCardPart(untypedToolPart) || isConnectorAppResultPart(untypedToolPart)) {
       return <ConnectorCard key={callId} part={untypedToolPart} addToolApprovalResponse={addToolApprovalResponse} />;
     }
     // Its eval and routine card (test sets, test runs, routines, schedule,
@@ -248,6 +256,10 @@ function makeUntypedToolPart(
     if (isSkillRequestRefused(untypedToolPart)) {
       return <SkillRequestRefused key={callId} part={untypedToolPart} />;
     }
+    // A connector tool the platform did not run: the same plain words.
+    if (connectorNotRunKind(untypedToolPart)) {
+      return <ConnectorNotRun key={callId} part={untypedToolPart} />;
+    }
 
     // Auth short-circuits (spec §2.2): render the credential form / connect
     // button instead of the generic collapsed Tool block. Never for guests.
@@ -270,7 +282,8 @@ function makeUntypedToolPart(
           key={callId}
           toolCallId={toolCallId}
           payload={oauthRequest!}
-          providerLabel={styleToolName}
+          // The connector's name, not the tool's ("Connect crm", "crm connected — please retry").
+          providerLabel={connectorNameForConnect(untypedToolPart, connectors) ?? styleToolName}
           onSubmitted={(provider) => onCredentialResume(provider, "oauth")}
         />
       );

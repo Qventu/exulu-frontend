@@ -31,7 +31,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
-import { ConnectorsContext, connectorToolForPart } from "@/lib/connectors";
+import { ConnectorsContext, changingConnectorToolForPart } from "@/lib/connectors";
 import { cn } from "@/lib/utils";
 
 import { ConnectorCallInputs, ConnectorToolHeading } from "./connector-tool-details";
@@ -71,7 +71,8 @@ export const ToolCallApproval = ({
   const toolId = (part as { type: string }).type;
   // A tool of a connector that changes data (known from the reviewed list; while the list is
   // missing the generic card below stays): each call is its own decision, so no "allow for this chat".
-  const connectorTool = connectorToolForPart(connectors, toolId);
+  // A reading connector tool, or another tool with the same name, keeps the generic card.
+  const connectorTool = changingConnectorToolForPart(connectors, toolId);
   // While the list is loading (only ever for an agent that has a connector row), a connector tool cannot be told
   // from another one, and its "allow for this chat" would be written down and never honoured by the backend:
   // so it is withheld from the generic card for that short window. After a failure the old behaviour returns.
