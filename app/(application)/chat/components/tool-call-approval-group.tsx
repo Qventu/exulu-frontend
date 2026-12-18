@@ -225,7 +225,7 @@ export const ToolCallApprovalGroup = ({
               ? t("approval.allowOnce")
               : t("approval.groupAllowAll", { count: pendingCount })}
           </Button>
-          {!page && connectorsStatus === "ready" && (
+          {!page && connectorsStatus !== "loading" && (
             <Button
               variant="outline"
               className="h-11 sm:h-9 sm:flex-1"

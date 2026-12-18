@@ -72,10 +72,10 @@ export const ToolCallApproval = ({
   // A tool of a connector that changes data (known from the reviewed list; while the list is
   // missing the generic card below stays): each call is its own decision, so no "allow for this chat".
   const connectorTool = connectorToolForPart(connectors, toolId);
-  // While the list is loading or failed, a connector tool cannot be told from another one, and its
-  // "allow for this chat" would be written down and never honoured by the backend: so it is withheld
-  // from every generic card until the list is ready.
-  const offerForChat = connectorsStatus === "ready";
+  // While the list is loading (only ever for an agent that has a connector row), a connector tool cannot be told
+  // from another one, and its "allow for this chat" would be written down and never honoured by the backend:
+  // so it is withheld from the generic card for that short window. After a failure the old behaviour returns.
+  const offerForChat = connectorsStatus !== "loading";
 
   if (part.state === "approval-responded") {
     const isDenied =

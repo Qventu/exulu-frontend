@@ -21,7 +21,7 @@
 
 import { readToolProgress } from "@/components/tool-progress";
 import { ToolProgressBar } from "@/components/ai-elements/tool-progress";
-import { ConnectorsContext, useConnectors } from "@/lib/connectors";
+import { ConnectorsContext, agentHasConnector, useConnectors } from "@/lib/connectors";
 import { isDemoMode } from "@/lib/demo/flag";
 import { toolLabel } from "@/lib/demo/overlays";
 import { sidekickToolLabelKey } from "@/lib/sidekick/tool-labels";
@@ -578,7 +578,7 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
 
   // The reviewed connector tools, read when the column mounts (one shared request, cached) so the list is
   // normally there before the first approval. The ids of the calls waiting for an answer are the retry key:
-  // after a failure the next pending approval asks again. Guests never ask. While the list is not ready the
+  // after a failure the next pending approval asks again. Guests never ask. While the list loads the
   // generic approval card withholds "allow for this chat" (see tool-call-approval.tsx).
   const pendingKey = useMemo(
     () =>
@@ -589,7 +589,10 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
         .join(","),
     [messages],
   );
-  const connectors = useConnectors(!guestMode, pendingKey);
+  // Only an agent with a connector row needs the list; any other agent is not affected at all (no request,
+  // "allow for this chat" as always).
+  const agentUsesConnectors = !guestMode && agentHasConnector(agent);
+  const connectors = useConnectors(agentUsesConnectors, pendingKey);
 
   return (
     <SessionProjectContext.Provider value={controller.session?.project ?? ""}>

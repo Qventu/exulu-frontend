@@ -90,6 +90,19 @@ export async function loadConnectors(): Promise<ConnectorInfo[]> {
   return promise;
 }
 
+/** Whether an agent has at least one connector row in its tools (an array, or the JSON text of one). */
+export function agentHasConnector(agent: { tools?: unknown } | null | undefined): boolean {
+  let rows: unknown = agent?.tools;
+  if (typeof rows === "string") {
+    try {
+      rows = JSON.parse(rows);
+    } catch {
+      return false;
+    }
+  }
+  return Array.isArray(rows) && rows.some((r) => isRecord(r) && r.type === "connector");
+}
+
 export type ConnectorsStatus = "loading" | "ready" | "failed";
 export interface ConnectorsState {
   list: readonly ConnectorInfo[];

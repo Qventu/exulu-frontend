@@ -77,9 +77,9 @@ describe("connector tool approval card", () => {
     expect(screen.queryByText("Allow for this chat")).toBeNull();
   });
 
-  test("after a failure it stays withheld on the generic card", () => {
+  test("after a failure the generic card offers it as before", () => {
     wrap(<ToolCallApproval part={part("c1", { command: "ls" }, "tool-bash")} addToolApprovalResponse={vi.fn()} onApproveForChat={vi.fn()} />, { list: [], status: "failed" });
-    expect(screen.queryByText("Allow for this chat")).toBeNull();
+    expect(screen.getByText("Allow for this chat")).toBeTruthy();
   });
 
   test("the group card withholds it too while loading, and offers it once ready for a non-connector tool", () => {

@@ -37,6 +37,7 @@ vi.stubGlobal(
   },
 );
 
+const CONNECTOR_ROWS = [{ id: "c1", type: "connector", name: "", config: [] }];
 const respond = vi.fn();
 const approveToolForChat = vi.fn();
 beforeEach(() => {
@@ -48,7 +49,7 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const column = (parts: unknown[], shell: Partial<ChatShellContextValue> | null = null, guestMode = false) => (
+const column = (parts: unknown[], shell: Partial<ChatShellContextValue> | null = null, guestMode = false, tools: unknown = CONNECTOR_ROWS) => (
   <NextIntlClientProvider locale="en" messages={en}>
     <UserContext.Provider value={{ user: { id: 1, super_admin: true } } as never}>
       <ChatShellContext.Provider value={shell as ChatShellContextValue | null}>
@@ -63,7 +64,7 @@ const column = (parts: unknown[], shell: Partial<ChatShellContextValue> | null =
               addFileItem: vi.fn(),
               sendQuestionAnswer: vi.fn(),
               claimChecks: {},
-              agent: { id: "a1", name: "Support" },
+              agent: { id: "a1", name: "Support", tools },
               messages: [
                 { id: "u1", role: "user", parts: [{ type: "text", text: "go" }] },
                 { id: "m1", role: "assistant", metadata: {}, parts },
@@ -125,14 +126,28 @@ describe("connector tool approval in the message column", () => {
     expect(await screen.findByText("Allow this change in tracker?")).toBeTruthy();
   });
 
-  it("after a failure withholds it, and asks again on the next pending approval", async () => {
+  it("after a failure the old behaviour returns (the button), and the next pending approval asks again", async () => {
     mocks.request.mockRejectedValueOnce(new Error("500"));
     const view = render(column([{ type: "text", text: "hello" }]));
     await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(1));
+    mocks.request.mockResolvedValueOnce(new Promise(() => {}));
+    view.rerender(column([{ ...approval, toolCallId: "t2" }]));
+    expect(await screen.findByText("Run tracker create issue?")).toBeTruthy();
+    expect(screen.getByText("Allow for this chat")).toBeTruthy();
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(2));
+  });
+
+  it("an agent without a connector row keeps the button while nothing is known, and makes no request", async () => {
+    render(column([approval], null, false, [{ id: "bash", type: "function", name: "bash", config: [] }]));
+    expect(await screen.findByText("Run tracker create issue?")).toBeTruthy();
+    expect(screen.getByText("Allow for this chat")).toBeTruthy();
+    expect(mocks.request).not.toHaveBeenCalled();
+  });
+
+  it("reads the agent's rows from a JSON string too", async () => {
     mocks.request.mockResolvedValue(connectorsBody);
-    view.rerender(column([approval]));
+    render(column([approval], null, false, JSON.stringify(CONNECTOR_ROWS)));
     expect(await screen.findByText("Allow this change in tracker?")).toBeTruthy();
-    expect(mocks.request).toHaveBeenCalledTimes(2);
   });
 
   it("does not ask for the list on a guest surface", async () => {
