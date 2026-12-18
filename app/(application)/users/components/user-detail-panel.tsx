@@ -21,6 +21,9 @@ import { useLocale, useTranslations } from "next-intl";
 import * as React from "react";
 import { toast } from "sonner";
 
+import { UserContext } from "@/app/(application)/authenticated";
+import { can } from "@/lib/rights";
+
 import { ConfirmDialog } from "@/components/primitives/confirm-dialog";
 import { CopyField } from "@/components/primitives/copy-field";
 import { FormSection } from "@/components/primitives/form-section";
@@ -32,7 +35,7 @@ import { TeamSelector } from "@/components/widgets/team-selector";
 import type { User } from "@EXULU_SHARED/models/user";
 
 import { AgentAccessPreview } from "./agent-access-preview";
-import { useUpdateUser } from "../hooks";
+import { useInvalidateUserTokens, useUpdateUser } from "../hooks";
 import { ResetPasswordDialog } from "./reset-password-dialog";
 import { SuperAdminToggle } from "./super-admin-toggle";
 
@@ -86,10 +89,13 @@ export function UserDetailPanel({
   const tConfirm = useTranslations("access.users");
   const locale = useLocale();
   const updateUser = useUpdateUser();
+  const { invalidate } = useInvalidateUserTokens();
+  const { user: viewer } = React.useContext(UserContext) ?? { user: null };
 
   const [pendingRoleId, setPendingRoleId] = React.useState<string | null>(null);
   const [pendingTeamId, setPendingTeamId] = React.useState<string | null>(null);
   const [resetOpen, setResetOpen] = React.useState(false);
+  const [invalidateOpen, setInvalidateOpen] = React.useState(false);
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [showRaw, setShowRaw] = React.useState(false);
 
@@ -105,6 +111,12 @@ export function UserDetailPanel({
   const external = variant === "external";
   const isViewer =
     viewerId !== undefined && String(viewerId) === String(user.id);
+  // Same rule as the backend route: super admin or a role with users: write.
+  // API-key rows have no personal tokens, the backend answers 404 for them.
+  const canInvalidateTokens =
+    Boolean(viewer) &&
+    can(viewer, { area: "users", level: "write" }) &&
+    (user as User & { type?: string | null }).type !== "api";
   const verified = Boolean((user as User & { emailVerified?: unknown }).emailVerified);
   const created = (user as User & { createdAt?: string }).createdAt;
   const lastUsed = (user as User & { last_used?: string | null }).last_used;
@@ -186,6 +198,16 @@ export function UserDetailPanel({
         >
           {t("resetPassword")}
         </Button>
+        {canInvalidateTokens ? (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setInvalidateOpen(true)}
+            className="w-full justify-center"
+          >
+            {t("invalidateTokens")}
+          </Button>
+        ) : null}
       </FormSection>
 
       {/* Danger zone (destructive-framed section per §3 "User detail panel"). */}
@@ -310,6 +332,28 @@ export function UserDetailPanel({
         open={resetOpen}
         onOpenChange={setResetOpen}
         user={{ id: user.id, email: user.email }}
+      />
+
+      {/* Invalidate personal tokens */}
+      <ConfirmDialog
+        open={invalidateOpen}
+        onOpenChange={setInvalidateOpen}
+        variant="destructive"
+        title={t("invalidateTokensTitle", { name: user.email })}
+        description={t("invalidateTokensDescription")}
+        confirmLabel={t("invalidateTokensConfirm")}
+        onConfirm={async () => {
+          try {
+            await invalidate(user.id);
+            toast.success(t("invalidateTokensDone"));
+          } catch (error) {
+            toast.error(t("invalidateTokensFailed"), {
+              description:
+                error instanceof Error ? error.message : undefined,
+            });
+            throw error;
+          }
+        }}
       />
 
       {/* Delete user */}

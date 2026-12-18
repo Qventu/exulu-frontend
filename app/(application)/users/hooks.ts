@@ -25,6 +25,7 @@ import type { PageInfo } from "@/components/primitives/data-table";
 import type { User } from "@EXULU_SHARED/models/user";
 import type { Team } from "@/types/models/team";
 import type { UserRole } from "@/types/models/user-role";
+import { request } from "@/lib/api/client";
 import { EXTERNAL_MARKER } from "@/lib/rights";
 
 import {
@@ -230,6 +231,26 @@ export function useResetPassword() {
       mutate({ variables: { id, password } }),
     [mutate],
   );
+}
+
+/**
+ * Admin action: every personal token issued to the user so far stops working.
+ * `request` throws with the backend's `detail` on 403/404.
+ */
+export function useInvalidateUserTokens() {
+  const [pending, setPending] = React.useState(false);
+  const invalidate = React.useCallback(async (userId: string | number) => {
+    setPending(true);
+    try {
+      await request(
+        `/users/${encodeURIComponent(String(userId))}/tokens/invalidate`,
+        "POST",
+      );
+    } finally {
+      setPending(false);
+    }
+  }, []);
+  return { invalidate, pending };
 }
 
 export function useCreateUser() {
