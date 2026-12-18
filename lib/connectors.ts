@@ -197,3 +197,12 @@ export function useConnectors(enabled: boolean, retryKey: string | number = 0): 
     return { list: NONE, status: state.failed ? "failed" : "loading" };
   }, [enabled, state]);
 }
+
+/**
+ * The tools of a connector's stored list, as the review card shows them (backend GET /connectors/review-list,
+ * super admins only). Returned as received: the card's own module reads it (connector-card-data.ts). Never
+ * cached: a review must show the list as it is stored now.
+ */
+export async function loadConnectorReviewList(connector: string): Promise<unknown> {
+  return request(`/connectors/review-list?connector=${encodeURIComponent(connector)}`, "GET");
+}

@@ -7,6 +7,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/connectors", async (orig) => ({
   ...(await orig<typeof import("@/lib/connectors")>()),
   useConnectors: () => ({ list: [], status: "ready" }),
+  // What the review card loads from the server.
+  loadConnectorReviewList: async () => ({
+    ok: true,
+    own: true,
+    storedAt: null,
+    tools: [{ name: "read_deal", description: "Reads a deal", readOnlyHint: true, state: "new", fingerprint: "fp1", setting: null, inputs: [] }],
+  }),
 }));
 vi.mock("@/components/lottie", () => ({ default: () => null }));
 vi.mock("next/navigation", () => ({
@@ -94,14 +101,14 @@ const list = {
 };
 
 describe("MessageColumn: the connector cards", () => {
-  it("the review card gets its definitions from the tool list earlier in the chat, on any surface, with no allow-for-chat", () => {
+  it("the review card loads its definitions from the server, on any surface, with no allow-for-chat", async () => {
     render(
       column([
         list,
-        { type: "tool-sidekick_connector_review", toolCallId: "r1", state: "approval-requested", input: { connector: "crm", fingerprints: { read_deal: "fp1" } }, approval: { id: "ap-r1" } },
+        { type: "tool-sidekick_connector_review", toolCallId: "r1", state: "approval-requested", input: { connector: "crm" }, approval: { id: "ap-r1" } },
       ]),
     );
-    expect(screen.getByText("Reads a deal")).toBeTruthy();
+    expect(await screen.findByText("Reads a deal")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Allow for this chat" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save review" }));
     expect(respond).toHaveBeenCalledWith({
