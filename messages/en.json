@@ -3277,7 +3277,6 @@
     }
   },
   "keys": {
-    "adminRoleNotice": "Admin keys currently act as a super admin — the selected role does not restrict them yet.",
     "attribution": {
       "teamLabel": "Team",
       "projectLabel": "Project",
@@ -3286,7 +3285,8 @@
       "teamSearchPlaceholder": "Search teams…",
       "projectSearchPlaceholder": "Search projects…",
       "teamEmpty": "No teams found.",
-      "projectEmpty": "No projects found."
+      "projectEmpty": "No projects found.",
+      "projectHelp": "Used for cost attribution. The key reaches a project only if it is shared with the key's team or role."
     },
     "columns": {
       "created": "Created",
@@ -3312,15 +3312,14 @@
       "revealTitle": "Your new API key",
       "roleIgnoredForAgents": "Role is ignored for agents-scoped keys.",
       "roleLabel": "Role",
+      "roleRequired": "Select a role for this key.",
       "roleLockedHint": "Keys you issue use your own role.",
       "rolePlaceholder": "Select role…",
-      "scopeAdminDescription": "Full access. Currently acts as a super admin, regardless of the selected role.",
-      "scopeAdminTitle": "Admin",
-      "scopeAgentsDescription": "Read-only access to the agents on the allowlist.",
+      "scopeAdminDescription": "Access to the platform API and, if the role allows it, the model gateway. Limited by a role.",
+      "scopeAdminTitle": "Platform",
+      "scopeAgentsDescription": "Run the agents on the allowlist. No platform API, no direct model access.",
       "scopeAgentsTitle": "Agents",
       "scopeLabel": "Scope",
-      "scopeRoleDescription": "Acts with the rights of the selected role. Never a super admin.",
-      "scopeRoleTitle": "Role",
       "submit": "Create key",
       "title": "Create API key"
     },
@@ -3335,7 +3334,7 @@
       "budgetEdit": "Edit budget",
       "budgetLoadFailed": "Couldn't load this key's budget.",
       "activity": "Activity",
-      "adminScopeNote": "This key has full access — it currently acts as a super admin.",
+      "noRoleNote": "No role: this key has no rights until you assign one.",
       "attribution": "Attribution",
       "attributionCaption": "Optional. Requests made with this key are attributed to the chosen team and/or project for cost tracking.",
       "attributionUpdateFailed": "Couldn't update attribution",
@@ -3383,9 +3382,8 @@
       "readWrite": "Read/Write",
       "searchPlaceholder": "Search roles…"
     },
-    "scopeAdmin": "Admin",
+    "scopeAdmin": "Platform",
     "scopeAgents": "Agents ({count})",
-    "scopeRole": "Role",
     "searchEmptyDescription": "No keys match your search. Try a different name.",
     "searchEmptyTitle": "No matching keys",
     "searchPlaceholder": "Search keys…",

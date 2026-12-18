@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { canManageKey, issuerCapabilities, keyCreateGrants } from "./issuer";
+import {
+  canManageKey,
+  issuerCapabilities,
+  keyCreateGrants,
+  keyHasNoRights,
+} from "./issuer";
 
 const role = (rights: Record<string, string>) => ({
   id: "role-own",
@@ -82,18 +87,20 @@ describe("keyCreateGrants", () => {
     role: role({ api: "write", users: "write" }),
   });
 
-  it("keeps today's request for a super admin's admin key", () => {
-    expect(keyCreateGrants(admin, "admin", "role-x")).toEqual({
-      super_admin: true,
-      role: "role-x",
-    });
-    expect(keyCreateGrants(admin, "admin", undefined)).toEqual({
-      super_admin: true,
-      role: undefined,
-    });
+  it("never sends super_admin, for any issuer or scope", () => {
+    for (const caps of [admin, issuer, assigner])
+      for (const scope of ["admin", "agents"] as const)
+        expect(keyCreateGrants(caps, scope, "r1")).not.toHaveProperty(
+          "super_admin",
+        );
   });
 
-  it("never asks for super admin on behalf of a non-super-admin", () => {
+  it("a super admin's Platform key carries the picked role", () => {
+    expect(keyCreateGrants(admin, "admin", "r1")).toEqual({ role: "r1" });
+    expect(keyCreateGrants(admin, "admin", undefined)).toEqual({});
+  });
+
+  it("a Platform key of a non-picker carries their own role", () => {
     expect(keyCreateGrants(issuer, "admin", undefined)).toEqual({
       role: "role-own",
     });
@@ -116,8 +123,18 @@ describe("keyCreateGrants", () => {
 
   it("sends no role for an agents-scoped key", () => {
     expect(keyCreateGrants(issuer, "agents", "role-x")).toEqual({});
-    expect(keyCreateGrants(admin, "agents", "role-x")).toEqual({
-      super_admin: false,
-    });
+    expect(keyCreateGrants(admin, "agents", "r1")).toEqual({});
+  });
+});
+
+describe("keyHasNoRights", () => {
+  it("is true for a Platform key without a role", () => {
+    expect(keyHasNoRights({ scope_mode: "admin", role: null })).toBe(true);
+    expect(keyHasNoRights({ scope_mode: null, role: null })).toBe(true);
+  });
+  it("is false with a role or for an Agents key", () => {
+    expect(keyHasNoRights({ scope_mode: "admin", role: { id: "r1" } })).toBe(false);
+    expect(keyHasNoRights({ scope_mode: "admin", role: "r1" })).toBe(false);
+    expect(keyHasNoRights({ scope_mode: "agents", role: null })).toBe(false);
   });
 });

@@ -136,7 +136,6 @@ export const CREATE_API_KEY = gql`
     $apikey: String
     $email: String
     $role: String
-    $super_admin: Boolean
     $scope_mode: String
     $agent_ids: JSON
     $team: String
@@ -149,7 +148,6 @@ export const CREATE_API_KEY = gql`
         apikey: $apikey
         email: $email
         role: $role
-        super_admin: $super_admin
         scope_mode: $scope_mode
         agent_ids: $agent_ids
         team: $team
