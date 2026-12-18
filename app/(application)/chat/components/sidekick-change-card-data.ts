@@ -33,6 +33,7 @@ export type AgentChanges = {
   welcomemessage?: string;
   model?: string;
   sandbox_enabled?: boolean;
+  feedback?: boolean;
   max_tool_steps?: number;
   tools?: { enable?: string[]; disable?: string[]; web_search?: { provider?: WebSearchProviderId; variable: string } };
   skills?: { attach?: string[]; detach?: string[] };
@@ -179,6 +180,7 @@ export type AgentBefore = {
   welcomemessage?: string | null;
   model?: string | null;
   sandbox_enabled?: boolean | null;
+  feedback?: boolean | null;
   max_tool_steps?: number | null;
   memory?: string | null;
   rights_mode?: string | null;
@@ -247,6 +249,7 @@ export const CHANGE_LABEL_KEYS: Record<string, string> = {
   welcomemessage: "editor.chatExperience.welcomeLabel",
   model: "editor.basics.modelLabel",
   sandbox_enabled: "editor.chatExperience.sandboxLabel",
+  feedback: "editor.chatExperience.feedbackLabel",
   max_tool_steps: "editor.chatExperience.maxToolStepsLabel",
   tools: "editor.tools.tools",
   skills: "editor.tools.skills",
@@ -388,6 +391,10 @@ export function describeChanges(
   if (typeof changes.sandbox_enabled === "boolean") {
     cover("sandbox_enabled");
     push({ id: "sandbox_enabled", label: label("sandbox_enabled"), after: onOff(changes.sandbox_enabled), ...(before ? { before: onOff(before.sandbox_enabled) } : {}) });
+  }
+  if (typeof changes.feedback === "boolean") {
+    cover("feedback");
+    push({ id: "feedback", label: label("feedback"), after: onOff(changes.feedback), ...(before ? { before: onOff(before.feedback) } : {}) });
   }
   if (typeof changes.max_tool_steps === "number") {
     cover("max_tool_steps");
