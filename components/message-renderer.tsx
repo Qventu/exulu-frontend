@@ -8,10 +8,11 @@ import { Message, MessageContent } from '@/components/ai-elements/message'
 import { Response } from '@/components/ai-elements/response'
 import { Reasoning, ReasoningTrigger, ReasoningContent } from "@/components/ai-elements/reasoning"
 import { Source, Sources, SourcesContent, SourcesTrigger } from "@/components/ai-elements/source"
-import { RefreshCcw as RefreshCcwIcon, Copy as CopyIcon, ChevronDown, ChevronRight, Search, FileText, Database, ListChecks, LayoutList, Edit as EditIcon, Trash2 as Trash2Icon, Download as DownloadIcon, ThumbsUp, ThumbsDown, Terminal, FileEdit, HelpCircle, Wrench, Globe, List, FolderOpen, GitBranch, Code2, Volume2, Pause, Loader2 } from "@/components/icons"
+import { RefreshCcw as RefreshCcwIcon, Copy as CopyIcon, ChevronDown, ChevronRight, Search, FileText, Database, ListChecks, LayoutList, Edit as EditIcon, Trash2 as Trash2Icon, Download as DownloadIcon, ThumbsUp, ThumbsDown, Volume2, Pause, Loader2 } from "@/components/icons"
 import { cn } from "@/lib/utils"
 import Image from "next/image"
 import { toast } from "sonner"
+import { ToolIcon } from "./ai-elements/tool-icon"
 import { TodoList } from "./ai-elements/todo-list"
 import { DocumentReading, isDocumentReadingPart, type DocumentReadingPart } from "./ai-elements/document-reading"
 import { FileItem } from "./primitives/file-picker"
@@ -793,8 +794,8 @@ const MessageItem = memo(function MessageItem({
   // to individual parts when the surface passed no group renderer, or when a
   // member needs one of the bespoke output-shape renderers below (image
   // widget / inline image), which a collapsed group card would swallow.
-  // Credential + oauth short-circuits are the group component's fallback,
-  // since only it holds those extractors.
+  // Keep credential and OAuth requests on the per-part path so that the
+  // connect card stays actionable and the trace cannot show its payload.
   //
   // computeUntypedToolData runs through the shared cache, so a degraded group
   // costs nothing extra: the main render path hits the same `ut:` entries.
@@ -809,20 +810,29 @@ const MessageItem = memo(function MessageItem({
       // Output-shape check shared by both passes. Same key shape as the
       // single-part path below, so a degraded group reuses those entries
       // instead of computing twice.
-      const rendersInline = (part: any, index: number) => {
+      // Reuse the parsed results for counts, exit codes and expanded rows.
+      // Traces span step boundaries, so offsets within a trace aren't message indices.
+      const normalized = new Map<DynamicToolUIPart, DynamicToolUIPart>()
+      const rendersInline = (part: DynamicToolUIPart, index: number) => {
         const data = getCachedToolData(
           toolDataCacheRef.current,
           `ut:${part.toolCallId ?? `${message.id}-${index}`}`,
-          part.state,
+          part,
           () => computeUntypedToolData(part),
         )
-        return data.ok && !data.imageWidget && !data.imageInline
+        if (data.part !== part) normalized.set(part, data.part)
+        return data.ok && !data.authRequest && !data.imageWidget && !data.imageInline
       }
       const grouped = expandUngroupableUnits<any>(
         groupRenderUnits<any>(message.parts as any[]),
         (part, index) => canGroup && rendersInline(part, index),
       )
-      return canTrace ? traceRenderUnits<any>(grouped, rendersInline) : grouped
+      const units = canTrace ? traceRenderUnits<any>(grouped, rendersInline) : grouped
+      if (!normalized.size) return units
+      return units.map(unit => unit.kind === "part" ? unit : {
+        ...unit,
+        parts: unit.parts.map(part => normalized.get(part) ?? part),
+      })
     },
     [message.parts, message.id, canGroup, canTrace],
   )
@@ -1235,7 +1245,7 @@ const MessageItem = memo(function MessageItem({
                   const data = getCachedToolData(
                     toolDataCacheRef.current,
                     `cs:${dynamicToolPart.toolCallId ?? `${message.id}-${i}`}`,
-                    dynamicToolPart.state,
+                    dynamicToolPart,
                     () => computeContextSearchData(dynamicToolPart),
                   );
                   if (data === null) {
@@ -1276,7 +1286,7 @@ const MessageItem = memo(function MessageItem({
                   const data = getCachedToolData(
                     toolDataCacheRef.current,
                     `ut:${callId ?? `${message.id}-${i}`}`,
-                    untypedToolPart.state,
+                    untypedToolPart,
                     () => computeUntypedToolData(untypedToolPart),
                   );
 
@@ -1593,25 +1603,6 @@ const MessageItem = memo(function MessageItem({
         return messageElement;
 }, messageItemPropsEqual)
 
-const getToolIcon = (name: string) => {
-  const lower = (name || '').toLowerCase();
-  if (lower.includes('readfile') || lower === 'read_file' || lower === 'read') return FileText;
-  if (lower.includes('writefile') || lower === 'write_file' || lower === 'write') return FileEdit;
-  if (lower === 'edit' || lower.includes('replace') || lower.includes('update')) return EditIcon;
-  if (lower === 'bash' || lower === 'shell' || lower === 'exec' || lower.includes('command') || lower.includes('terminal')) return Terminal;
-  if (lower.includes('question') || lower.includes('ask')) return HelpCircle;
-  if (lower.includes('search') || lower.includes('grep') || lower.includes('find')) return Search;
-  if (lower.includes('listdir') || lower === 'ls' || lower === 'list_files' || lower === 'list') return List;
-  if (lower.includes('folder') || lower.includes('directory') || lower.includes('dir_')) return FolderOpen;
-  if (lower.includes('todo')) return ListChecks;
-  if (lower.includes('web') || lower.includes('fetch') || lower.includes('url') || lower.includes('http')) return Globe;
-  if (lower.includes('delete') || lower.includes('remove') || lower.includes('rm_') || lower === 'rm') return Trash2Icon;
-  if (lower.includes('git')) return GitBranch;
-  if (lower.includes('code') || lower.includes('script')) return Code2;
-  if (lower.includes('context') || lower.includes('knowledge')) return Database;
-  return Wrench;
-};
-
 const getToolPreview = (input: any): string | null => {
   if (!input || typeof input !== 'object') return null;
   if (typeof input.path === 'string') return input.path;
@@ -1664,7 +1655,6 @@ const formatOutputForDisplay = (output: any): string => {
 
 const ToolCallChip = ({ tool }: { tool: { name: string; id: string; input: any; output: any } }) => {
   const [isOpen, setIsOpen] = useState(false);
-  const Icon = getToolIcon(tool.name);
   const preview = getToolPreview(tool.input);
   const parsedOutput = parseToolOutput(tool.output);
   const hasInput = tool.input && typeof tool.input === 'object' && Object.keys(tool.input).length > 0;
@@ -1684,7 +1674,7 @@ const ToolCallChip = ({ tool }: { tool: { name: string; id: string; input: any; 
         )}
       >
         <div className="p-1 rounded bg-primary/10 shrink-0">
-          <Icon className="size-3 text-primary" />
+          <ToolIcon name={tool.name} variant="chip" />
         </div>
         <div className="flex-1 min-w-0 flex items-center gap-2">
           <span className="text-xs font-medium text-foreground shrink-0">

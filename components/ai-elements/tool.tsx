@@ -1,179 +1,206 @@
 "use client";
 
-import { isDemoMode } from "@/lib/demo/flag";
-import { TOOL_STATUS_LABELS } from "@/lib/demo/overlays";
-import { Badge } from "@/components/ui/badge";
+import type { ToolUIPart } from "ai";
+import { useTranslations } from "next-intl";
+import type { ComponentProps, ReactNode } from "react";
+
+import {
+  Check,
+  ChevronDown,
+  CircleSlash,
+  Clock,
+  Loader2,
+  XCircle,
+} from "@/components/icons";
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { isDemoMode } from "@/lib/demo/flag";
+import { TOOL_STATUS_LABELS } from "@/lib/demo/overlays";
 import { cn } from "@/lib/utils";
-import type { ToolUIPart } from "ai";
-import {
-  CheckCircle as CheckCircleIcon,
-  ChevronDown as ChevronDownIcon,
-  Circle as CircleIcon,
-  Clock as ClockIcon,
-  Wrench as WrenchIcon,
-  XCircle as XCircleIcon,
-} from "@/components/icons";
-import type { ComponentProps, ReactNode } from "react";
-import { isValidElement } from "react";
-import { CodeBlock } from "./code-block";
+import { ToolIcon } from "./tool-icon";
 
-export type ToolProps = ComponentProps<typeof Collapsible>;
-
-export const Tool = ({ className, ...props }: ToolProps) => (
+export const Tool = ({
+  className,
+  ...props
+}: ComponentProps<typeof Collapsible>) => (
   <Collapsible
-    className={cn("not-prose mb-4 w-full rounded-md border", className)}
+    className={cn(
+      "not-prose my-1 w-full min-w-0 rounded-lg border bg-muted/25 text-foreground [container-type:inline-size] [contain-intrinsic-inline-size:48rem]",
+      className,
+    )}
     {...props}
   />
 );
 
-export type ToolHeaderProps = {
-  title?: string;
-  type: ToolUIPart["type"];
-  state: ToolUIPart["state"];
-  className?: string;
-  /**
-   * Rendered as a "· N" suffix after the tool name. Set when one header
-   * stands for a run of identical calls (see the grouped tool card); the
-   * state badge then reflects the run as a whole.
-   */
-  count?: number;
+type ToolState = ToolUIPart["state"];
+
+const statusIcons = {
+  "input-streaming": Loader2,
+  "input-available": Loader2,
+  "approval-requested": Clock,
+  "approval-responded": Check,
+  "output-available": Check,
+  "output-error": XCircle,
+  "output-denied": CircleSlash,
 };
 
-const getStatusBadge = (status: ToolUIPart["state"]) => {
-  const english: Record<ToolUIPart["state"], string> = {
-    "input-streaming": "Pending",
-    "input-available": "Running",
-    "approval-requested": "Awaiting Approval",
-    "approval-responded": "Responded",
-    "output-available": "Completed",
-    "output-error": "Error",
-    "output-denied": "Denied",
-  };
-  // No i18n key exists for these; the demo shows German, the product is unchanged.
-  const labels = isDemoMode() ? TOOL_STATUS_LABELS : english;
-
-  const icons: Record<ToolUIPart["state"], ReactNode> = {
-    "input-streaming": <CircleIcon className="size-4" />,
-    "input-available": <ClockIcon className="size-4 animate-pulse" />,
-    "approval-requested": <ClockIcon className="size-4 text-yellow-600" />,
-    "approval-responded": <CheckCircleIcon className="size-4 text-blue-600" />,
-    "output-available": <CheckCircleIcon className="size-4 text-green-600" />,
-    "output-error": <XCircleIcon className="size-4 text-red-600" />,
-    "output-denied": <XCircleIcon className="size-4 text-orange-600" />,
-  };
-
-  return (
-    <Badge className="gap-1.5 rounded-full text-xs" variant="secondary">
-      {icons[status]}
-      {labels[status]}
-    </Badge>
-  );
-};
-
-export const ToolHeader = ({
-  className,
-  title,
-  type,
+function ToolStatus({
   state,
-  count,
-  ...props
-}: ToolHeaderProps) => (
-  <CollapsibleTrigger
-    className={cn(
-      "flex w-full items-center justify-between gap-4 p-3",
-      className
-    )}
-    {...props}
-  >
-    <div className="flex items-center gap-2">
-      <WrenchIcon className="size-4 text-muted-foreground" />
-      <span className="font-medium text-sm">
-        {title ?? type.split("-").slice(1).join("-")}
-      </span>
-      {typeof count === "number" && count > 1 && (
-        <span className="text-muted-foreground text-sm tabular-nums">
-          · {count}
-        </span>
-      )}
-      {getStatusBadge(state)}
-    </div>
-    <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-data-[state=open]:rotate-180" />
-  </CollapsibleTrigger>
-);
-
-export type ToolContentProps = ComponentProps<typeof CollapsibleContent>;
-
-export const ToolContent = ({ className, ...props }: ToolContentProps) => (
-  <CollapsibleContent
-    className={cn(
-      "data-[state=closed]:fade-out-0 data-[state=closed]:slide-out-to-top-2 data-[state=open]:slide-in-from-top-2 text-popover-foreground outline-none data-[state=closed]:animate-out data-[state=open]:animate-in",
-      className
-    )}
-    {...props}
-  />
-);
-
-export type ToolInputProps = ComponentProps<"div"> & {
-  input: ToolUIPart["input"];
-};
-
-export const ToolInput = ({ className, input, ...props }: ToolInputProps) => (
-  <div className={cn("space-y-2 overflow-hidden p-4", className)} {...props}>
-    <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-      Parameters
-    </h4>
-    <div className="rounded-md bg-muted/50">
-      <CodeBlock code={JSON.stringify(input, null, 2)} language="json" />
-    </div>
-  </div>
-);
-
-export type ToolOutputProps = ComponentProps<"div"> & {
-  output: ToolUIPart["output"];
-  errorText: ToolUIPart["errorText"];
-};
-
-export const ToolOutput = ({
-  className,
-  output,
-  errorText,
-  ...props
-}: ToolOutputProps) => {
-  if (!(output || errorText)) {
-    return null;
-  }
-
-  let Output = <div>{output as ReactNode}</div>;
-
-  if (typeof output === "object" && !isValidElement(output)) {
-    Output = (
-      <CodeBlock code={JSON.stringify(output, null, 2)} language="json" />
-    );
-  } else if (typeof output === "string") {
-    Output = <CodeBlock code={output} language="json" />;
-  }
+  errors = 0,
+}: {
+  state: ToolState;
+  errors?: number;
+}) {
+  const t = useTranslations("chat");
+  const Icon = statusIcons[state];
+  const running = Icon === Loader2;
+  const done = state === "output-available";
+  const label = isDemoMode()
+    ? TOOL_STATUS_LABELS[state]
+    : t(`tool.status.${state}`);
 
   return (
-    <div className={cn("space-y-2 p-4", className)} {...props}>
-      <h4 className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
-        {errorText ? "Error" : "Result"}
-      </h4>
-      <div
+    <span
+      title={label}
+      className={cn(
+        "relative inline-flex shrink-0 items-center gap-1 text-xs",
+        done && "text-success",
+        state === "output-error" && "text-destructive",
+        state === "output-denied" && "text-warning",
+      )}
+    >
+      <Icon
+        aria-hidden="true"
+        weight={done ? "bold" : "regular"}
+        className={cn("size-3.5", running && "motion-safe:animate-spin")}
+      />
+      {state === "output-error" && errors > 0 ? (
+        <>
+          <span className="[@container(max-width:360px)]:sr-only">
+            {t("toolGroup.errors", { count: errors })}
+          </span>
+          <span
+            aria-hidden="true"
+            className="hidden [@container(max-width:360px)]:inline"
+          >
+            {label}
+          </span>
+        </>
+      ) : (
+        <span className={done ? "sr-only" : undefined}>{label}</span>
+      )}
+    </span>
+  );
+}
+
+interface ToolHeaderProps {
+  title: string;
+  state: ToolState;
+  name?: string;
+  preview?: string | null;
+  count?: number;
+  errors?: number;
+  sequence?: ReactNode;
+  nested?: boolean;
+  resultCount?: number;
+}
+
+export function ToolHeader({
+  title,
+  name,
+  state,
+  preview,
+  count,
+  errors,
+  sequence,
+  nested,
+  resultCount,
+}: ToolHeaderProps) {
+  const t = useTranslations("chat");
+  return (
+    <div
+      className={cn(
+        "relative flex min-w-0 items-center gap-2 rounded-[inherit] px-3 text-sm transition-colors hover:bg-muted/70 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-inset has-[:focus-visible]:ring-ring",
+        nested ? "min-h-10 py-1" : "min-h-12 py-2",
+      )}
+    >
+      {/* The whole row is clickable. Keep the ordered list outside the button
+          so assistive technology can navigate the individual steps. */}
+      {sequence}
+      <CollapsibleTrigger
         className={cn(
-          "overflow-x-auto rounded-md text-xs [&_table]:w-full",
-          errorText
-            ? "bg-destructive/10 text-destructive"
-            : "bg-muted/50 text-foreground"
+          "group/tool flex min-w-0 items-center gap-2 text-left outline-none before:absolute before:inset-0",
+          sequence ? "ml-auto shrink-0" : "flex-1",
         )}
       >
-        {errorText && <div>{errorText}</div>}
-        {Output}
-      </div>
+        {name && <ToolIcon name={name} variant={nested ? "step" : "summary"} />}
+        <span
+          title={title}
+          className={
+            sequence
+              ? "sr-only"
+              : cn(
+                  "relative truncate font-medium",
+                  preview &&
+                    "max-w-[45%] shrink-0 [@container(max-width:340px)]:max-w-[40%]",
+                )
+          }
+        >
+          {title}
+        </span>
+        {preview && (
+          <span
+            className="relative min-w-0 flex-1 truncate text-xs text-muted-foreground"
+            title={preview}
+          >
+            <span aria-hidden="true"> · </span>
+            {preview}
+          </span>
+        )}
+        <span className="ml-auto flex shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground">
+          {count !== undefined && (
+            <span
+              className={
+                state !== "output-available"
+                  ? "[@container(max-width:420px)]:sr-only"
+                  : "[@container(max-width:285px)]:sr-only"
+              }
+            >
+              {t("toolGroup.callCount", { count })}
+            </span>
+          )}
+          {resultCount !== undefined && (
+            <span
+              className={
+                preview ? "[@container(max-width:400px)]:sr-only" : undefined
+              }
+            >
+              {t("tool.results", { count: resultCount })}
+            </span>
+          )}
+          <ToolStatus state={state} errors={errors} />
+          <ChevronDown
+            aria-hidden="true"
+            className="size-3.5 motion-safe:transition-transform group-data-[state=open]/tool:rotate-180"
+          />
+        </span>
+      </CollapsibleTrigger>
     </div>
   );
-};
+}
+
+export const ToolContent = ({
+  className,
+  ...props
+}: ComponentProps<typeof CollapsibleContent>) => (
+  <CollapsibleContent
+    className={cn(
+      "min-w-0 motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:slide-in-from-top-1",
+      className,
+    )}
+    {...props}
+  />
+);

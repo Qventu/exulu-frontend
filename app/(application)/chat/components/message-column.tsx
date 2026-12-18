@@ -19,10 +19,6 @@
  *   stays untouched (item 50).
  */
 
-import { readToolProgress } from "@/components/tool-progress";
-import { ToolProgressBar } from "@/components/ai-elements/tool-progress";
-import { isDemoMode } from "@/lib/demo/flag";
-import { toolLabel } from "@/lib/demo/overlays";
 import type {
   ChatAddToolApproveResponseFunction,
   DynamicToolUIPart,
@@ -39,18 +35,10 @@ import {
 } from "@/components/ai-elements/conversation";
 import { Message, MessageContent } from "@/components/ai-elements/message";
 import { Response } from "@/components/ai-elements/response";
-import {
-  Tool,
-  ToolContent,
-  ToolHeader,
-  ToolInput,
-  ToolOutput,
-} from "@/components/ai-elements/tool";
 import { AgentAvatar } from "@/components/agent-avatar";
 import Logo from "@/components/logo";
 import { MessageRenderer } from "@/components/message-renderer";
 import { EmptyState } from "@/components/primitives/empty-state";
-import { Skeleton } from "@/components/ui/skeleton";
 import type { ClaimCheckSourceType } from "@/lib/api/claim-check";
 import { can } from "@/lib/rights";
 import { cn } from "@/lib/utils";
@@ -87,7 +75,8 @@ import { describeCreateProjectInput } from "../lib/create-project";
 import { ToolCallApproval } from "./tool-call-approval";
 import { ToolCallApprovalGroup } from "./tool-call-approval-group";
 import { summarizeToolGroup } from "./tool-call-group-data";
-import { ToolCallResultGroup } from "./tool-call-result-group";
+import { ToolCallResult } from "./tool-call-result";
+import { formatToolName } from "./tool-trace-data";
 import { ToolTrace } from "./tool-trace";
 import { findTrajectoryRefForFeedback } from "./trajectory-ref";
 
@@ -134,18 +123,6 @@ function makeUntypedToolPart(
     addToContext: (item: string) => void;
     addToolApprovalResponse: ChatAddToolApproveResponseFunction;
   }) => {
-    const output = untypedToolPart.output as any;
-    // Replace - and _, replace 'tool-' prefix
-    let styleToolName = untypedToolPart.type?.replace(/ /g, "-");
-    styleToolName = styleToolName?.replace(/tool-/g, "");
-    styleToolName = styleToolName?.replace(/_/g, " ");
-    styleToolName =
-      styleToolName?.charAt(0).toUpperCase() + styleToolName?.slice(1);
-    // The demo names the tool in German ("Wissenssuche", "Gedächtnis-Eintrag
-    // gespeichert"); the product shows the raw name with underscores spaced.
-    const rawToolName = (untypedToolPart.type ?? "").replace(/^tool-/, "");
-    const toolTitle = isDemoMode() ? toolLabel(rawToolName) : styleToolName;
-
     // Memory cards (spec §4.1) replace the generic approval card for
     // tool-memory_* parts. No "Allow for this chat" — the card is the
     // consent. Guests never see memory cards.
@@ -197,56 +174,24 @@ function makeUntypedToolPart(
           key={callId}
           toolCallId={toolCallId}
           payload={oauthRequest!}
-          providerLabel={styleToolName}
+          providerLabel={formatToolName(untypedToolPart)}
           onSubmitted={(provider) => onCredentialResume(provider, "oauth")}
         />
       );
     }
-
-    // A tool yielding generic progress: its preliminary output is a status,
-    // not a result, so the card stays "running" and shows a bar instead.
-    const progress = readToolProgress(untypedToolPart);
 
     const showProjectLink =
       (untypedToolPart.type as string) === "tool-create_project" && untypedToolPart.state === "output-available";
 
     return (
       <>
-        <Tool key={callId} className="mt-3" defaultOpen={false} data-demo-id="chat-tool-trace">
-          <ToolHeader
-            title={toolTitle}
-            // The product title-cases a tool name ("Context Search"); a German
-            // label is a phrase and must keep its own casing.
-            className={isDemoMode() ? undefined : "capitalize"}
-            type={styleToolName as `tool-${string}`}
-            state={progress ? "input-available" : untypedToolPart.state}
+        <ToolCallResult key={callId} part={untypedToolPart} />
+        {showProjectLink && (
+          <OpenProjectLink
+            output={untypedToolPart.output}
+            name={describeCreateProjectInput(untypedToolPart.input).name}
           />
-          <ToolContent>
-            <ToolInput input={untypedToolPart.input} />
-            <ToolOutput
-              output={
-                output && !progress ? (
-                  // chunked: tool outputs can stream in while expanded — only
-                  // the growing last markdown block re-parses per tick.
-                  <Response chunked>
-                    {typeof output === "string"
-                      ? output
-                      : JSON.stringify(output, null, 2)}
-                  </Response>
-                ) : (
-                  !untypedToolPart.errorText && (
-                    <Skeleton className="h-4 w-full" />
-                  )
-                )
-              }
-              errorText={untypedToolPart.errorText}
-            />
-          </ToolContent>
-        </Tool>
-          {progress && <ToolProgressBar progress={progress} title={toolTitle ?? ""} />}
-          {showProjectLink && (
-            <OpenProjectLink output={output} name={describeCreateProjectInput(untypedToolPart.input).name} />
-          )}
+        )}
       </>
     );
   };
@@ -315,7 +260,7 @@ function makeGroupedToolPart(
       );
     }
 
-    return <ToolCallResultGroup parts={parts} toolType={toolType} />;
+    return <ToolTrace parts={parts} />;
   };
   GroupedToolPart.displayName = "GroupedToolPart";
   return GroupedToolPart;

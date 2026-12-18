@@ -445,6 +445,14 @@ describe("generic tool progress grouping", () => {
   const progressing = () =>
     ingest({ preliminary: true, output: { status: "progress", label: "Lines", done: 1, total: 4 } });
 
+  it("keeps a dynamic tool's progress visible beside other calls", () => {
+    const live = { ...progressing(), type: "dynamic-tool", toolName: "ingest" };
+    expect(shape(traceRenderUnits(groupRenderUnits([tool("tool-search"), live]), () => true))).toEqual([
+      "part:tool-search",
+      "part:dynamic-tool",
+    ]);
+  });
+
   it("keeps a tool that is showing progress standalone, out of groups and traces", () => {
     expect(shape(groupRenderUnits([ingest(), ingest(), progressing()]))).toEqual([
       "group:tool-ingest_documentx2",

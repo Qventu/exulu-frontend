@@ -1,122 +1,115 @@
 "use client";
 
-/**
- * ToolTrace — ONE collapsed card for a run of consecutive tool calls of any
- * kind, in place of N stacked "Completed" blocks.
- *
- * The parallel fan-out (20 × jira_get_issue in one step) already folds into
- * tool-call-result-group.tsx. This is the other half: the sequential agent
- * loop — Bash, a Hubspot list, Bash again, four Hubspot reads, one call per
- * step — which left eight cards between the question and the answer
- * (message-renderer-tool-groups.ts traceRenderUnits decides what is a run).
- *
- * Closed, it reads "Tool calls · 8  [Completed]" over one sequence line —
- * "Bash → Hubspot list tools → Bash → … → Hubspot read ×4" — so the whole
- * route is legible at a glance (transparency without the scroll). A failed
- * step is marked in the line; the running one pulses while the stream is
- * live. Open, it lists one row per call named by its tool and input preview,
- * each its own collapsible with input and output — nothing is hidden, just
- * nested one level deeper (same rows as the grouped card).
- */
-
 import type { DynamicToolUIPart } from "ai";
-import { ChevronRight, XCircle } from "@/components/icons";
 import { useTranslations } from "next-intl";
 
 import { Tool, ToolContent, ToolHeader } from "@/components/ai-elements/tool";
-import { isDemoMode } from "@/lib/demo/flag";
-import { toolLabel } from "@/lib/demo/overlays";
+import { ToolIcon } from "@/components/ai-elements/tool-icon";
+import { ArrowRight, XCircle } from "@/components/icons";
 import { cn } from "@/lib/utils";
 
-import { getInputSummary } from "./tool-call-group-data";
-import { ToolCallRow } from "./tool-call-result-group";
-import {
-  formatToolName,
-  rawToolName,
-  summarizeToolTrace,
-} from "./tool-trace-data";
+import { displayToolName, ToolCallResult } from "./tool-call-result";
+import { summarizeToolTrace, type ToolTraceStep } from "./tool-trace-data";
 
-const RUNNING = new Set<string>(["input-streaming", "input-available"]);
-
-/** Product: "Hubspot read"; demo: the German label for the raw tool name. */
-const displayName = (name: string, raw: string): string =>
-  isDemoMode() ? toolLabel(raw) : name;
+function ToolSequence({ steps }: { steps: ToolTraceStep[] }) {
+  const t = useTranslations("chat");
+  const multiple = steps.length > 1;
+  const compact =
+    steps.length > 2
+      ? "[@container(max-width:540px)]:sr-only"
+      : "[@container(max-width:450px)]:sr-only";
+  // For a long route keep the first and most recent tools, with the
+  // number of calls between them. The full list is always available below.
+  const visible =
+    steps.length <= 3
+      ? steps
+      : [
+          steps[0],
+          {
+            omitted: steps
+              .slice(1, -1)
+              .reduce((sum, item) => sum + item.count, 0),
+          },
+          steps[steps.length - 1],
+        ];
+  return (
+    <ol
+      aria-label={t("toolTrace.sequence")}
+      className="flex min-w-0 items-center"
+    >
+      {visible.map((step, index) => (
+        <li
+          key={index}
+          className={cn(
+            "flex min-w-0 max-w-full items-center gap-1.5 [@container(max-width:340px)]:gap-1",
+            "omitted" in step && "shrink-0",
+          )}
+        >
+          {index > 0 && (
+            <ArrowRight
+              aria-hidden="true"
+              className="ml-1.5 size-3.5 shrink-0 text-muted-foreground/60 [@container(max-width:340px)]:ml-1 [@container(max-width:340px)]:size-3"
+            />
+          )}
+          {"omitted" in step ? (
+            <span className="text-xs text-muted-foreground">
+              {t("tool.more", { count: step.omitted })}
+            </span>
+          ) : (
+            <>
+              <ToolIcon name={step.raw} />
+              <span
+                className={cn(
+                  "truncate font-medium",
+                  multiple && compact,
+                  step.state === "input-available" &&
+                    "motion-safe:animate-pulse",
+                )}
+              >
+                {displayToolName(step.name, step.raw)}
+              </span>
+              {step.count > 1 && multiple && (
+                <span className="shrink-0 text-xs tabular-nums text-muted-foreground [@container(max-width:265px)]:sr-only">{` ×${step.count}`}</span>
+              )}
+              {multiple &&
+                (step.state === "output-error" ||
+                  step.state === "output-denied") && (
+                  <XCircle
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-destructive [@container(max-width:540px)]:hidden"
+                  />
+                )}
+            </>
+          )}
+        </li>
+      ))}
+    </ol>
+  );
+}
 
 export interface ToolTraceProps {
-  /** The run's calls, in order (step-start parts already dropped). */
   parts: DynamicToolUIPart[];
 }
 
-export const ToolTrace = ({ parts }: ToolTraceProps) => {
+/** Parallel batches and sequential runs share a single, ordered activity list. */
+export function ToolTrace({ parts }: ToolTraceProps) {
   const t = useTranslations("chat");
   const summary = summarizeToolTrace(parts);
 
   return (
-    <Tool className="mt-3" defaultOpen={false} data-demo-id="chat-tool-trace">
+    <Tool data-demo-id="chat-tool-trace">
       <ToolHeader
         title={t("toolTrace.title")}
-        type={"tool-trace" as `tool-${string}`}
         state={summary.state}
         count={parts.length}
-        className="pb-1"
+        errors={summary.errorCount}
+        sequence={<ToolSequence steps={summary.sequence} />}
       />
-      {/* The route, outside the trigger: a plain list the header never
-          swallows into its accessible name. */}
-      <ol
-        aria-label={t("toolTrace.sequence")}
-        className="flex flex-wrap items-center gap-y-1 px-3 pb-3 pl-9 text-xs text-muted-foreground"
-      >
-        {summary.sequence.map((step, index) => {
-          const failed =
-            step.state === "output-error" || step.state === "output-denied";
-          const running = RUNNING.has(step.state);
-          return (
-            <li key={`${step.raw}-${index}`} className="flex items-center">
-              {index > 0 ? (
-                <ChevronRight
-                  aria-hidden="true"
-                  className="mx-1 size-3 shrink-0 opacity-60"
-                />
-              ) : null}
-              <span
-                className={cn(
-                  "inline-flex items-center gap-1 whitespace-nowrap",
-                  failed && "text-destructive",
-                  running && "text-foreground motion-safe:animate-pulse",
-                )}
-              >
-                {failed ? (
-                  <XCircle aria-hidden="true" className="size-3" />
-                ) : null}
-                {displayName(step.name, step.raw)}
-                {step.count > 1 ? ` ×${step.count}` : ""}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-      <ToolContent>
-        {summary.errorCount > 0 ? (
-          <div className="px-4 pb-2 text-xs text-destructive">
-            {t("toolGroup.errors", { count: summary.errorCount })}
-          </div>
-        ) : null}
-        <div>
-          {parts.map((part, index) => {
-            const name = displayName(formatToolName(part), rawToolName(part));
-            const preview = getInputSummary(part.input);
-            return (
-              <ToolCallRow
-                key={part.toolCallId ?? `${part.type}-${index}`}
-                part={part}
-                index={index}
-                total={parts.length}
-                title={preview ? `${name} · ${preview}` : name}
-              />
-            );
-          })}
-        </div>
+      <ToolContent className="relative rounded-b-[inherit] border-t bg-background py-1 before:absolute before:bottom-6 before:left-6 before:top-6 before:w-px before:bg-border">
+        {parts.map((part, index) => (
+          <ToolCallResult key={part.toolCallId ?? index} part={part} nested />
+        ))}
       </ToolContent>
     </Tool>
   );
-};
+}

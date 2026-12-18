@@ -6,7 +6,7 @@
  */
 import type { DynamicToolUIPart, ToolUIPart } from "ai";
 
-import { aggregateToolState } from "./tool-call-group-data";
+import { aggregateToolState, toolDisplayState } from "./tool-call-group-data";
 
 const capitalize = (value: string): string =>
   value.charAt(0).toUpperCase() + value.slice(1);
@@ -57,7 +57,7 @@ export function summarizeToolTrace(
   let errorCount = 0;
 
   for (const part of parts) {
-    if (part.state === "output-error") errorCount += 1;
+    if (toolDisplayState(part) === "output-error") errorCount += 1;
     const name = formatToolName(part);
     const last = sequence[sequence.length - 1];
     if (last && last.name === name) {
@@ -68,7 +68,7 @@ export function summarizeToolTrace(
         name,
         raw: rawToolName(part),
         count: 1,
-        state: part.state,
+        state: toolDisplayState(part),
       });
       members.push([part]);
     }
