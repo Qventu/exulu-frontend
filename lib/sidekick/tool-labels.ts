@@ -11,6 +11,10 @@ const LABEL_KEYS: Record<string, string> = {
   [SIDEKICK_TOOL_NAMES.settingsRead]: "tools.settingsRead",
   [SIDEKICK_TOOL_NAMES.integrationRequests]: "tools.integrationRequests",
   [SIDEKICK_TOOL_NAMES.integrationTest]: "tools.integrationTest",
+  // The connector tools without a card of their own: their finished calls use the generic header.
+  [SIDEKICK_TOOL_NAMES.connectorApp]: "tools.connectorApp",
+  [SIDEKICK_TOOL_NAMES.connectorTools]: "tools.connectorTools",
+  [SIDEKICK_TOOL_NAMES.connectorTest]: "tools.connectorTest",
 };
 
 /** The message key for a raw tool name ("sidekick_read"), or null. */
@@ -38,6 +42,10 @@ const WORKING_LABEL_KEYS: Record<string, string> = {
   [SIDEKICK_TOOL_NAMES.routineRun]: "tools.routineRun",
   [SIDEKICK_TOOL_NAMES.routineEmailTrigger]: "tools.routineEmailTrigger",
   [SIDEKICK_TOOL_NAMES.requestSecret]: "tools.requestSecret",
+  // The three connector tools with a card (connector-approval.tsx): only their working line.
+  [SIDEKICK_TOOL_NAMES.connectorPropose]: "tools.connectorPropose",
+  [SIDEKICK_TOOL_NAMES.connectorReview]: "tools.connectorReview",
+  [SIDEKICK_TOOL_NAMES.connectorRemove]: "tools.connectorRemove",
 };
 
 /** The message key for a running tool ("sidekick_agent_update"), or null. */

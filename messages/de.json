@@ -7230,7 +7230,64 @@
       "settingsSet": "Ändert die Einstellungen des Sidekick",
       "integrationRequests": "Sucht, was auf Freigabe wartet",
       "integrationDecide": "Gibt die Verbindung frei",
-      "integrationTest": "Testet eine Anfrage-Aktion"
+      "integrationTest": "Testet eine Anfrage-Aktion",
+      "connectorPropose": "Schlägt einen Konnektor vor",
+      "connectorApp": "Speichert die App-Angaben",
+      "connectorTools": "Listet die Tools des Konnektors auf",
+      "connectorReview": "Prüft die Tools des Konnektors",
+      "connectorTest": "Testet ein Tool des Konnektors",
+      "connectorRemove": "Entfernt den Konnektor"
+    },
+    "connector": {
+      "propose": {
+        "title": "Eine Verbindung zu einem anderen System erlauben?",
+        "name": "Konnektor",
+        "address": "Adresse",
+        "contact": "Die Plattform wird kontaktieren",
+        "signIn": "Anmelde-Adresse (Ihr Browser wird dorthin geschickt)",
+        "explain": "Es wird nichts kontaktiert, bevor Sie es erlauben. Danach meldet sich jede Person mit dem eigenen Konto an.",
+        "noHost": "Diese Adresse kann nicht gelesen werden, daher kann nichts erlaubt werden."
+      },
+      "review": {
+        "title": "Die Tools dieses Konnektors prüfen",
+        "explain": "Legen Sie fest, was jedes Tool darf. Es wird nichts gespeichert, bevor Sie „Prüfung speichern“ wählen.",
+        "count": "{count, plural, one {# Tool} other {# Tools}}",
+        "list": "Tools von {name}",
+        "choiceFor": "Was {tool} darf",
+        "reads": "Liest",
+        "changes": "Ändert Daten",
+        "off": "Aus",
+        "isNew": "Neu",
+        "isChanged": "Seit der letzten Prüfung geändert",
+        "showMore": "Mehr anzeigen",
+        "showLess": "Weniger anzeigen",
+        "noDescription": "Keine Beschreibung",
+        "unavailable": "Die Beschreibung dieses Tools ist in diesem Chat nicht mehr vorhanden, daher wird es nicht geändert.",
+        "none": "Keines dieser Tools kann angezeigt werden. Bitten Sie den Sidekick, sie erneut aufzulisten.",
+        "save": "Prüfung speichern"
+      },
+      "remove": {
+        "title": "Diesen Konnektor entfernen?",
+        "explain": "Damit wird der Konnektor für alle entfernt:",
+        "signIns": "Die Anmeldung jeder Person bei ihm",
+        "agents": "Sein Platz bei jedem Agenten",
+        "confirm": "Entfernen",
+        "cancel": "Abbrechen"
+      },
+      "result": {
+        "savedWaiting": "Der Konnektor „{name}“ wurde gespeichert und wartet auf Freigabe.",
+        "needsAddress": "Beim Konnektor „{name}“ muss noch eine weitere Adresse erlaubt werden.",
+        "setUp": "Der Konnektor „{name}“ ist eingerichtet.",
+        "noSignIn": "Der Konnektor „{name}“ wurde gespeichert, hat aber noch keine Anmeldung.",
+        "stillToDo": "Noch zu tun",
+        "address": "Seine Adresse erlauben",
+        "app_details": "Die App-Angaben ergänzen",
+        "first_sign_in": "Sich einmal anmelden",
+        "review": "Seine Tools prüfen",
+        "reviewed": "{count, plural, one {# Tool} other {# Tools}} von „{name}“ geprüft.",
+        "removed": "Der Konnektor „{name}“ wurde entfernt.",
+        "changedMeanwhile": "Die Tools haben sich geändert, nachdem sie angezeigt wurden. Es wurde nichts gespeichert."
+      }
     },
     "secret": {
       "title": "Der Sidekick braucht einen Schlüssel",

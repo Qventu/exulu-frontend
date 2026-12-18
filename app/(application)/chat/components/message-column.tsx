@@ -87,6 +87,8 @@ import { SidekickOpCard } from "./sidekick-op-card";
 import { SidekickSecretCard } from "./sidekick-secret-card";
 import { isSidekickSecretPart } from "./sidekick-secret-card-data";
 import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
+import { ConnectorCard } from "./connector-approval";
+import { ConnectorToolsContext, connectorSnapshotKey, isConnectorCardPart, readConnectorSnapshots } from "./connector-card-data";
 import { isSidekickOpPart } from "./sidekick-op-card-data";
 import { SkillCard } from "./skill-card";
 import { isSkillToolPart } from "./skill-card-data";
@@ -189,6 +191,11 @@ function makeUntypedToolPart(
           addToolApprovalResponse={addToolApprovalResponse}
         />
       );
+    }
+    // The connector setup cards (allow an address, review the tools, remove)
+    // are security decisions too: always their own card, on every surface.
+    if (isConnectorCardPart(untypedToolPart)) {
+      return <ConnectorCard key={callId} part={untypedToolPart} addToolApprovalResponse={addToolApprovalResponse} />;
     }
     // Its eval and routine card (test sets, test runs, routines, schedule,
     // run, e-mail trigger) likewise; outside the panel the generic rendering.
@@ -564,10 +571,14 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
   // The tool calls of the message streaming now (sidekick-live-calls.ts).
   const liveCallKey = liveToolCallKey(messages, status);
   const liveCalls = useMemo(() => liveToolCallSet(liveCallKey), [liveCallKey]);
+  // The tool lists shown earlier in the chat: the connector review card finds its definitions there.
+  const connectorKey = connectorSnapshotKey(messages);
+  const connectorSnapshots = useMemo(() => readConnectorSnapshots(connectorKey), [connectorKey]);
 
   return (
     <SessionProjectContext.Provider value={controller.session?.project ?? ""}>
       <LiveToolCallsContext.Provider value={liveCalls}>
+      <ConnectorToolsContext.Provider value={connectorSnapshots}>
         <Conversation data-demo-id="chat-messages">
           {isEmpty && (
             <div className="flex size-full items-center justify-center overflow-y-auto">
@@ -669,6 +680,7 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
           {/* Item 35: stick-to-bottom + floating jump button. */}
           <ConversationScrollButton aria-label={t("messages.scrollToBottom")} />
         </Conversation>
+      </ConnectorToolsContext.Provider>
       </LiveToolCallsContext.Provider>
 
       <FeedbackDialog

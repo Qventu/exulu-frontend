@@ -66,6 +66,12 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   // The Sidekick's approval of an integration (the op card): shows exactly what
   // is approved, and each call asks on its own.
   "tool-sidekick_integration_decide",
+  // The connector setup cards (connector-approval.tsx): propose, review and
+  // remove each ask a super admin on their own card, and the decision they
+  // send back is what the tool acts on. Never a batch.
+  "tool-sidekick_connector_propose",
+  "tool-sidekick_connector_review",
+  "tool-sidekick_connector_remove",
   // A request action that changes data in another system asks on its own card
   // (what it changes, where, with which values). A batch "Allow all" would
   // approve changes nobody read, so these never group.

@@ -28,3 +28,25 @@ describe("the Sidekick's integration tools", () => {
     expect(sidekickWorkingLabelKey("sidekick_integration_decide")).toBe("tools.integrationDecide");
   });
 });
+
+describe("the Sidekick's connector tools", () => {
+  test("the three without a card are read-only labels, all six have a working label", () => {
+    for (const [name, key] of [
+      ["sidekick_connector_app", "tools.connectorApp"],
+      ["sidekick_connector_tools", "tools.connectorTools"],
+      ["sidekick_connector_test", "tools.connectorTest"],
+    ] as const) {
+      expect(sidekickToolLabelKey(name)).toBe(key);
+      expect(sidekickWorkingLabelKey(name)).toBe(key);
+    }
+    expect(sidekickWorkingLabelKey("sidekick_connector_propose")).toBe("tools.connectorPropose");
+    expect(sidekickWorkingLabelKey("sidekick_connector_review")).toBe("tools.connectorReview");
+    expect(sidekickWorkingLabelKey("sidekick_connector_remove")).toBe("tools.connectorRemove");
+  });
+
+  test("the three with a card have no header label", () => {
+    for (const name of ["sidekick_connector_propose", "sidekick_connector_review", "sidekick_connector_remove"]) {
+      expect(sidekickToolLabelKey(name)).toBeNull();
+    }
+  });
+});

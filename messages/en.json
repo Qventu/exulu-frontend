@@ -7230,7 +7230,64 @@
       "settingsSet": "Changing the Sidekick's settings",
       "integrationRequests": "Looking up what waits for approval",
       "integrationDecide": "Approving the integration",
-      "integrationTest": "Testing a request action"
+      "integrationTest": "Testing a request action",
+      "connectorPropose": "Proposing a connector",
+      "connectorApp": "Saving the app details",
+      "connectorTools": "Listing the connector's tools",
+      "connectorReview": "Reviewing the connector's tools",
+      "connectorTest": "Testing a connector tool",
+      "connectorRemove": "Removing the connector"
+    },
+    "connector": {
+      "propose": {
+        "title": "Allow a connection to another system?",
+        "name": "Connector",
+        "address": "Address",
+        "contact": "The platform will contact",
+        "signIn": "Sign-in address (your browser is sent here)",
+        "explain": "Nothing is contacted until you allow it. Each person then signs in with their own account.",
+        "noHost": "This address cannot be read, so nothing can be allowed."
+      },
+      "review": {
+        "title": "Review the tools of this connector",
+        "explain": "Choose what each tool may do. Nothing is saved until you press Save review.",
+        "count": "{count, plural, one {# tool} other {# tools}}",
+        "list": "Tools of {name}",
+        "choiceFor": "What {tool} may do",
+        "reads": "Reads",
+        "changes": "Changes data",
+        "off": "Off",
+        "isNew": "New",
+        "isChanged": "Changed since the last review",
+        "showMore": "Show more",
+        "showLess": "Show less",
+        "noDescription": "No description",
+        "unavailable": "The description of this tool is not in this chat any more, so it is not changed.",
+        "none": "None of these tools can be shown. Ask the Sidekick to list them again.",
+        "save": "Save review"
+      },
+      "remove": {
+        "title": "Remove this connector?",
+        "explain": "This removes the connector for everyone:",
+        "signIns": "Every person's sign-in to it",
+        "agents": "Its place on every agent",
+        "confirm": "Remove",
+        "cancel": "Cancel"
+      },
+      "result": {
+        "savedWaiting": "The connector “{name}” was saved and waits for approval.",
+        "needsAddress": "The connector “{name}” needs one more address to be allowed.",
+        "setUp": "The connector “{name}” is set up.",
+        "noSignIn": "The connector “{name}” was saved, but it has no sign-in yet.",
+        "stillToDo": "Still to do",
+        "address": "Allow its address",
+        "app_details": "Add the app details",
+        "first_sign_in": "Sign in once",
+        "review": "Review its tools",
+        "reviewed": "{count, plural, one {Reviewed # tool} other {Reviewed # tools}} of “{name}”.",
+        "removed": "The connector “{name}” was removed.",
+        "changedMeanwhile": "The tools changed after they were shown. Nothing was saved."
+      }
     },
     "secret": {
       "title": "The Sidekick needs a key",

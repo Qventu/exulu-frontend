@@ -160,6 +160,14 @@ describe("groupRenderUnits", () => {
     },
   );
 
+  it.each(["tool-sidekick_connector_propose", "tool-sidekick_connector_review", "tool-sidekick_connector_remove"])(
+    "keeps %s out of grouping: each connector card is its own consent",
+    (type) => {
+      expect(GROUPING_EXCLUDED_TOOL_TYPES).toContain(type);
+      expect(shape(groupRenderUnits([tool(type), tool(type)]))).toEqual([`part:${type}`, `part:${type}`]);
+    },
+  );
+
   it("never groups context_search tools regardless of prefix", () => {
     const parts = [
       tool("tool-agentic_context_search"),

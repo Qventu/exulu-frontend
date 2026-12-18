@@ -22,6 +22,12 @@ export const SIDEKICK_TOOL_NAMES = {
   integrationRequests: "sidekick_integration_requests",
   integrationDecide: "sidekick_integration_decide",
   integrationTest: "sidekick_integration_test",
+  connectorPropose: "sidekick_connector_propose",
+  connectorApp: "sidekick_connector_app",
+  connectorTools: "sidekick_connector_tools",
+  connectorReview: "sidekick_connector_review",
+  connectorTest: "sidekick_connector_test",
+  connectorRemove: "sidekick_connector_remove",
 } as const;
 
 /** The message part types of the two change tools. */
