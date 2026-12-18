@@ -6,7 +6,6 @@ import { randomInt } from "crypto";
 import PostgresAdapter from "@auth/pg-adapter"
 import { Pool } from "pg"
 import bcrypt from "bcryptjs";
-import { SignJWT, importJWK } from "jose"
 import GoogleProvider from "next-auth/providers/google";
 import AzureADProvider from "next-auth/providers/azure-ad";
 import { Provider } from "next-auth/providers/index";
