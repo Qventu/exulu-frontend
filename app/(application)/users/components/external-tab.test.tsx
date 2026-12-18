@@ -23,6 +23,7 @@ vi.mock("../hooks", () => ({
   }),
   useRemoveUsers: () => vi.fn(),
   useUpdateUser: () => vi.fn(),
+  useInvalidateUserTokens: () => ({ invalidate: vi.fn(), pending: false }),
 }));
 
 const releasedMock = vi.fn();
