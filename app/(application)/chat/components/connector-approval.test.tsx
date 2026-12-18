@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { DynamicToolUIPart } from "ai";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
-import { afterEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
@@ -13,8 +13,15 @@ vi.mock("next/navigation", () => ({
 import de from "@/messages/de.json";
 import en from "@/messages/en.json";
 
+// The review card loads its tool list from the server; here the list is whatever the test stored.
+const loadReviewList = vi.fn<(connector: string) => Promise<unknown>>();
+vi.mock("@/lib/connectors", async (original) => ({
+  ...(await original<typeof import("@/lib/connectors")>()),
+  loadConnectorReviewList: (connector: string) => loadReviewList(connector),
+}));
+
 import { ConnectorCard } from "./connector-approval";
-import { connectorSnapshotKey, ConnectorToolsContext, readConnectorSnapshots } from "./connector-card-data";
+import { parseReviewList } from "./connector-card-data";
 
 const flat = (o: unknown, prefix = ""): string[] =>
   typeof o === "object" && o !== null
@@ -29,24 +36,20 @@ const tool = (name: string, over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-const snapshotMessages = (connector: string, tools: unknown[], extra: Record<string, unknown> = {}) => [
-  {
-    role: "assistant",
-    parts: [
-      {
-        type: "tool-sidekick_connector_tools",
-        state: "output-available",
-        output: { type: "sidekick_connector_tools", connector: { id: "c1", name: connector, url: "https://x" }, tools, waitsFor: [], whoCanApprove: "", result: "", ...extra },
-      },
-    ],
-  },
-];
+/** What GET /connectors/review-list answers for these tools. */
+const stored = (tools: unknown[], extra: Record<string, unknown> = {}) => ({
+  ok: true,
+  connector: { id: "c1", name: "crm" },
+  storedAt: "2026-12-18T10:00:00.000Z",
+  own: true,
+  tools,
+  ...extra,
+});
 
-function Tree({ children, messages = [] as unknown[], locale = "en" }: { children: React.ReactNode; messages?: unknown[]; locale?: "en" | "de" }) {
-  const snapshots = React.useMemo(() => readConnectorSnapshots(connectorSnapshotKey(messages as never)), [messages]);
+function Tree({ children, locale = "en" }: { children: React.ReactNode; locale?: "en" | "de" }) {
   return (
     <NextIntlClientProvider locale={locale} messages={locale === "en" ? en : de}>
-      <ConnectorToolsContext.Provider value={snapshots}>{children}</ConnectorToolsContext.Provider>
+      {children}
     </NextIntlClientProvider>
   );
 }
@@ -54,15 +57,27 @@ function Tree({ children, messages = [] as unknown[], locale = "en" }: { childre
 const part = (type: string, input: Record<string, unknown>, extra: Record<string, unknown> = {}) =>
   ({ type: `tool-${type}`, toolCallId: "c1", state: "approval-requested", input, approval: { id: "ap-1" }, ...extra }) as unknown as DynamicToolUIPart;
 
-const show = (p: DynamicToolUIPart, respond = vi.fn(), messages: unknown[] = [], locale: "en" | "de" = "en") => {
+const show = (p: DynamicToolUIPart, respond = vi.fn(), locale: "en" | "de" = "en") => {
   render(
-    <Tree messages={messages} locale={locale}>
+    <Tree locale={locale}>
       <ConnectorCard part={p} addToolApprovalResponse={respond} />
     </Tree>,
   );
   return respond;
 };
 
+/** Shows the review card for a stored list and waits until the list is on screen. */
+const showReview = async (list: unknown, respond = vi.fn(), locale: "en" | "de" = "en") => {
+  loadReviewList.mockResolvedValue(list);
+  show(part("sidekick_connector_review", { connector: "crm" }), respond, locale);
+  await waitFor(() => expect(screen.queryByRole("status")).toBeNull());
+  return respond;
+};
+
+beforeEach(() => {
+  loadReviewList.mockReset();
+  loadReviewList.mockResolvedValue(stored([]));
+});
 afterEach(cleanup);
 
 const LONG = `https://mcp.example.com/${"very-long-path-segment/".repeat(12)}mcp`;
@@ -119,7 +134,7 @@ describe("the propose card", () => {
   });
 
   test("is written in German with the formal address", () => {
-    show(part("sidekick_connector_propose", input), vi.fn(), [], "de");
+    show(part("sidekick_connector_propose", input), vi.fn(), "de");
     expect(screen.getByText("Die Plattform kontaktiert")).toBeTruthy();
     expect(screen.getByText("Eine Verbindung zu einem anderen System erlauben?")).toBeTruthy();
     expect(screen.getByText("Adresse")).toBeTruthy();
@@ -127,17 +142,15 @@ describe("the propose card", () => {
   });
 });
 
-describe("the review card", () => {
-  const input = { connector: "crm", fingerprints: { read_deal: "fp-read_deal", update_deal: "fp-update_deal", old_tool: "fp-old_tool", odd: "fp-odd" } };
-  const messages = snapshotMessages("crm", [
+describe("the review card", async () => {
+  const list = stored([
     tool("read_deal", { readOnlyHint: true, description: "Reads a deal" }),
     tool("update_deal", { readOnlyHint: false, state: "changed", description: "Updates a deal" }),
     tool("old_tool", { state: "reviewed", description: "No hint at all" }),
-    tool("odd", { fingerprint: "other-fingerprint" }),
   ]);
 
-  test("one row per tool; pre-selection comes from the server's hint; new and changed are labelled", () => {
-    show(part("sidekick_connector_review", input), vi.fn(), messages);
+  test("one row per tool; pre-selection comes from the server's hint; new and changed are labelled", async () => {
+    await showReview(list);
     const read = screen.getByRole("radiogroup", { name: /read_deal/ });
     expect((within(read).getByRole("radio", { name: "Reads" }) as HTMLButtonElement).getAttribute("aria-checked")).toBe("true");
     const upd = screen.getByRole("radiogroup", { name: /update_deal/ });
@@ -150,8 +163,8 @@ describe("the review card", () => {
     expect(screen.getByText("Changed since the last review")).toBeTruthy();
   });
 
-  test("Save sends exactly the chosen value per tool with the fingerprint that was shown", () => {
-    const respond = show(part("sidekick_connector_review", input), vi.fn(), messages);
+  test("Save sends exactly the chosen value per tool with the fingerprint that was shown", async () => {
+    const respond = await showReview(list);
     fireEvent.click(within(screen.getByRole("radiogroup", { name: /read_deal/ })).getByRole("radio", { name: "Off" }));
     fireEvent.click(screen.getByRole("button", { name: "Save review" }));
     const call = respond.mock.calls[0][0] as { id: string; approved: boolean; reason: string };
@@ -168,26 +181,18 @@ describe("the review card", () => {
     });
   });
 
-  test("a tool whose shown definition is not in this chat is not decided: listed, not sent", () => {
-    const respond = show(part("sidekick_connector_review", input), vi.fn(), messages);
-    expect(screen.queryByRole("radiogroup", { name: /odd/ })).toBeNull();
-    expect(screen.getByText("odd")).toBeTruthy();
-    expect(screen.getByText("The description of this tool is not in this chat any more, so it is not changed.")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
-    const reason = JSON.parse((respond.mock.calls[0][0] as { reason: string }).reason);
-    expect(Object.keys(reason.tools)).not.toContain("odd");
-  });
-
-  test("without any shown tool Save is off and Deny still works", () => {
-    const respond = show(part("sidekick_connector_review", input), vi.fn(), []);
+  test("without a stored list Save is off, the card says what to do, and Deny still works", async () => {
+    const respond = await showReview(stored([], { storedAt: null, own: false }));
+    expect(screen.getByRole("alert").textContent).toBe("No tools are stored for this connector yet. Ask the Sidekick to list them first.");
+    expect(screen.queryByText(/stored by another person/)).toBeNull();
     expect((screen.getByRole("button", { name: "Save review" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: "Deny" }));
     expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: false });
   });
 
-  test("a long description is collapsed with a control, and the list scrolls inside the card", () => {
+  test("a long description is collapsed with a control, and the list scrolls inside the card", async () => {
     const long = "A very long description. ".repeat(30);
-    show(part("sidekick_connector_review", { connector: "crm", fingerprints: { big: "fp-big" } }), vi.fn(), snapshotMessages("crm", [tool("big", { description: long })]));
+    await showReview(stored([tool("big", { description: long })]));
     const text = screen.getByText(long.trim());
     expect(text.className).toContain("line-clamp-2");
     const more = screen.getByRole("button", { name: "Show more: big" });
@@ -198,11 +203,9 @@ describe("the review card", () => {
     expect(screen.getByRole("region", { name: "Tools of crm" }).className).toContain("overflow-y-auto");
   });
 
-  test("a saved setting is the pre-selection; without one the hint decides", () => {
-    show(
-      part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a", b: "fp-b", c: "fp-c" } }),
-      vi.fn(),
-      snapshotMessages("crm", [
+  test("a saved setting is the pre-selection; without one the hint decides", async () => {
+    await showReview(
+      stored([
         tool("a", { state: "reviewed", readOnlyHint: true, setting: "off" }),
         tool("b", { state: "reviewed", readOnlyHint: true, setting: "changes" }),
         tool("c", { readOnlyHint: false, setting: null }),
@@ -214,23 +217,19 @@ describe("the review card", () => {
     expect(checked(/What c may do/)).toBe("changes");
   });
 
-  test("a shortened description says so, collapsed and expanded", () => {
+  test("a shortened description says so, collapsed and expanded", async () => {
     const long = "Long text. ".repeat(30);
-    show(
-      part("sidekick_connector_review", { connector: "crm", fingerprints: { big: "fp-big" } }),
-      vi.fn(),
-      snapshotMessages("crm", [tool("big", { description: long, descriptionTruncated: true })]),
+    await showReview(
+      stored([tool("big", { description: long, descriptionTruncated: true })]),
     );
     expect(screen.getByText("This description is longer than shown.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Show more.*big/ }));
     expect(screen.getByText("This description is longer than shown.")).toBeTruthy();
   });
 
-  test("hidden characters in the provider's text are made visible: tool name, description, input names and descriptions", () => {
-    show(
-      part("sidekick_connector_review", { connector: "crm", fingerprints: { "read\u200Bdeal": "fp-x" } }),
-      vi.fn(),
-      snapshotMessages("crm", [
+  test("hidden characters in the provider's text are made visible: tool name, description, input names and descriptions", async () => {
+    await showReview(
+      stored([
         tool("read\u200Bdeal", {
           fingerprint: "fp-x",
           description: "Reads\u202Ea deal",
@@ -246,11 +245,9 @@ describe("the review card", () => {
     expect(document.body.textContent).not.toMatch(/[\u200B\u202E\u2060]/);
   });
 
-  test("the expanded row lists the inputs: name, type, required, description; and says when there are more", () => {
-    show(
-      part("sidekick_connector_review", { connector: "crm", fingerprints: { create: "fp-create" } }),
-      vi.fn(),
-      snapshotMessages("crm", [
+  test("the expanded row lists the inputs: name, type, required, description; and says when there are more", async () => {
+    await showReview(
+      stored([
         tool("create", {
           inputs: [
             { name: "title", type: "string", required: true, description: "The title of the deal" },
@@ -274,11 +271,9 @@ describe("the review card", () => {
     expect(screen.getByText("This tool has more inputs than shown.")).toBeTruthy();
   });
 
-  test("a tool named like an object property is decided and sent like any other", () => {
-    const respond = show(
-      part("sidekick_connector_review", { connector: "crm", fingerprints: { constructor: "fp-constructor", toString: "fp-toString" } }),
-      vi.fn(),
-      snapshotMessages("crm", [tool("constructor", { readOnlyHint: true }), tool("toString")]),
+  test("a tool named like an object property is decided and sent like any other", async () => {
+    const respond = await showReview(
+      stored([tool("constructor", { readOnlyHint: true }), tool("toString")]),
     );
     fireEvent.click(within(screen.getByRole("radiogroup", { name: /toString/ })).getByRole("radio", { name: "Off" }));
     fireEvent.click(screen.getByRole("button", { name: "Save review" }));
@@ -289,11 +284,9 @@ describe("the review card", () => {
     });
   });
 
-  test("a tool the provider changed is pre-selected by the hint, not by its old setting", () => {
-    show(
-      part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a", b: "fp-b" } }),
-      vi.fn(),
-      snapshotMessages("crm", [
+  test("a tool the provider changed is pre-selected by the hint, not by its old setting", async () => {
+    await showReview(
+      stored([
         tool("a", { state: "changed", readOnlyHint: true, setting: "off" }),
         tool("b", { state: "changed", readOnlyHint: false, setting: "reads" }),
       ]),
@@ -303,12 +296,10 @@ describe("the review card", () => {
     expect(checked(/What b may do/)).toBe("changes");
   });
 
-  test("expand buttons name their tool and point at the description", () => {
+  test("expand buttons name their tool and point at the description", async () => {
     const long = "Long text. ".repeat(30);
-    show(
-      part("sidekick_connector_review", { connector: "crm", fingerprints: { one: "fp-one", two: "fp-two" } }),
-      vi.fn(),
-      snapshotMessages("crm", [tool("one", { description: long }), tool("two", { description: long })]),
+    await showReview(
+      stored([tool("one", { description: long }), tool("two", { description: long })]),
     );
     const b1 = screen.getByRole("button", { name: "Show more: one" });
     const b2 = screen.getByRole("button", { name: "Show more: two" });
@@ -317,11 +308,9 @@ describe("the review card", () => {
     expect(b1.getAttribute("aria-controls")).not.toBe(b2.getAttribute("aria-controls"));
   });
 
-  test("a stored list says who-less: stored by another person, on a date, maybe out of date", () => {
-    show(
-      part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a" } }),
-      vi.fn(),
-      snapshotMessages("crm", [tool("a")], { source: "stored", storedBy: "42", storedAt: "2026-12-10T09:00:00.000Z" }),
+  test("a stored list says who-less: stored by another person, on a date, maybe out of date", async () => {
+    await showReview(
+      stored([tool("a")], { own: false, storedAt: "2026-12-10T09:00:00.000Z" }),
     );
     const line = screen.getByText(/stored by another person/);
     expect(line.textContent).toContain("Dec 10, 2026");
@@ -329,14 +318,64 @@ describe("the review card", () => {
     expect(line.textContent).not.toContain("42");
   });
 
-  test("a live list has no stored line", () => {
-    show(part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a" } }), vi.fn(), snapshotMessages("crm", [tool("a")], { source: "live" }));
+  test("a live list has no stored line", async () => {
+    await showReview(stored([tool("a")], { own: true }));
     expect(screen.queryByText(/stored by another person/)).toBeNull();
   });
 
-  test("a short description has no expand control", () => {
-    show(part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a" } }), vi.fn(), snapshotMessages("crm", [tool("a")]));
+  test("a short description has no expand control", async () => {
+    await showReview(stored([tool("a")]));
     expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  test("the call names the connector only, and the card asks the server for that connector's list", async () => {
+    await showReview(list);
+    expect(loadReviewList).toHaveBeenCalledTimes(1);
+    expect(loadReviewList).toHaveBeenCalledWith("crm");
+    expect(screen.getByText("(3 tools)")).toBeTruthy();
+  });
+
+  // Found on a real server with dozens of tools: the list has to be complete and scroll inside the card.
+  test("a large server: every tool gets a row and all of them are sent", async () => {
+    const many = Array.from({ length: 60 }, (_, i) => tool(`tool_${i}`, { readOnlyHint: i % 2 === 0 }));
+    const respond = await showReview(stored(many));
+    expect(screen.getAllByRole("radiogroup")).toHaveLength(60);
+    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
+    const reason = JSON.parse((respond.mock.calls[0][0] as { reason: string }).reason);
+    expect(Object.keys(reason.tools)).toHaveLength(60);
+    expect(reason.tools.tool_0).toEqual({ choice: "reads", fingerprint: "fp-tool_0" });
+    expect(reason.tools.tool_1).toEqual({ choice: "changes", fingerprint: "fp-tool_1" });
+  });
+
+  test("while the list loads Save is off and Deny works", async () => {
+    loadReviewList.mockReturnValue(new Promise(() => {}));
+    const respond = show(part("sidekick_connector_review", { connector: "crm" }));
+    expect(screen.getByRole("status").textContent).toBe("Loading the tools…");
+    expect((screen.getByRole("button", { name: "Save review" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Deny" }));
+    expect(respond).toHaveBeenCalledWith({ id: "ap-1", approved: false });
+  });
+
+  test.each([
+    ["the request fails", () => Promise.reject(new Error("offline"))],
+    ["the answer is not a list", () => Promise.resolve({ ok: false, error: "only a super admin can review a connector's tools" })],
+  ])("when %s the card says so, keeps Save off, and Try again loads the list", async (_name, answer) => {
+    loadReviewList.mockImplementationOnce(answer);
+    show(part("sidekick_connector_review", { connector: "crm" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("The tools could not be loaded.");
+    expect(document.body.textContent).not.toContain("super admin can review");
+    expect((screen.getByRole("button", { name: "Save review" }) as HTMLButtonElement).disabled).toBe(true);
+    loadReviewList.mockResolvedValue(list);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByRole("radiogroup", { name: /read_deal/ })).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect((screen.getByRole("button", { name: "Save review" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  test("the German card loads and labels the same way", async () => {
+    await showReview(list, vi.fn(), "de");
+    expect(screen.getByRole("button", { name: "Prüfung speichern" })).toBeTruthy();
   });
 });
 
@@ -377,7 +416,8 @@ describe("finished calls", () => {
       }),
     );
     expect(screen.getByText("The connector “crm” was saved and waits for approval.")).toBeTruthy();
-    expect(screen.getByText("\"crm\" was saved. Nothing was contacted.")).toBeTruthy();
+    // The tool's own sentence is written for the model, in English: the card shows its own text instead.
+    expect(screen.queryByText("\"crm\" was saved. Nothing was contacted.")).toBeNull();
     expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
   });
 
@@ -403,7 +443,7 @@ describe("finished calls", () => {
     expect(address.textContent).toBe(redirect);
     expect(address.className).toMatch(/break-(all|words)/);
     expect(fact("Also needs approval").textContent).toBe("auth.example.net");
-    expect(screen.getByText("Set up. People sign in on the page at login.example.org.").className).toContain("break-words");
+    expect(screen.queryByText("Set up. People sign in on the page at login.example.org.")).toBeNull();
   });
 
   test("a propose result in a state the card does not know has a neutral lead", () => {
@@ -490,27 +530,27 @@ describe("finished calls", () => {
   });
 });
 
-describe("snapshots of the tool list", () => {
-  test("the latest list of a connector wins and is found by lower-case name", () => {
-    const messages = [...snapshotMessages("CRM", [tool("a", { description: "old" })]), ...snapshotMessages("CRM", [tool("a", { description: "new" })])];
-    const snap = readConnectorSnapshots(connectorSnapshotKey(messages as never));
-    expect(snap.get("crm")?.tools.get("a")?.description).toBe("new");
+describe("reading the server's list", () => {
+  test("keeps the order, the first of two tools with one name, and a tool named like an object property", () => {
+    const list = parseReviewList(stored([tool("b"), tool("__proto__"), tool("b", { description: "second" }), tool("a")]))!;
+    expect(list.tools.map((t) => t.name)).toEqual(["b", "__proto__", "a"]);
+    expect(list.tools[0].description).toBe("Does b");
   });
 
-  test("a later list replaces the earlier one: a removed tool is gone, source and date are the later list's", () => {
-    const messages = [
-      ...snapshotMessages("crm", [tool("a"), tool("gone")], { source: "stored", storedAt: "2026-12-01T00:00:00.000Z" }),
-      ...snapshotMessages("crm", [tool("a")], { source: "live" }),
-    ];
-    const snap = readConnectorSnapshots(connectorSnapshotKey(messages as never)).get("crm");
-    expect([...(snap?.tools.keys() ?? [])]).toEqual(["a"]);
-    expect(snap?.source).toBe("live");
-    expect(snap?.storedAt).toBeUndefined();
+  test("leaves out entries without a name or a fingerprint, and unknown states and settings fall back", () => {
+    const list = parseReviewList(
+      stored([{ description: "nameless", fingerprint: "f" }, { name: "nofp" }, tool("ok", { state: "weird", setting: "everything", inputs: "none" })]),
+    )!;
+    expect(list.tools).toEqual([{ name: "ok", description: "Does ok", state: "new", fingerprint: "fp-ok", setting: null, inputs: [] }]);
   });
 
-  test("a tool named __proto__ is kept", () => {
-    const snap = readConnectorSnapshots(connectorSnapshotKey(snapshotMessages("crm", [tool("__proto__")]) as never));
-    expect(snap.get("crm")?.tools.get("__proto__")?.fingerprint).toBe("fp-__proto__");
+  test("an answer that is not a list is nothing", () => {
+    for (const bad of [null, "text", [], { ok: false, tools: [] }, { ok: true }, { ok: true, tools: "x" }]) expect(parseReviewList(bad)).toBeNull();
+  });
+
+  test("says whose list it is only as own or not, and when it was stored", () => {
+    expect(parseReviewList(stored([], { own: false, storedAt: "2026-12-10T09:00:00.000Z" }))).toMatchObject({ own: false, storedAt: "2026-12-10T09:00:00.000Z" });
+    expect(parseReviewList(stored([], { own: "yes", storedAt: 5 }))).toMatchObject({ own: false, storedAt: null });
   });
 });
 

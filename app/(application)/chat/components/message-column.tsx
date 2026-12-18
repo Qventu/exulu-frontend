@@ -76,13 +76,7 @@ import { SidekickSecretCard } from "./sidekick-secret-card";
 import { isSidekickSecretPart } from "./sidekick-secret-card-data";
 import { SIDEKICK_OP_PARTS } from "@/lib/sidekick/tool-names";
 import { ConnectorCard } from "./connector-approval";
-import {
-  ConnectorToolsContext,
-  connectorSnapshotKey,
-  isConnectorAppResultPart,
-  isConnectorCardPart,
-  readConnectorSnapshots,
-} from "./connector-card-data";
+import { isConnectorAppResultPart, isConnectorCardPart } from "./connector-card-data";
 import { isSidekickOpPart } from "./sidekick-op-card-data";
 import { SkillCard } from "./skill-card";
 import { isSkillToolPart } from "./skill-card-data";
@@ -522,9 +516,6 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
   // The tool calls of the message streaming now (sidekick-live-calls.ts).
   const liveCallKey = liveToolCallKey(messages, status);
   const liveCalls = useMemo(() => liveToolCallSet(liveCallKey), [liveCallKey]);
-  // The tool lists shown earlier in the chat: the connector review card finds its definitions there.
-  const connectorKey = connectorSnapshotKey(messages);
-  const connectorSnapshots = useMemo(() => readConnectorSnapshots(connectorKey), [connectorKey]);
 
   // The reviewed connector tools, read when the column mounts (one shared request, cached) so the list is
   // normally there before the first approval. The ids of the calls waiting for an answer are the retry key:
@@ -548,7 +539,6 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
     <SessionProjectContext.Provider value={controller.session?.project ?? ""}>
       <LiveToolCallsContext.Provider value={liveCalls}>
       <ConnectorsContext.Provider value={connectors}>
-      <ConnectorToolsContext.Provider value={connectorSnapshots}>
         <Conversation data-demo-id="chat-messages">
           {isEmpty && (
             <div className="flex size-full items-center justify-center overflow-y-auto">
@@ -650,7 +640,6 @@ export function MessageColumn({ controller, guestMode = false }: MessageColumnPr
           {/* Item 35: stick-to-bottom + floating jump button. */}
           <ConversationScrollButton aria-label={t("messages.scrollToBottom")} />
         </Conversation>
-      </ConnectorToolsContext.Provider>
       </ConnectorsContext.Provider>
       </LiveToolCallsContext.Provider>
 

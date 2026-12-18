@@ -1017,10 +1017,10 @@
         "guide": "Give an agent a task. Add searchable records such as a product catalogue under Knowledge. A skill describes a repeatable procedure and can include reference files. A tool performs an action, such as a web search.",
         "authorSkills": "Create and edit skills",
         "connectors": "Connectors",
-        "connectorsHint": "Remote services this agent can use. Each person signs in with their own account.",
-        "connectorsHelp": "Adding a connector stays with the Sidekick in this version.",
         "connectorFallback": "Connector",
-        "connectorSwitchAria": "Use connector {name}"
+        "connectorPickerHint": "Connector: each person signs in with their own account. {count, plural, one {# reviewed tool} other {# reviewed tools}}.",
+        "connectorRowHint": "{count, plural, =0 {None of its tools is available at the moment.} one {# reviewed tool. Each person signs in with their own account.} other {# reviewed tools. Each person signs in with their own account.}}",
+        "connectorUnknown": "This connector cannot be found any more. You can remove it."
       },
       "unsavedChanges": "Unsaved changes to this agent",
       "sessionOptimization": {
@@ -7315,8 +7315,10 @@
         "showMore": "Show more",
         "showLess": "Show less",
         "noDescription": "No description",
-        "unavailable": "The description of this tool is not in this chat any more, so it is not changed.",
-        "none": "None of these tools can be shown. Ask the Sidekick to list them again.",
+        "none": "No tools are stored for this connector yet. Ask the Sidekick to list them first.",
+        "loading": "Loading the tools…",
+        "loadFailed": "The tools could not be loaded.",
+        "retry": "Try again",
         "save": "Save review",
         "descriptionTruncated": "This description is longer than shown.",
         "stored": "This list was stored by another person and may be out of date.",

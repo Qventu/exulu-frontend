@@ -1,10 +1,8 @@
 /**
  * Pure helpers for the connector cards (connector-approval.tsx): which parts
  * they own, the host list the propose card shows and sends, the rows of the
- * review card, and what the three tools return. No React except the context
- * that carries the tool lists seen earlier in the chat.
+ * review card, and what the three tools return. No React.
  */
-import * as React from "react";
 
 export const CONNECTOR_CARD_TOOLS = {
   propose: "sidekick_connector_propose",
@@ -51,13 +49,14 @@ export function proposeHosts(input: Record<string, unknown>): { address: string;
 }
 
 // ---------------------------------------------------------------------------
-// The tool lists seen earlier in the chat
+// The tool list the review card loads
 // ---------------------------------------------------------------------------
 
 /** One top-level input of a tool, exactly as the agent's model is offered it. */
 export type ConnectorToolInput = { name: string; type: string; required: boolean; description: string };
 
 export type ConnectorToolDefinition = {
+  name: string;
   description: string;
   readOnlyHint?: boolean;
   state: "new" | "reviewed" | "changed";
@@ -71,22 +70,19 @@ export type ConnectorToolDefinition = {
   /** The tool has more top-level inputs than the list carries. */
   inputsTruncated?: boolean;
 };
-/** One tool list: where it came from and the definitions it showed. */
-export type ConnectorSnapshot = {
-  source: "live" | "stored";
-  /** When another person stored it (ISO time). Never who: the card does not show an id. */
-  storedAt?: string;
-  tools: ReadonlyMap<string, ConnectorToolDefinition>;
+
+/**
+ * A connector's stored tool list. The card loads it from the server itself (lib/connectors.ts
+ * loadConnectorReviewList): the model's call names the connector only, because the definitions of a
+ * large server do not fit into a tool result.
+ */
+export type ConnectorReviewList = {
+  /** Read with this person's own account; false when another person stored it. Never who. */
+  own: boolean;
+  /** When it was stored (ISO time); null when no list was stored yet. */
+  storedAt: string | null;
+  tools: ConnectorToolDefinition[];
 };
-/** Connector name (lower-case) → the latest list seen. */
-export type ConnectorSnapshots = ReadonlyMap<string, ConnectorSnapshot>;
-
-const EMPTY: ConnectorSnapshots = new Map();
-
-/** The review call carries only names and fingerprints; the card finds the definitions here. */
-export const ConnectorToolsContext = React.createContext<ConnectorSnapshots>(EMPTY);
-
-type Msg = { role?: unknown; parts?: unknown };
 
 const readInputs = (v: unknown): ConnectorToolInput[] =>
   (Array.isArray(v) ? v : [])
@@ -106,65 +102,34 @@ const asOutput = (value: unknown): Record<string, unknown> | null => {
   return isRecord(v) ? v : null;
 };
 
-/**
- * What the tool-list calls of the conversation returned, as one string (a stable memo key:
- * it only changes when a list does). The latest list of a connector replaces the earlier one whole: a tool the
- * provider removed is not reviewable any more, and the source and date are that list's.
- */
-export function connectorSnapshotKey(messages: readonly Msg[] | null | undefined): string {
-  // Maps throughout: a provider's tool may be named "__proto__".
-  const byConnector = new Map<string, { source: "live" | "stored"; storedAt?: string; tools: Map<string, ConnectorToolDefinition> }>();
-  for (const message of messages ?? []) {
-    if (message?.role !== "assistant" || !Array.isArray(message.parts)) continue;
-    for (const p of message.parts as unknown[]) {
-      if (!isRecord(p) || p.type !== "tool-sidekick_connector_tools" || p.state !== "output-available" || p.preliminary === true) continue;
-      const out = asOutput(p.output);
-      if (!out || out.type !== "sidekick_connector_tools" || !isRecord(out.connector) || !Array.isArray(out.tools)) continue;
-      const name = str(out.connector.name).toLowerCase();
-      if (!name) continue;
-      const stored = out.source === "stored";
-      const entry = {
-        source: stored ? ("stored" as const) : ("live" as const),
-        storedAt: stored && typeof out.storedAt === "string" ? out.storedAt : undefined,
-        tools: new Map<string, ConnectorToolDefinition>(),
-      };
-      byConnector.set(name, entry);
-      for (const t of out.tools) {
-        if (!isRecord(t) || typeof t.name !== "string" || typeof t.fingerprint !== "string") continue;
-        entry.tools.set(t.name, {
-          description: str(t.description),
-          ...(typeof t.readOnlyHint === "boolean" ? { readOnlyHint: t.readOnlyHint } : {}),
-          state: t.state === "changed" || t.state === "reviewed" ? t.state : "new",
-          fingerprint: t.fingerprint,
-          setting: CONNECTOR_CHOICES.includes(t.setting as ConnectorChoice) ? (t.setting as ConnectorChoice) : null,
-          ...(t.descriptionTruncated === true ? { descriptionTruncated: true } : {}),
-          inputs: readInputs(t.inputs),
-          ...(t.inputsTruncated === true ? { inputsTruncated: true } : {}),
-        });
-      }
-    }
+/** Reads the server's answer; null when it is not a list (the card then offers to try again). */
+export function parseReviewList(json: unknown): ConnectorReviewList | null {
+  if (!isRecord(json) || json.ok !== true || !Array.isArray(json.tools)) return null;
+  const tools: ConnectorToolDefinition[] = [];
+  const seen = new Set<string>();
+  for (const t of json.tools) {
+    if (!isRecord(t) || typeof t.name !== "string" || t.name === "" || typeof t.fingerprint !== "string" || seen.has(t.name)) continue;
+    seen.add(t.name);
+    tools.push({
+      name: t.name,
+      description: str(t.description),
+      ...(typeof t.readOnlyHint === "boolean" ? { readOnlyHint: t.readOnlyHint } : {}),
+      state: t.state === "changed" || t.state === "reviewed" ? t.state : "new",
+      fingerprint: t.fingerprint,
+      setting: CONNECTOR_CHOICES.includes(t.setting as ConnectorChoice) ? (t.setting as ConnectorChoice) : null,
+      ...(t.descriptionTruncated === true ? { descriptionTruncated: true } : {}),
+      inputs: readInputs(t.inputs),
+      ...(t.inputsTruncated === true ? { inputsTruncated: true } : {}),
+    });
   }
-  if (byConnector.size === 0) return "";
-  return JSON.stringify([...byConnector].map(([name, e]) => [name, e.source, e.storedAt ?? null, [...e.tools]]));
-}
-
-export function readConnectorSnapshots(key: string): ConnectorSnapshots {
-  if (!key) return EMPTY;
-  try {
-    const parsed = JSON.parse(key) as Array<[string, "live" | "stored", string | null, Array<[string, ConnectorToolDefinition]>]>;
-    return new Map(
-      parsed.map(([name, source, storedAt, tools]) => [name, { source, ...(storedAt ? { storedAt } : {}), tools: new Map(tools) }] as const),
-    );
-  } catch {
-    return EMPTY;
-  }
+  return { own: json.own === true, storedAt: typeof json.storedAt === "string" ? json.storedAt : null, tools };
 }
 
 export type ReviewRow = {
   name: string;
   fingerprint: string;
-  /** The definition the card shows; null when the chat no longer holds the one the call names. */
-  shown: ConnectorToolDefinition | null;
+  /** The definition the card shows. */
+  shown: ConnectorToolDefinition;
   /**
    * The saved setting of a reviewed tool; else (a new tool, or one the provider changed since its review: the old
    * setting was for another definition) Reads when the server says the tool only reads, otherwise Changes data.
@@ -172,19 +137,13 @@ export type ReviewRow = {
   initial: ConnectorChoice;
 };
 
-/** One row per tool the call names, in the order it names them. */
-export function reviewRows(input: Record<string, unknown>, snapshots: ConnectorSnapshots): ReviewRow[] {
-  const fingerprints = isRecord(input.fingerprints) ? input.fingerprints : {};
-  const tools = snapshots.get(str(input.connector).toLowerCase())?.tools;
-  return Object.entries(fingerprints)
-    .filter((e): e is [string, string] => typeof e[1] === "string")
-    .map(([name, fingerprint]) => {
-      const found = tools?.get(name);
-      const shown = found && found.fingerprint === fingerprint ? found : null;
-      const hint: ConnectorChoice = shown?.readOnlyHint === true ? "reads" : "changes";
-      const saved = shown?.state === "reviewed" ? shown.setting : null;
-      return { name, fingerprint, shown, initial: saved ?? hint };
-    });
+/** One row per tool of the list, in the list's order. */
+export function reviewRows(list: ConnectorReviewList | null): ReviewRow[] {
+  return (list?.tools ?? []).map((shown) => {
+    const hint: ConnectorChoice = shown.readOnlyHint === true ? "reads" : "changes";
+    const saved = shown.state === "reviewed" ? shown.setting : null;
+    return { name: shown.name, fingerprint: shown.fingerprint, shown, initial: saved ?? hint };
+  });
 }
 
 /** A finished call of the app details tool with its own result (not an error): shown as a result card. */

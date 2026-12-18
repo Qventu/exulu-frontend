@@ -24,7 +24,7 @@ const connectorRow = (id: string, tools = "list_issues,create_issue") => ({
   id,
   type: "connector",
   name: "connector",
-  config: [{ name: "tools", type: "string", value: tools }],
+  config: tools ? [{ name: "tools", type: "string", value: tools }] : [],
 });
 const bash = { id: "bash", type: "function", name: "bash", config: [] };
 
@@ -43,80 +43,101 @@ const mount = (initial: any[], locale: "en" | "de" = "en") =>
     </NextIntlClientProvider>,
   );
 
+const tracker = (over: Record<string, unknown> = {}) => ({
+  id: ID1,
+  name: "tracker",
+  description: "Issues of the support team",
+  ready: true,
+  connected: true,
+  tools: [
+    { toolName: "tracker_list_issues", name: "list_issues", description: "Lists issues", changesData: false },
+    { toolName: "tracker_create_issue", name: "create_issue", description: "Creates an issue", changesData: true },
+  ],
+  ...over,
+});
+const setList = (...connectors: unknown[]) => {
+  mocks.list = parseConnectorsResponse({ ok: true, connectors });
+};
+
 beforeEach(() => {
   mocks.status = "ready";
-  mocks.list = parseConnectorsResponse({
-    ok: true,
-    connectors: [{ id: ID1, name: "tracker", description: "", ready: true, connected: true, tools: [] }],
-  });
+  setList(tracker());
 });
 afterEach(cleanup);
 
-describe("Connectors group in the agent's tools section", () => {
-  it("is not rendered when the agent has no connector rows", () => {
-    mount([bash]);
+const openPicker = () => fireEvent.click(screen.getByRole("button", { name: "Add tools" }));
+
+describe("connectors in the agent's tools group", () => {
+  it("there is no separate connectors group: an added connector is a row among the tools and counts as one", () => {
+    mount([connectorRow(ID1, "")]);
     expect(screen.queryByText("Connectors")).toBeNull();
-    expect(screen.queryByText(/Adding a connector stays with the Sidekick/)).toBeNull();
-  });
-
-  it("lists the connectors switched on, by name, with the help line", () => {
-    mount([connectorRow(ID1), connectorRow(ID2)]);
-    expect(screen.getByText("Connectors")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
     expect(screen.getByText("tracker")).toBeTruthy();
-    expect(screen.getByText("Connector 9f8e7d6c")).toBeTruthy();
-    expect(screen.getByText("Adding a connector stays with the Sidekick in this version.")).toBeTruthy();
-  });
-
-  it("falls back to the generic name while the list is missing", () => {
-    mocks.list = [];
-    mocks.status = "loading";
-    mount([connectorRow(ID1)]);
-    expect(screen.getByText("Connector 11111111")).toBeTruthy();
-  });
-
-  it("does not show a connector row among the tools nor count it as one", () => {
-    mount([connectorRow(ID1)]);
+    expect(screen.getByText("Issues of the support team")).toBeTruthy();
+    expect(screen.getByText("2 reviewed tools. Each person signs in with their own account.")).toBeTruthy();
+    expect(screen.getByText(/^1 tool\(s\), 0 skill\(s\)/)).toBeTruthy();
     expect(screen.queryByText(/no longer exists/)).toBeNull();
-    expect(screen.getByText(/^0 tool\(s\), 0 skill\(s\)/)).toBeTruthy();
   });
 
-  it("the off switch removes only that row and leaves the others exactly as they were", () => {
+  it("a row that names some of the connector's tools counts only those", () => {
+    mount([connectorRow(ID1, "list_issues, gone_tool")]);
+    expect(screen.getByText("1 reviewed tool. Each person signs in with their own account.")).toBeTruthy();
+  });
+
+  it("the picker offers a connector whose tools were reviewed, and adding it stores a connector row", () => {
+    mount([bash]);
+    openPicker();
+    const option = screen.getByRole("option", { name: /tracker/ });
+    expect(option.textContent).toContain("Connector");
+    expect(option.textContent).toContain("2 reviewed tools");
+    fireEvent.click(screen.getByRole("checkbox", { name: "tracker" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Add/ }));
+    expect(saved).toEqual([bash, { id: ID1, type: "connector", name: "tracker", config: [] }]);
+  });
+
+  it("the picker leaves out a connector that is not ready or has no reviewed tool", () => {
+    setList(tracker({ ready: false }), tracker({ id: ID2, name: "wiki", tools: [] }));
+    mount([bash]);
+    openPicker();
+    expect(screen.queryByRole("checkbox", { name: "tracker" })).toBeNull();
+    expect(screen.queryByRole("checkbox", { name: "wiki" })).toBeNull();
+  });
+
+  it("a connector the agent already has is shown as added in the picker", () => {
+    mount([connectorRow(ID1, "")]);
+    openPicker();
+    expect((screen.getByRole("checkbox", { name: "tracker" }) as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("remove takes only that row away and leaves the others exactly as they were", () => {
     const keep = connectorRow(ID2, "a,b");
     mount([bash, connectorRow(ID1), keep]);
-    fireEvent.click(screen.getByRole("switch", { name: "Use connector tracker" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remove tracker" }));
     expect(saved).toEqual([bash, keep]);
   });
 
-  it("switching one off and on again puts the row back at its place, so nothing is unsaved", () => {
-    const first = connectorRow(ID1, "x");
-    const second = connectorRow(ID2, "y");
-    mount([first, bash, second]);
-    fireEvent.click(screen.getByRole("switch", { name: "Use connector tracker" }));
-    fireEvent.click(screen.getByRole("switch", { name: "Use connector tracker" }));
-    expect(saved).toEqual([first, bash, second]);
+  it("a connector that cannot be found keeps a row that can be removed, also while the list loads", () => {
+    mocks.list = [];
+    mocks.status = "loading";
+    const row = connectorRow(ID2);
+    mount([row]);
+    expect(screen.getByText("Connector 9f8e7d6c")).toBeTruthy();
+    expect(screen.getByText("This connector cannot be found any more. You can remove it.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Remove Connector 9f8e7d6c" }));
+    expect(saved).toEqual([]);
   });
 
-  it("the group icons are hidden from screen readers", () => {
+  it("the row's icon is hidden from screen readers", () => {
     mount([connectorRow(ID1)]);
-    const group = screen.getByText("Connectors").closest("div.space-y-3")!;
-    const icons = group.querySelectorAll("svg");
+    const row = screen.getByText("tracker").closest("div.rounded-lg")!;
+    const icons = row.querySelectorAll("svg");
     expect(icons.length).toBeGreaterThan(0);
     for (const svg of icons) expect(svg.getAttribute("aria-hidden")).toBe("true");
   });
 
-  it("can be switched back on before saving", () => {
-    const row = connectorRow(ID1, "x");
-    mount([row]);
-    const sw = screen.getByRole("switch", { name: "Use connector tracker" });
-    fireEvent.click(sw);
-    expect(saved).toEqual([]);
-    fireEvent.click(screen.getByRole("switch", { name: "Use connector tracker" }));
-    expect(saved).toEqual([row]);
-  });
-
   it("is German and formal", () => {
-    mount([connectorRow(ID1)], "de");
-    expect(screen.getByText("Konnektoren")).toBeTruthy();
-    expect(screen.getByRole("switch", { name: "Konnektor tracker verwenden" })).toBeTruthy();
+    mount([connectorRow(ID1, "")], "de");
+    expect(screen.getByText("Konnektor")).toBeTruthy();
+    expect(screen.getByText("2 geprüfte Tools. Jede Person meldet sich mit ihrem eigenen Konto an.")).toBeTruthy();
   });
 });
