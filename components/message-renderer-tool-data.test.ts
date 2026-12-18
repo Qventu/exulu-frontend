@@ -6,7 +6,6 @@ import {
   computeUntypedToolData,
   getCachedToolData,
   messageItemPropsEqual,
-  toolCacheState,
   type ToolDataCache,
 } from "./message-renderer-tool-data";
 
@@ -33,11 +32,13 @@ describe("computeUntypedToolData", () => {
     expect(data.part).not.toBe(part);
   });
 
-  it("keeps the part unchanged when output is a JSON string (legacy parity: raw part passed on)", () => {
-    const part = toolPart({ output: JSON.stringify({ result: { a: 1 } }) });
+  it("decodes a saved envelope and its serialized result without mutating the message", () => {
+    const output = JSON.stringify({ result: JSON.stringify({ a: 1 }), count: 1 });
+    const part = toolPart({ output });
     const data = computeUntypedToolData(part);
     expect(data.ok).toBe(true);
-    expect(data.part).toBe(part);
+    expect(data.part.output).toEqual({ result: { a: 1 }, count: 1 });
+    expect(part.output).toBe(output);
   });
 
   it("treats a non-JSON string output as plain text instead of failing", () => {
@@ -84,6 +85,7 @@ describe("computeUntypedToolData", () => {
     const part = toolPart({ output });
     const data = computeUntypedToolData(part);
     expect(data.ok).toBe(true);
+    expect(data.authRequest).toBe(true);
     expect((data.part.output as any).oauth.authorizationUrl).toContain("atlassian");
   });
 
@@ -100,6 +102,7 @@ describe("computeUntypedToolData", () => {
     const part = toolPart({ output });
     const data = computeUntypedToolData(part);
     expect(data.ok).toBe(true);
+    expect(data.authRequest).toBe(true);
     expect((data.part.output as any).credentialRequest.provider).toBe("moco");
   });
 
@@ -192,7 +195,7 @@ describe("getCachedToolData", () => {
     const progress2 = toolPart({ output: { state: "active" }, preliminary: true });
     const final = toolPart({ output: { state: "completed" } });
     const read = (part: DynamicToolUIPart) =>
-      getCachedToolData(cache, "k", toolCacheState(part), () => part.output);
+      getCachedToolData(cache, "k", part, () => part.output);
     expect(read(progress1)).toEqual({ state: "queued" });
     expect(read(progress2)).toEqual({ state: "active" });
     expect(cache.size).toBe(0);
@@ -203,17 +206,29 @@ describe("getCachedToolData", () => {
   it("computes once for a terminal state and reuses the cached value", () => {
     const cache: ToolDataCache = new Map();
     const compute = vi.fn(() => ({ v: 1 }));
-    const first = getCachedToolData(cache, "k", "output-available", compute);
-    const second = getCachedToolData(cache, "k", "output-available", compute);
+    const first = getCachedToolData(cache, "k", { state: "output-available" }, compute);
+    const second = getCachedToolData(cache, "k", { state: "output-available" }, compute);
     expect(compute).toHaveBeenCalledTimes(1);
     expect(second).toBe(first);
+  });
+
+  it("does not keep an empty search snapshot when the final passages arrive", () => {
+    const cache: ToolDataCache = new Map();
+    const snapshot = (count: number, preliminary?: boolean) =>
+      getCachedToolData(cache, "search", { state: "output-available", preliminary }, () => count);
+
+    expect(snapshot(0, true)).toBe(0);
+    expect(snapshot(10, true)).toBe(10);
+    expect(cache.size).toBe(0);
+    expect(snapshot(10)).toBe(10);
+    expect(cache.size).toBe(1);
   });
 
   it("recomputes every call for non-terminal states", () => {
     const cache: ToolDataCache = new Map();
     const compute = vi.fn(() => ({}));
-    getCachedToolData(cache, "k", "input-streaming", compute);
-    getCachedToolData(cache, "k", "input-streaming", compute);
+    getCachedToolData(cache, "k", { state: "input-streaming" }, compute);
+    getCachedToolData(cache, "k", { state: "input-streaming" }, compute);
     expect(compute).toHaveBeenCalledTimes(2);
     expect(cache.size).toBe(0);
   });
@@ -222,9 +237,9 @@ describe("getCachedToolData", () => {
     const cache: ToolDataCache = new Map();
     let calls = 0;
     const compute = () => ({ call: ++calls });
-    getCachedToolData(cache, "k", "input-available", compute);
-    const terminal = getCachedToolData(cache, "k", "output-available", compute);
-    const again = getCachedToolData(cache, "k", "output-available", compute);
+    getCachedToolData(cache, "k", { state: "input-available" }, compute);
+    const terminal = getCachedToolData(cache, "k", { state: "output-available" }, compute);
+    const again = getCachedToolData(cache, "k", { state: "output-available" }, compute);
     expect(terminal).toEqual({ call: 2 });
     expect(again).toBe(terminal);
   });
@@ -232,8 +247,8 @@ describe("getCachedToolData", () => {
   it("caches null compute results too", () => {
     const cache: ToolDataCache = new Map();
     const compute = vi.fn(() => null);
-    getCachedToolData(cache, "k", "output-error", compute);
-    expect(getCachedToolData(cache, "k", "output-error", compute)).toBeNull();
+    getCachedToolData(cache, "k", { state: "output-error" }, compute);
+    expect(getCachedToolData(cache, "k", { state: "output-error" }, compute)).toBeNull();
     expect(compute).toHaveBeenCalledTimes(1);
   });
 });

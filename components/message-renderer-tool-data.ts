@@ -43,30 +43,12 @@ export interface ToolReasoningStep {
   }[];
 }
 
-/**
- * Once a tool part reaches one of these states its content never changes.
- * Exception: a preliminary "output-available" (see toolCacheState).
- */
+/** These states are final only when the SDK has cleared `preliminary`. */
 export const TERMINAL_TOOL_STATES = new Set<string>([
   "output-available",
   "output-error",
   "output-denied",
 ]);
-
-/**
- * The state to cache a tool part under. A tool that yields progress sends
- * every value as "output-available" with `preliminary: true` and only the
- * last one without it, so a preliminary output is NOT terminal: it gets a
- * state of its own, which is never cached and never matches a cached entry.
- */
-export function toolCacheState(part: {
-  state?: string;
-  preliminary?: boolean;
-}): string | undefined {
-  return part.state === "output-available" && part.preliminary === true
-    ? "output-preliminary"
-    : part.state;
-}
 
 export type ToolDataCache = Map<string, { state: string; value: unknown }>;
 
@@ -78,9 +60,12 @@ export type ToolDataCache = Map<string, { state: string; value: unknown }>;
 export function getCachedToolData<T>(
   cache: ToolDataCache,
   key: string,
-  state: string | undefined,
+  { state, preliminary }: { state?: string; preliminary?: boolean },
   compute: () => T,
 ): T {
+  // Progress, partial search results and the final reply all arrive as
+  // output-available. The first snapshot may still have zero matches.
+  if (preliminary) return compute();
   const hit = cache.get(key);
   if (hit && hit.state === state) return hit.value as T;
   const value = compute();
@@ -179,14 +164,14 @@ export interface UntypedToolData {
    */
   ok: boolean;
   /**
-   * The part to hand to the tool renderer. When `output` is an object whose
-   * `result` was a JSON string, this carries the parsed `result` — the legacy
-   * code mutated `part.output.result` in place to the same effect; here the
-   * part is copied instead. Otherwise it is the input part unchanged.
+   * The part to hand to the tool renderer. Saved envelopes and JSON results
+   * are decoded without modifying the original message.
    */
   part: DynamicToolUIPart;
   reasoning: ToolReasoningStep[] | undefined;
   metricsLine: string | null;
+  /** Must reach the per-call credential/connect card, never the result inspector. */
+  authRequest?: boolean;
   /** Set when the result is an image_generation_widget payload. */
   imageWidget?: ImageGenerationWidgetConfig;
   /** Set when the result is a legacy inline image_generation payload. */
@@ -216,6 +201,9 @@ export function computeUntypedToolData(
   if (typeof output === "string") {
     try {
       output = JSON.parse(output);
+      if (output && typeof output === "object") {
+        base.part = { ...part, output } as DynamicToolUIPart;
+      }
     } catch {
       // Non-JSON string output: render the raw string as-is.
       return base;
@@ -233,7 +221,7 @@ export function computeUntypedToolData(
     typeof output === "object" &&
     (output.credentialRequest || output.oauth?.authorizationUrl)
   ) {
-    return base;
+    return { ...base, authRequest: true };
   }
 
   let result: any = output?.result;
@@ -286,13 +274,10 @@ export function computeUntypedToolData(
     };
   }
 
-  // Legacy parity: only when `output` IS the part's own output object did the
-  // old code mutate `output.result` to the parsed value before rendering.
-  let partForRender = part;
+  let partForRender = base.part;
   if (
     output &&
     typeof output === "object" &&
-    output === part.output &&
     "result" in output &&
     result !== output.result
   ) {

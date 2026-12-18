@@ -2174,6 +2174,30 @@
       "importantKeyword": "Wichtigstes Stichwort:",
       "relevantKeywords": "Relevante Stichwörter:"
     },
+    "tool": {
+      "status": {
+        "input-streaming": "Wartet",
+        "input-available": "Läuft",
+        "approval-requested": "Freigabe erforderlich",
+        "approval-responded": "Beantwortet",
+        "output-available": "Abgeschlossen",
+        "output-error": "Fehler",
+        "output-denied": "Abgelehnt"
+      },
+      "results": "{count, plural, one {# Ergebnis} other {# Ergebnisse}}",
+      "more": "+{count}",
+      "details": "Tool-Details",
+      "result": "Ergebnis",
+      "input": "Eingabe",
+      "json": "JSON",
+      "copyInput": "Eingabe kopieren",
+      "copyResult": "Ergebnis kopieren",
+      "copyJson": "JSON kopieren",
+      "exitCode": "Exit-Code {code}",
+      "empty": "Keine Ausgabe",
+      "allFields": "Alle Felder findest du unter JSON.",
+      "sample": "{shown} von {count} Zeilen. Alle Zeilen findest du unter JSON."
+    },
     "toolGroup": {
       "callCount": "{count} Aufrufe",
       "callIndex": "Aufruf {index} von {count}",

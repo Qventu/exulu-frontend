@@ -17,7 +17,10 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
  * first, then the first short string value. Shared by the single-call approval
  * card and the grouped card so one call and twenty read the same way.
  */
-export const getInputSummary = (input: unknown): string | null => {
+export const getInputSummary = (
+  input: unknown,
+  { fallback = true }: { fallback?: boolean } = {},
+): string | null => {
   if (!isRecord(input)) return null;
   const preferredKeys = [
     "path",
@@ -25,6 +28,7 @@ export const getInputSummary = (input: unknown): string | null => {
     "filename",
     "command",
     "query",
+    "tool",
     "url",
     "question",
     "prompt",
@@ -32,8 +36,16 @@ export const getInputSummary = (input: unknown): string | null => {
   ];
   for (const key of preferredKeys) {
     const value = input[key];
+    if (key === "tool" && typeof value === "string" && isRecord(input.arguments)) {
+      const { objectType, query } = input.arguments;
+      const target = [objectType, query].filter((s) => typeof s === "string" && s.trim());
+      if (target.length) return [value.replaceAll("_", " "), ...target].join(" · ");
+    }
     if (typeof value === "string" && value.length > 0) return value;
   }
+  // Standalone calls are visible without expanding a group. Do not promote
+  // arbitrary fields (e.g. a credential) into the conversation preview.
+  if (!fallback) return null;
   const firstString = Object.values(input).find(
     (value) =>
       typeof value === "string" && value.length > 0 && value.length < 300,
@@ -67,13 +79,33 @@ const RUNNING_STATES = new Set<string>([
   "approval-responded",
 ]);
 
+// The SDK marks a returned result as output-available even if the command
+// exited unsuccessfully. Keep the original payload for the details panel.
+export const toolDisplayState = (part: DynamicToolUIPart): ToolUIPart["state"] => {
+  if (part.state !== "output-available" || part.preliminary) return part.state;
+  const { output } = part;
+  const result = isRecord(output) && "result" in output ? output.result : output;
+  if (!isRecord(result)) return part.state;
+  if (
+    typeof result.stdout === "string" &&
+    typeof result.exitCode === "number" &&
+    result.exitCode !== 0
+  ) return "output-error";
+  // These tools can also return an explicit failure instead of throwing.
+  if (
+    /^(?:tool-)?(readFile|hubspot_(read|write|list_tools))$/i.test(part.toolName ?? part.type) &&
+    typeof result.error === "string" && result.error.trim()
+  ) return "output-error";
+  return part.state;
+};
+
 /**
  * Rolls N member states up into one, in the order the user needs to act:
  * something to approve > something still running > something broke >
  * something refused > all done.
  */
 export const aggregateToolState = (parts: DynamicToolUIPart[]): ToolUIPart["state"] => {
-  const states = parts.map((part) => part.state as string);
+  const states = parts.map(toolDisplayState);
   if (states.includes("approval-requested")) return "approval-requested";
   if (states.some((state) => RUNNING_STATES.has(state))) return "input-available";
   if (states.includes("output-error")) return "output-error";
@@ -113,7 +145,7 @@ export function summarizeToolGroup(
     if (part.state === "output-denied" || approval?.approved === false) {
       deniedCount += 1;
     }
-    if (part.state === "output-error") errorCount += 1;
+    if (toolDisplayState(part) === "output-error") errorCount += 1;
     if (hasAuthPayload(part)) hasAuthShortCircuit = true;
   }
 

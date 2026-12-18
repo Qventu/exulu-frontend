@@ -249,8 +249,8 @@ const isTraceableToolPart = (part: unknown): boolean => {
     const lower = type.toLowerCase();
     if (EXCLUDED.has(lower)) return false;
     if (lower.includes("context_search")) return false;
-    if (showsOwnProgress(part)) return false;
   }
+  if (showsOwnProgress(part)) return false;
   const state = (part as { state?: unknown }).state;
   if (state === "approval-requested" || state === "approval-responded") return false;
   return !asksThePersonToAct(part);
