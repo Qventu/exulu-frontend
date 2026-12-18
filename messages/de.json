@@ -1572,7 +1572,7 @@
       "guestNotice": "Dieses Tool benötigt Zugangsdaten. Melde dich in der IMP-Hauptanwendung an, um es zu verbinden.",
       "noSession": "Keine aktive Sitzung — bitte erneut anmelden, um Zugangsdaten zu übermitteln.",
       "oauthConnect": "Verbinden",
-      "oauthDescription": "Dieses Tool benötigt eine Autorisierung. Verbinde dein Konto im neuen Tab und komm dann hierher zurück.",
+      "oauthDescription": "Dieses Tool benötigt eine Autorisierung. Verbinden Sie Ihr Konto im neuen Tab und kehren Sie dann hierher zurück.",
       "oauthDone": "Verbunden — erneut versuchen",
       "oauthResumeMessage": "{provider} verbunden — bitte erneut versuchen.",
       "required": "Erforderlich",
@@ -1730,7 +1730,9 @@
       "connectorTitle": "Diese Änderung in {connector} erlauben?",
       "connectorGroupTitle": "{count} Änderungen in {connector} erlauben?",
       "connectorDescription": "Dieses Tool ändert Daten in {connector}. Prüfen Sie die Werte, bevor Sie zustimmen.",
-      "connectorGroupDescription": "Diese Aufrufe ändern Daten in {connector}. Prüfen Sie jeden einzelnen, bevor Sie zustimmen."
+      "connectorGroupDescription": "Diese Aufrufe ändern Daten in {connector}. Prüfen Sie jeden einzelnen, bevor Sie zustimmen.",
+      "connectorRefusedLead": "Das Tool des Konnektors wurde nicht ausgeführt.",
+      "connectorUnavailableLead": "Das Tool des Konnektors ist nicht verfügbar."
     },
     "attach": {
       "addKnowledge": "Wissen hinzufügen",
@@ -7220,7 +7222,11 @@
       "kbRemoved": "Entfernt",
       "kbUnattendedWarning": "Der Agent speichert in diese Wissensdatenbanken, ohne zu fragen.",
       "kbWriteHint": "Wenn der Agent in Wissensdatenbanken schreiben darf, wird immer erneut gefragt.",
-      "kbContextsLoadFailed": "Die Wissensdatenbanken konnten nicht geladen werden, daher kann nicht angezeigt werden, welche bestehenden Schreibrechte diese Änderung entfernt. Die Änderung kann noch nicht erlaubt werden."
+      "kbContextsLoadFailed": "Die Wissensdatenbanken konnten nicht geladen werden, daher kann nicht angezeigt werden, welche bestehenden Schreibrechte diese Änderung entfernt. Die Änderung kann noch nicht erlaubt werden.",
+      "connectorsAttach": "Eingeschaltete Konnektoren",
+      "connectorsDetach": "Ausgeschaltete Konnektoren",
+      "connectorAllTools": "{name} (jedes geprüfte Tool)",
+      "connectorSomeTools": "{name} (nur: {tools})"
     },
     "tools": {
       "read": "Schlägt etwas nach",
@@ -7252,7 +7258,7 @@
         "title": "Eine Verbindung zu einem anderen System erlauben?",
         "name": "Konnektor",
         "address": "Adresse",
-        "contact": "Die Plattform wird kontaktieren",
+        "contact": "Die Plattform kontaktiert",
         "signIn": "Anmelde-Adresse (Ihr Browser wird dorthin geschickt)",
         "explain": "Es wird nichts kontaktiert, bevor Sie es erlauben. Danach meldet sich jede Person mit dem eigenen Konto an.",
         "noHost": "Diese Adresse kann nicht gelesen werden, daher kann nichts erlaubt werden."
@@ -7276,7 +7282,10 @@
         "save": "Prüfung speichern",
         "descriptionTruncated": "Diese Beschreibung ist länger, als hier angezeigt.",
         "stored": "Diese Liste wurde von einer anderen Person gespeichert und ist möglicherweise veraltet.",
-        "storedOn": "Diese Liste wurde am {date} von einer anderen Person gespeichert und ist möglicherweise veraltet."
+        "storedOn": "Diese Liste wurde am {date} von einer anderen Person gespeichert und ist möglicherweise veraltet.",
+        "inputs": "Eingaben",
+        "required": "Pflicht",
+        "inputsTruncated": "Dieses Tool hat mehr Eingaben, als hier angezeigt."
       },
       "remove": {
         "title": "Diesen Konnektor entfernen?",
@@ -7298,7 +7307,12 @@
         "review": "Seine Tools prüfen",
         "reviewed": "{count, plural, one {# Tool} other {# Tools}} von „{name}“ geprüft.",
         "removed": "Der Konnektor „{name}“ wurde entfernt.",
-        "changedMeanwhile": "Die Tools haben sich geändert, nachdem sie angezeigt wurden. Es wurde nichts gespeichert."
+        "changedMeanwhile": "Die Tools haben sich geändert, nachdem sie angezeigt wurden. Es wurde nichts gespeichert.",
+        "unknownState": "Ergebnis für den Konnektor „{name}“",
+        "appSaved": "Die App-Angaben von „{name}“ wurden gespeichert.",
+        "redirectAddress": "Weiterleitungsadresse, die Sie beim Anbieter eintragen",
+        "extraHost": "Braucht ebenfalls eine Freigabe",
+        "signInHost": "Die Anmeldung erfolgt bei"
       }
     },
     "secret": {

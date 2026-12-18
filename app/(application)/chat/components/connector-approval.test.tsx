@@ -113,8 +113,14 @@ describe("the propose card", () => {
     expect(screen.getByText("This address cannot be read, so nothing can be allowed.")).toBeTruthy();
   });
 
+  test("shows the connector name the Sidekick gave in code style", () => {
+    show(part("sidekick_connector_propose", input));
+    expect(screen.getByText("crm").tagName).toBe("CODE");
+  });
+
   test("is written in German with the formal address", () => {
     show(part("sidekick_connector_propose", input), vi.fn(), [], "de");
+    expect(screen.getByText("Die Plattform kontaktiert")).toBeTruthy();
     expect(screen.getByText("Eine Verbindung zu einem anderen System erlauben?")).toBeTruthy();
     expect(screen.getByText("Adresse")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Erlauben" })).toBeTruthy();
@@ -196,7 +202,11 @@ describe("the review card", () => {
     show(
       part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a", b: "fp-b", c: "fp-c" } }),
       vi.fn(),
-      snapshotMessages("crm", [tool("a", { readOnlyHint: true, setting: "off" }), tool("b", { readOnlyHint: true, setting: "changes" }), tool("c", { readOnlyHint: false, setting: null })]),
+      snapshotMessages("crm", [
+        tool("a", { state: "reviewed", readOnlyHint: true, setting: "off" }),
+        tool("b", { state: "reviewed", readOnlyHint: true, setting: "changes" }),
+        tool("c", { readOnlyHint: false, setting: null }),
+      ]),
     );
     const checked = (n: RegExp) => within(screen.getByRole("radiogroup", { name: n })).getByRole("radio", { checked: true }).getAttribute("value");
     expect(checked(/What a may do/)).toBe("off");
@@ -204,16 +214,93 @@ describe("the review card", () => {
     expect(checked(/What c may do/)).toBe("changes");
   });
 
-  test("a shortened description says so under the expanded text", () => {
+  test("a shortened description says so, collapsed and expanded", () => {
     const long = "Long text. ".repeat(30);
     show(
       part("sidekick_connector_review", { connector: "crm", fingerprints: { big: "fp-big" } }),
       vi.fn(),
       snapshotMessages("crm", [tool("big", { description: long, descriptionTruncated: true })]),
     );
-    expect(screen.queryByText("This description is longer than shown.")).toBeNull();
+    expect(screen.getByText("This description is longer than shown.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /Show more.*big/ }));
     expect(screen.getByText("This description is longer than shown.")).toBeTruthy();
+  });
+
+  test("hidden characters in the provider's text are made visible: tool name, description, input names and descriptions", () => {
+    show(
+      part("sidekick_connector_review", { connector: "crm", fingerprints: { "read\u200Bdeal": "fp-x" } }),
+      vi.fn(),
+      snapshotMessages("crm", [
+        tool("read\u200Bdeal", {
+          fingerprint: "fp-x",
+          description: "Reads\u202Ea deal",
+          inputs: [{ name: "id\u2060", type: "string", required: true, description: "The\u{E0041} id" }],
+        }),
+      ]),
+    );
+    expect(screen.getByText("read‹U+200B›deal")).toBeTruthy();
+    expect(screen.getByText("Reads‹U+202E›a deal")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: /Show more/ }));
+    expect(screen.getByText("id‹U+2060›")).toBeTruthy();
+    expect(screen.getByText("The‹U+E0041› id")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/[\u200B\u202E\u2060]/);
+  });
+
+  test("the expanded row lists the inputs: name, type, required, description; and says when there are more", () => {
+    show(
+      part("sidekick_connector_review", { connector: "crm", fingerprints: { create: "fp-create" } }),
+      vi.fn(),
+      snapshotMessages("crm", [
+        tool("create", {
+          inputs: [
+            { name: "title", type: "string", required: true, description: "The title of the deal" },
+            { name: "amount", type: "number", required: false, description: "" },
+          ],
+          inputsTruncated: true,
+        }),
+      ]),
+    );
+    expect(screen.queryByText("title")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Show more: create" }));
+    const title = screen.getByText("title");
+    expect(title.tagName).toBe("CODE");
+    const line = title.closest("li")!;
+    expect(line.textContent).toContain("string");
+    expect(line.textContent).toContain("required");
+    expect(line.textContent).toContain("The title of the deal");
+    const amount = screen.getByText("amount").closest("li")!;
+    expect(amount.textContent).toContain("number");
+    expect(amount.textContent).not.toContain("required");
+    expect(screen.getByText("This tool has more inputs than shown.")).toBeTruthy();
+  });
+
+  test("a tool named like an object property is decided and sent like any other", () => {
+    const respond = show(
+      part("sidekick_connector_review", { connector: "crm", fingerprints: { constructor: "fp-constructor", toString: "fp-toString" } }),
+      vi.fn(),
+      snapshotMessages("crm", [tool("constructor", { readOnlyHint: true }), tool("toString")]),
+    );
+    fireEvent.click(within(screen.getByRole("radiogroup", { name: /toString/ })).getByRole("radio", { name: "Off" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save review" }));
+    const reason = JSON.parse((respond.mock.calls[0][0] as { reason: string }).reason);
+    expect(reason.tools).toEqual({
+      constructor: { choice: "reads", fingerprint: "fp-constructor" },
+      toString: { choice: "off", fingerprint: "fp-toString" },
+    });
+  });
+
+  test("a tool the provider changed is pre-selected by the hint, not by its old setting", () => {
+    show(
+      part("sidekick_connector_review", { connector: "crm", fingerprints: { a: "fp-a", b: "fp-b" } }),
+      vi.fn(),
+      snapshotMessages("crm", [
+        tool("a", { state: "changed", readOnlyHint: true, setting: "off" }),
+        tool("b", { state: "changed", readOnlyHint: false, setting: "reads" }),
+      ]),
+    );
+    const checked = (n: RegExp) => within(screen.getByRole("radiogroup", { name: n })).getByRole("radio", { checked: true }).getAttribute("value");
+    expect(checked(/What a may do/)).toBe("reads");
+    expect(checked(/What b may do/)).toBe("changes");
   });
 
   test("expand buttons name their tool and point at the description", () => {
@@ -265,6 +352,12 @@ describe("the remove card", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
     expect(respond).toHaveBeenLastCalledWith({ id: "ap-1", approved: false });
   });
+
+  test("Remove is the destructive button and Cancel the neutral one", () => {
+    show(part("sidekick_connector_remove", { connector: "crm" }));
+    expect(screen.getByRole("button", { name: "Remove" }).className).toContain("bg-destructive");
+    expect(screen.getByRole("button", { name: "Cancel" }).className).not.toContain("destructive");
+  });
 });
 
 describe("finished calls", () => {
@@ -286,6 +379,62 @@ describe("finished calls", () => {
     expect(screen.getByText("The connector “crm” was saved and waits for approval.")).toBeTruthy();
     expect(screen.getByText("\"crm\" was saved. Nothing was contacted.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Allow" })).toBeNull();
+  });
+
+  test("a set-up propose shows the sign-in host, the redirect address and the extra host as labelled facts, in full", () => {
+    const redirect = `https://imp.example.com/connectors/callback/${"x".repeat(120)}`;
+    show(
+      done("sidekick_connector_propose", {
+        type: "sidekick_connector_propose",
+        connector: ref,
+        state: "set_up",
+        registration: "manual",
+        signInHost: "login.example.org",
+        redirectAddress: redirect,
+        host: "auth.example.net",
+        waitsFor: ["app_details"],
+        whoCanApprove: "",
+        result: "Set up. People sign in on the page at login.example.org.",
+      }),
+    );
+    const fact = (label: string) => screen.getByText(label).closest("div")!.querySelector("dd")!;
+    expect(fact("Sign-in happens at").textContent).toBe("login.example.org");
+    const address = fact("Redirect address to enter at the provider");
+    expect(address.textContent).toBe(redirect);
+    expect(address.className).toMatch(/break-(all|words)/);
+    expect(fact("Also needs approval").textContent).toBe("auth.example.net");
+    expect(screen.getByText("Set up. People sign in on the page at login.example.org.").className).toContain("break-words");
+  });
+
+  test("a propose result in a state the card does not know has a neutral lead", () => {
+    show(
+      done("sidekick_connector_propose", { type: "sidekick_connector_propose", connector: ref, state: "something_new", waitsFor: [], whoCanApprove: "", result: "Done." }),
+    );
+    expect(screen.queryByText(/waits for approval/)).toBeNull();
+    expect(screen.getByText("Result for the connector “crm”")).toBeTruthy();
+  });
+
+  test("the app details result shows the redirect address as a fact", () => {
+    show(
+      done("sidekick_connector_app", {
+        type: "sidekick_connector_app",
+        connector: ref,
+        redirectAddress: "https://imp.example.com/connectors/callback",
+        waitsFor: ["first_sign_in"],
+        whoCanApprove: "",
+        result: "The app details of \"crm\" were saved.",
+      }),
+    );
+    expect(screen.getByText("The app details of “crm” were saved.")).toBeTruthy();
+    expect(screen.getByText("Redirect address to enter at the provider").closest("div")!.querySelector("dd")!.textContent).toBe(
+      "https://imp.example.com/connectors/callback",
+    );
+  });
+
+  test("a remove result without a name in the output uses the name of the call", () => {
+    const p = { type: "tool-sidekick_connector_remove", toolCallId: "c1", state: "output-available", input: { connector: "crm" }, output: { type: "sidekick_connector_remove", result: "gone" } };
+    show(p as unknown as DynamicToolUIPart);
+    expect(screen.getByText("The connector “crm” was removed.")).toBeTruthy();
   });
 
   test("a review result lists what was saved", () => {
@@ -348,6 +497,17 @@ describe("snapshots of the tool list", () => {
     expect(snap.get("crm")?.tools.get("a")?.description).toBe("new");
   });
 
+  test("a later list replaces the earlier one: a removed tool is gone, source and date are the later list's", () => {
+    const messages = [
+      ...snapshotMessages("crm", [tool("a"), tool("gone")], { source: "stored", storedAt: "2026-12-01T00:00:00.000Z" }),
+      ...snapshotMessages("crm", [tool("a")], { source: "live" }),
+    ];
+    const snap = readConnectorSnapshots(connectorSnapshotKey(messages as never)).get("crm");
+    expect([...(snap?.tools.keys() ?? [])]).toEqual(["a"]);
+    expect(snap?.source).toBe("live");
+    expect(snap?.storedAt).toBeUndefined();
+  });
+
   test("a tool named __proto__ is kept", () => {
     const snap = readConnectorSnapshots(connectorSnapshotKey(snapshotMessages("crm", [tool("__proto__")]) as never));
     expect(snap.get("crm")?.tools.get("__proto__")?.fingerprint).toBe("fp-__proto__");
@@ -355,6 +515,10 @@ describe("snapshots of the tool list", () => {
 });
 
 describe("copy", () => {
+  test("English and German hold the same keys, in the whole files", () => {
+    expect(flat(en).sort()).toEqual(flat(de).sort());
+  });
+
   test("English and German hold the same connector keys", () => {
     const keys = (m: unknown) => flat((m as { sidekick: { connector: unknown } }).sidekick.connector).sort();
     expect(keys(en)).toEqual(keys(de));

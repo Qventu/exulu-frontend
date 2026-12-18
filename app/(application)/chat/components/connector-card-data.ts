@@ -54,6 +54,9 @@ export function proposeHosts(input: Record<string, unknown>): { address: string;
 // The tool lists seen earlier in the chat
 // ---------------------------------------------------------------------------
 
+/** One top-level input of a tool, exactly as the agent's model is offered it. */
+export type ConnectorToolInput = { name: string; type: string; required: boolean; description: string };
+
 export type ConnectorToolDefinition = {
   description: string;
   readOnlyHint?: boolean;
@@ -63,6 +66,10 @@ export type ConnectorToolDefinition = {
   setting: ConnectorChoice | null;
   /** The description was longer than the list carries. */
   descriptionTruncated?: boolean;
+  /** The top-level inputs the list carries (the first 40). */
+  inputs: ConnectorToolInput[];
+  /** The tool has more top-level inputs than the list carries. */
+  inputsTruncated?: boolean;
 };
 /** One tool list: where it came from and the definitions it showed. */
 export type ConnectorSnapshot = {
@@ -81,6 +88,12 @@ export const ConnectorToolsContext = React.createContext<ConnectorSnapshots>(EMP
 
 type Msg = { role?: unknown; parts?: unknown };
 
+const readInputs = (v: unknown): ConnectorToolInput[] =>
+  (Array.isArray(v) ? v : [])
+    .filter(isRecord)
+    .filter((i) => typeof i.name === "string")
+    .map((i) => ({ name: str(i.name), type: str(i.type), required: i.required === true, description: str(i.description) }));
+
 const asOutput = (value: unknown): Record<string, unknown> | null => {
   let v = value;
   if (typeof v === "string") {
@@ -95,7 +108,8 @@ const asOutput = (value: unknown): Record<string, unknown> | null => {
 
 /**
  * What the tool-list calls of the conversation returned, as one string (a stable memo key:
- * it only changes when a list does). The latest list of a tool wins.
+ * it only changes when a list does). The latest list of a connector replaces the earlier one whole: a tool the
+ * provider removed is not reviewable any more, and the source and date are that list's.
  */
 export function connectorSnapshotKey(messages: readonly Msg[] | null | undefined): string {
   // Maps throughout: a provider's tool may be named "__proto__".
@@ -109,9 +123,11 @@ export function connectorSnapshotKey(messages: readonly Msg[] | null | undefined
       const name = str(out.connector.name).toLowerCase();
       if (!name) continue;
       const stored = out.source === "stored";
-      const entry = byConnector.get(name) ?? { source: "live" as const, tools: new Map<string, ConnectorToolDefinition>() };
-      entry.source = stored ? "stored" : "live";
-      entry.storedAt = stored && typeof out.storedAt === "string" ? out.storedAt : undefined;
+      const entry = {
+        source: stored ? ("stored" as const) : ("live" as const),
+        storedAt: stored && typeof out.storedAt === "string" ? out.storedAt : undefined,
+        tools: new Map<string, ConnectorToolDefinition>(),
+      };
       byConnector.set(name, entry);
       for (const t of out.tools) {
         if (!isRecord(t) || typeof t.name !== "string" || typeof t.fingerprint !== "string") continue;
@@ -122,6 +138,8 @@ export function connectorSnapshotKey(messages: readonly Msg[] | null | undefined
           fingerprint: t.fingerprint,
           setting: CONNECTOR_CHOICES.includes(t.setting as ConnectorChoice) ? (t.setting as ConnectorChoice) : null,
           ...(t.descriptionTruncated === true ? { descriptionTruncated: true } : {}),
+          inputs: readInputs(t.inputs),
+          ...(t.inputsTruncated === true ? { inputsTruncated: true } : {}),
         });
       }
     }
@@ -147,7 +165,10 @@ export type ReviewRow = {
   fingerprint: string;
   /** The definition the card shows; null when the chat no longer holds the one the call names. */
   shown: ConnectorToolDefinition | null;
-  /** The saved setting of a reviewed tool; else Reads when the server says the tool only reads, otherwise Changes data. */
+  /**
+   * The saved setting of a reviewed tool; else (a new tool, or one the provider changed since its review: the old
+   * setting was for another definition) Reads when the server says the tool only reads, otherwise Changes data.
+   */
   initial: ConnectorChoice;
 };
 
@@ -160,9 +181,15 @@ export function reviewRows(input: Record<string, unknown>, snapshots: ConnectorS
     .map(([name, fingerprint]) => {
       const found = tools?.get(name);
       const shown = found && found.fingerprint === fingerprint ? found : null;
-      return { name, fingerprint, shown, initial: shown?.setting ?? (shown?.readOnlyHint === true ? "reads" : "changes") };
+      const hint: ConnectorChoice = shown?.readOnlyHint === true ? "reads" : "changes";
+      const saved = shown?.state === "reviewed" ? shown.setting : null;
+      return { name, fingerprint, shown, initial: saved ?? hint };
     });
 }
+
+/** A finished call of the app details tool with its own result (not an error): shown as a result card. */
+export const isConnectorAppResultPart = (part: unknown): boolean =>
+  (part as { type?: unknown } | null)?.type === "tool-sidekick_connector_app" && readConnectorOutput(part)?.type === "sidekick_connector_app";
 
 // ---------------------------------------------------------------------------
 // What the tools return
@@ -171,7 +198,21 @@ export function reviewRows(input: Record<string, unknown>, snapshots: ConnectorS
 export type ConnectorWait = "address" | "app_details" | "first_sign_in" | "review";
 
 export type ConnectorCardOutput =
-  | { type: "sidekick_connector_propose"; name: string; state: "saved_waiting" | "needs_address" | "set_up" | "no_sign_in"; host?: string; waitsFor: ConnectorWait[]; result: string }
+  | {
+      type: "sidekick_connector_propose";
+      name: string;
+      /** "unknown": a state this card does not know (a newer server); the card says nothing about it. */
+      state: "saved_waiting" | "needs_address" | "set_up" | "no_sign_in" | "unknown";
+      /** The extra host that still needs approval. */
+      host?: string;
+      /** The host of the sign-in page (shown only, never approved). */
+      signInHost?: string;
+      /** The address to enter when creating the app at the provider. */
+      redirectAddress?: string;
+      waitsFor: ConnectorWait[];
+      result: string;
+    }
+  | { type: "sidekick_connector_app"; name: string; redirectAddress?: string; waitsFor: ConnectorWait[]; result: string }
   | { type: "sidekick_connector_review"; name: string; pinned: Array<{ name: string; choice: ConnectorChoice }>; waitsFor: ConnectorWait[]; result: string }
   | { type: "sidekick_connector_remove"; name: string; result: string }
   | { type: "sidekick_changed_meanwhile" | "sidekick_no_access" | "sidekick_error"; result: string };
@@ -190,9 +231,26 @@ export function readConnectorOutput(part: unknown): ConnectorCardOutput | null {
   switch (o.type) {
     case "sidekick_connector_propose": {
       const states = ["saved_waiting", "needs_address", "set_up", "no_sign_in"] as const;
-      const state = states.find((s) => s === o.state) ?? "saved_waiting";
-      return { type: o.type, name: nameOf(o.connector), state, ...(str(o.host) ? { host: str(o.host) } : {}), waitsFor: waits(o.waitsFor), result };
+      const state = states.find((s) => s === o.state) ?? "unknown";
+      return {
+        type: o.type,
+        name: nameOf(o.connector),
+        state,
+        ...(str(o.host) ? { host: str(o.host) } : {}),
+        ...(str(o.signInHost) ? { signInHost: str(o.signInHost) } : {}),
+        ...(str(o.redirectAddress) ? { redirectAddress: str(o.redirectAddress) } : {}),
+        waitsFor: waits(o.waitsFor),
+        result,
+      };
     }
+    case "sidekick_connector_app":
+      return {
+        type: o.type,
+        name: nameOf(o.connector),
+        ...(str(o.redirectAddress) ? { redirectAddress: str(o.redirectAddress) } : {}),
+        waitsFor: waits(o.waitsFor),
+        result,
+      };
     case "sidekick_connector_review": {
       const pinned = (Array.isArray(o.pinned) ? o.pinned : [])
         .filter(isRecord)

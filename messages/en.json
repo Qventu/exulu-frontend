@@ -1730,7 +1730,9 @@
       "connectorTitle": "Allow this change in {connector}?",
       "connectorGroupTitle": "Allow {count} changes in {connector}?",
       "connectorDescription": "This tool changes data in {connector}. Check the values before you allow it.",
-      "connectorGroupDescription": "These calls change data in {connector}. Check each one before you allow them."
+      "connectorGroupDescription": "These calls change data in {connector}. Check each one before you allow them.",
+      "connectorRefusedLead": "The tool of the connector was not run.",
+      "connectorUnavailableLead": "The tool of the connector is not available."
     },
     "attach": {
       "addKnowledge": "Add knowledge",
@@ -7220,7 +7222,11 @@
       "kbRemoved": "Removed",
       "kbUnattendedWarning": "The agent will save to these knowledge bases without asking.",
       "kbWriteHint": "Letting the agent write to knowledge bases is always asked for again.",
-      "kbContextsLoadFailed": "Couldn't load the knowledge bases, so the card can't show which current write access this change removes. The change can't be allowed yet."
+      "kbContextsLoadFailed": "Couldn't load the knowledge bases, so the card can't show which current write access this change removes. The change can't be allowed yet.",
+      "connectorsAttach": "Connectors switched on",
+      "connectorsDetach": "Connectors switched off",
+      "connectorAllTools": "{name} (every reviewed tool)",
+      "connectorSomeTools": "{name} (only: {tools})"
     },
     "tools": {
       "read": "Looking something up",
@@ -7276,7 +7282,10 @@
         "save": "Save review",
         "descriptionTruncated": "This description is longer than shown.",
         "stored": "This list was stored by another person and may be out of date.",
-        "storedOn": "This list was stored by another person on {date} and may be out of date."
+        "storedOn": "This list was stored by another person on {date} and may be out of date.",
+        "inputs": "Inputs",
+        "required": "required",
+        "inputsTruncated": "This tool has more inputs than shown."
       },
       "remove": {
         "title": "Remove this connector?",
@@ -7298,7 +7307,12 @@
         "review": "Review its tools",
         "reviewed": "{count, plural, one {Reviewed # tool} other {Reviewed # tools}} of “{name}”.",
         "removed": "The connector “{name}” was removed.",
-        "changedMeanwhile": "The tools changed after they were shown. Nothing was saved."
+        "changedMeanwhile": "The tools changed after they were shown. Nothing was saved.",
+        "unknownState": "Result for the connector “{name}”",
+        "appSaved": "The app details of “{name}” were saved.",
+        "redirectAddress": "Redirect address to enter at the provider",
+        "extraHost": "Also needs approval",
+        "signInHost": "Sign-in happens at"
       }
     },
     "secret": {

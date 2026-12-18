@@ -33,6 +33,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { revealHidden } from "@/lib/skills/review-display";
 import { cn } from "@/lib/utils";
 
 import {
@@ -40,6 +41,7 @@ import {
   ConnectorToolsContext,
   connectorCardKind,
   connectorInput,
+  isConnectorAppResultPart,
   proposeHosts,
   readConnectorOutput,
   reviewRows,
@@ -67,6 +69,8 @@ export function ConnectorCard({ part, addToolApprovalResponse }: ConnectorCardPr
   const t = useTranslations("sidekick");
   const kind = connectorCardKind(part);
   const output = React.useMemo(() => readConnectorOutput(part), [part]);
+  // The app details tool asks on no card; its finished result carries the redirect address as a fact.
+  if (isConnectorAppResultPart(part) && output) return <ConnectorResult output={output} callName={asText(connectorInput(part).connector)} />;
   if (!kind) return null;
 
   if (part.state === "input-streaming") return <StatusLine icon="spinner" text={t("op.preparing")} />;
@@ -81,7 +85,7 @@ export function ConnectorCard({ part, addToolApprovalResponse }: ConnectorCardPr
       return <StatusLine icon="spinner" text={t("working.tool", { label: t(WORKING_KEYS[kind]) })} />;
     }
     if (!output) return <ResultBox tone="neutral" lead={t("op.unknownResult")} text={asText(part.output)} />;
-    return <ConnectorResult output={output} />;
+    return <ConnectorResult output={output} callName={asText(connectorInput(part).connector)} />;
   }
 
   if (part.state !== "approval-requested") {
@@ -123,6 +127,7 @@ function Buttons({
   cancel,
   onConfirm,
   disabled,
+  destructive,
 }: {
   approvalId: string | undefined;
   respond: Respond;
@@ -130,16 +135,23 @@ function Buttons({
   cancel: string;
   onConfirm: (id: string) => void;
   disabled?: boolean;
+  /** The confirm button destroys something (Remove): it is the red one, and Cancel is neutral. */
+  destructive?: boolean;
 }) {
   if (!approvalId) return null;
   return (
     <div className="flex flex-col gap-2 sm:flex-row">
-      <Button className="h-11 sm:h-9 sm:flex-1" disabled={disabled} onClick={() => onConfirm(approvalId)}>
+      <Button
+        variant={destructive ? "destructive" : "default"}
+        className="h-11 sm:h-9 sm:flex-1"
+        disabled={disabled}
+        onClick={() => onConfirm(approvalId)}
+      >
         {confirm}
       </Button>
       <Button
         variant="outline"
-        className="h-11 text-destructive hover:text-destructive sm:h-9 sm:flex-1"
+        className={cn("h-11 sm:h-9 sm:flex-1", !destructive && "text-destructive hover:text-destructive")}
         onClick={() => respond({ id: approvalId, approved: false })}
       >
         {cancel}
@@ -169,7 +181,9 @@ function ProposeCard({ input, approvalId, respond }: { input: Record<string, unk
   return (
     <CardShell title={t("title")}>
       <dl className="space-y-2">
-        <Fact label={t("name")}>{asText(input.name)}</Fact>
+        <Fact label={t("name")}>
+          <code className="text-xs">{revealHidden(asText(input.name))}</code>
+        </Fact>
         <Fact label={t("address")}>{address}</Fact>
         {contact && (
           <Fact label={t("contact")}>
@@ -218,20 +232,41 @@ function ToolRow({ row, choice, onChoose }: { row: ReviewRow; choice: ConnectorC
   const shown = row.shown;
   const description = shown?.description.trim() ?? "";
   const long = description.length > LONG_DESCRIPTION || description.includes("\n");
+  const inputs = shown?.inputs ?? [];
+  // The inputs are shown in the expanded row, so a row with inputs can always be expanded.
+  const expandable = long || inputs.length > 0 || shown?.inputsTruncated === true;
   return (
     <li className="space-y-1.5 px-3 py-2">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <code className="break-all text-xs font-medium">{row.name}</code>
+        <code className="break-all text-xs font-medium">{revealHidden(row.name)}</code>
         {shown?.state === "new" && <Badge variant="info">{t("isNew")}</Badge>}
         {shown?.state === "changed" && <Badge variant="warning">{t("isChanged")}</Badge>}
       </div>
       {shown ? (
         <>
           <p id={descId} className={cn("whitespace-pre-wrap break-words text-xs text-muted-foreground", long && !open && "line-clamp-2")}>
-            {description || t("noDescription")}
+            {description ? revealHidden(description) : t("noDescription")}
           </p>
-          {open && shown.descriptionTruncated && <p className="text-xs italic text-muted-foreground">{t("descriptionTruncated")}</p>}
-          {long && (
+          {shown.descriptionTruncated && <p className="text-xs italic text-muted-foreground">{t("descriptionTruncated")}</p>}
+          {open && (inputs.length > 0 || shown.inputsTruncated) && (
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">{t("inputs")}</p>
+              <ul className="space-y-1">
+                {inputs.map((input, i) => (
+                  <li key={`${i}-${input.name}`} className="flex flex-wrap items-baseline gap-x-2 text-xs">
+                    <code className="break-all font-medium">{revealHidden(input.name)}</code>
+                    <span className="text-muted-foreground">{revealHidden(input.type)}</span>
+                    {input.required && <span className="text-muted-foreground">{t("required")}</span>}
+                    {input.description && (
+                      <span className="min-w-0 basis-full whitespace-pre-wrap break-words text-muted-foreground">{revealHidden(input.description)}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+              {shown.inputsTruncated && <p className="text-xs italic text-muted-foreground">{t("inputsTruncated")}</p>}
+            </div>
+          )}
+          {expandable && (
             <button
               type="button"
               aria-expanded={open}
@@ -272,13 +307,14 @@ function ReviewCard({ input, approvalId, respond }: { input: Record<string, unkn
   const tChat = useTranslations("chat");
   const snapshots = React.useContext(ConnectorToolsContext);
   const rows = React.useMemo(() => reviewRows(input, snapshots), [input, snapshots]);
-  const [chosen, setChosen] = React.useState<Record<string, ConnectorChoice>>({});
+  // A Map: a provider's tool may be named "constructor" or "__proto__".
+  const [chosen, setChosen] = React.useState<ReadonlyMap<string, ConnectorChoice>>(() => new Map());
   const format = useFormatter();
   const list = snapshots.get(asText(input.connector).toLowerCase());
   const storedAt = list?.source === "stored" && list.storedAt ? new Date(list.storedAt) : null;
   const decided = rows.filter((r) => r.shown);
   const connector = asText(input.connector);
-  const choiceOf = (r: ReviewRow) => chosen[r.name] ?? r.initial;
+  const choiceOf = (r: ReviewRow) => chosen.get(r.name) ?? r.initial;
 
   return (
     <CardShell title={t("title")}>
@@ -292,7 +328,7 @@ function ReviewCard({ input, approvalId, respond }: { input: Record<string, unkn
       <p className="text-sm text-muted-foreground">{t("explain")}</p>
       <dl>
         <Fact label={tName("name")}>
-          {connector} <span className="font-normal text-muted-foreground">({t("count", { count: rows.length })})</span>
+          {revealHidden(connector)} <span className="font-normal text-muted-foreground">({t("count", { count: rows.length })})</span>
         </Fact>
       </dl>
       {decided.length === 0 && (
@@ -309,7 +345,7 @@ function ReviewCard({ input, approvalId, respond }: { input: Record<string, unkn
         >
           <ul className="divide-y divide-border">
             {rows.map((r) => (
-              <ToolRow key={r.name} row={r} choice={choiceOf(r)} onChoose={(c) => setChosen((prev) => ({ ...prev, [r.name]: c }))} />
+              <ToolRow key={r.name} row={r} choice={choiceOf(r)} onChoose={(c) => setChosen((prev) => new Map(prev).set(r.name, c))} />
             ))}
           </ul>
         </div>
@@ -327,6 +363,7 @@ function ReviewCard({ input, approvalId, respond }: { input: Record<string, unkn
             reason: JSON.stringify({
               v: 1,
               kind: "connector_review",
+              // Object.fromEntries defines own properties, so "__proto__" or "constructor" is a plain key here.
               tools: Object.fromEntries(decided.map((r) => [r.name, { choice: choiceOf(r), fingerprint: r.fingerprint }])),
             }),
           })
@@ -346,7 +383,9 @@ function RemoveCard({ input, approvalId, respond }: { input: Record<string, unkn
   return (
     <CardShell title={t("title")}>
       <dl>
-        <Fact label={tName("name")}>{asText(input.connector)}</Fact>
+        <Fact label={tName("name")}>
+          <code className="text-xs">{revealHidden(asText(input.connector))}</code>
+        </Fact>
       </dl>
       <div className="text-sm">
         <p>{t("explain")}</p>
@@ -360,6 +399,7 @@ function RemoveCard({ input, approvalId, respond }: { input: Record<string, unkn
         respond={respond}
         confirm={t("confirm")}
         cancel={t("cancel")}
+        destructive
         onConfirm={(id) => respond({ id, approved: true })}
       />
     </CardShell>
@@ -375,9 +415,25 @@ const PROPOSE_LEAD = {
   needs_address: "result.needsAddress",
   set_up: "result.setUp",
   no_sign_in: "result.noSignIn",
+  unknown: "result.unknownState",
 } as const;
 
-function ConnectorResult({ output }: { output: ConnectorCardOutput }) {
+/** The result's facts that a person copies or checks (addresses, hosts), labelled and in full. */
+function ResultFacts({ facts }: { facts: Array<[label: string, value: string | undefined]> }) {
+  const shown = facts.filter((f): f is [string, string] => !!f[1]);
+  if (shown.length === 0) return null;
+  return (
+    <dl className="space-y-1.5">
+      {shown.map(([label, value]) => (
+        <Fact key={label} label={label}>
+          <span className="select-text">{value}</span>
+        </Fact>
+      ))}
+    </dl>
+  );
+}
+
+function ConnectorResult({ output, callName }: { output: ConnectorCardOutput; callName: string }) {
   const t = useTranslations("sidekick");
   const tc = useTranslations("sidekick.connector");
   switch (output.type) {
@@ -388,10 +444,24 @@ function ConnectorResult({ output }: { output: ConnectorCardOutput }) {
     case "sidekick_changed_meanwhile":
       return <Done icon="info" lead={tc("result.changedMeanwhile")} text={output.result} />;
     case "sidekick_connector_remove":
-      return <Done lead={tc("result.removed", { name: output.name })} text={output.result} />;
+      return <Done lead={tc("result.removed", { name: output.name || callName })} text={output.result} />;
     case "sidekick_connector_propose":
       return (
-        <Done lead={tc(PROPOSE_LEAD[output.state], { name: output.name })} text={output.result}>
+        <Done icon={output.state === "unknown" ? "info" : "done"} lead={tc(PROPOSE_LEAD[output.state], { name: output.name || callName })} text={output.result}>
+          <ResultFacts
+            facts={[
+              [tc("result.signInHost"), output.signInHost],
+              [tc("result.redirectAddress"), output.redirectAddress],
+              [tc("result.extraHost"), output.host],
+            ]}
+          />
+          <StillToDo waits={output.waitsFor} />
+        </Done>
+      );
+    case "sidekick_connector_app":
+      return (
+        <Done lead={tc("result.appSaved", { name: output.name || callName })} text={output.result}>
+          <ResultFacts facts={[[tc("result.redirectAddress"), output.redirectAddress]]} />
           <StillToDo waits={output.waitsFor} />
         </Done>
       );
@@ -436,7 +506,7 @@ function Done({ lead, text, icon = "done", children }: { lead: string; text: str
       <Icon aria-hidden="true" className={cn("mt-0.5 size-4 shrink-0", icon === "done" ? "text-success" : "text-muted-foreground")} />
       <div className="min-w-0 space-y-1.5">
         <p className="text-sm font-medium">{lead}</p>
-        {text && <p className="whitespace-pre-wrap text-xs text-muted-foreground">{text}</p>}
+        {text && <p className="whitespace-pre-wrap break-words text-xs text-muted-foreground">{text}</p>}
         {children}
       </div>
     </div>
