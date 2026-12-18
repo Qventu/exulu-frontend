@@ -16,7 +16,6 @@ import * as React from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Switch } from "@/components/ui/switch";
 import { connectorLabel, useConnectors } from "@/lib/connectors";
 import type { AgentTool } from "@/types/models/agent";
 import type { ExuluTool } from "@/types/models/tool";
@@ -40,25 +39,28 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
   const [sheetOpen, setSheetOpen] = React.useState<boolean | string>(false);
   const [picker, setPicker] = React.useState<PickerKind | null>(null);
 
-  // The connectors switched on for this agent. Switching one off removes its row from the staged tools (saved
-  // with the rest); the row stays listed, off, until the screen is left, so it can be switched back on as it was.
+  // Connectors (remote MCP servers each person signs in to) sit among the tools: the picker offers the ones
+  // whose tools were reviewed, and an added one is a row of its own kind in agent.tools (id = the connector's id).
   const isConnectorRow = (tool: AgentTool) => tool.type === CONNECTOR_ROW_TYPE;
-  const [knownConnectors, setKnownConnectors] = React.useState<AgentTool[]>(() => editor.tools.filter(isConnectorRow));
-  React.useEffect(() => {
-    const fresh = editor.tools.filter((tool) => isConnectorRow(tool) && !knownConnectors.some((k) => k.id === tool.id));
-    if (fresh.length > 0) setKnownConnectors([...knownConnectors, ...fresh]);
-  }, [editor.tools, knownConnectors]);
-  const originalOrder = React.useRef<string[]>(editor.tools.map((tool) => tool.id));
-  const connectorList = useConnectors(knownConnectors.length > 0).list;
-  const setConnectorOn = (row: AgentTool, on: boolean) => {
-    if (!on) return editor.setTools(editor.tools.filter((tool) => !(isConnectorRow(tool) && tool.id === row.id)));
-    // Back where it was: ahead of the next row that followed it when the screen opened, else at the end.
-    const origin = originalOrder.current;
-    const pos = origin.indexOf(row.id);
-    const next = pos === -1 ? undefined : origin.slice(pos + 1).find((id) => editor.tools.some((tool) => tool.id === id));
-    const at = next === undefined ? editor.tools.length : editor.tools.findIndex((tool) => tool.id === next);
-    editor.setTools([...editor.tools.slice(0, at), row, ...editor.tools.slice(at)]);
-  };
+  const connectorRows = editor.tools.filter(isConnectorRow);
+  const connectorList = useConnectors(true).list;
+  const connectorCatalogue = React.useMemo<ExuluTool[]>(
+    () =>
+      (connectorList ?? [])
+        .filter((c) => c.ready && c.tools.length > 0)
+        .map(
+          (c) =>
+            ({
+              id: c.id,
+              name: c.name,
+              description: [c.description, t("editor.tools.connectorPickerHint", { count: c.tools.length })].filter(Boolean).join(" · "),
+              category: t("editor.tools.connectorFallback"),
+              type: CONNECTOR_ROW_TYPE,
+              config: [],
+            }) as unknown as ExuluTool,
+        ),
+    [connectorList, t],
+  );
 
   // The catalogue, split the way the groups are. The agentic search tool has
   // its own switch in the Knowledge section and never appears here.
@@ -72,6 +74,7 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
     return { agentCatalogue: agents, toolCatalogue: tools };
   }, [refs.tools]);
 
+  const pickerTools = React.useMemo(() => [...toolCatalogue, ...connectorCatalogue], [toolCatalogue, connectorCatalogue]);
   const enabledIds = React.useMemo(() => new Set(editor.tools.map((t) => t.id)), [editor.tools]);
   const enabledSkillIds = React.useMemo(() => new Set(editor.skills.map((s) => s.id)), [editor.skills]);
   const byId = React.useMemo(() => new Map(refs.tools.map((t) => [t.id, t])), [refs.tools]);
@@ -84,7 +87,8 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
   const enabledSkills: SkillRef[] = editor.skills.map((s) => refs.skills.find((r) => r.id === s.id) ?? s);
 
   const addTools = (tools: ExuluTool[]) => {
-    editor.setTools([...editor.tools, ...tools.map(newToolEntry)]);
+    // A connector row carries no settings: the agent gets every reviewed tool of the connector.
+    editor.setTools([...editor.tools, ...tools.map((tool) => (isConnectorRow(tool as unknown as AgentTool) ? ({ id: tool.id, type: CONNECTOR_ROW_TYPE, name: tool.name, config: [] } as unknown as AgentTool) : newToolEntry(tool)))]);
     const needsConfig = tools.filter((tool) => tool.config && tool.config.length > 0);
     if (needsConfig.length === 1) setSheetOpen(needsConfig[0]!.id);
   };
@@ -153,7 +157,7 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
       <div className="space-y-1">
         <h2 className="text-lg font-medium">{t("editor.sections.tools")}</h2>
         <p className="max-w-prose text-sm text-muted-foreground">{t("editor.tools.guide")}</p>
-        <p className="text-sm text-muted-foreground">{t("editor.tools.overview", { tools: enabledTools.length + orphanTools.length, skills: enabledSkills.length, agents: enabledAgents.length })}</p>
+        <p className="text-sm text-muted-foreground">{t("editor.tools.overview", { tools: enabledTools.length + orphanTools.length + connectorRows.length, skills: enabledSkills.length, agents: enabledAgents.length })}</p>
       </div>
 
       {refs.toolsLoading && refs.tools.length === 0 ? (
@@ -194,47 +198,44 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
             )}
           </div>
 
-          {/* Connectors: only when the agent has any. Adding one stays with the Sidekick. */}
-          {knownConnectors.length > 0 && (
-            <div className="space-y-3">
-              <div className="flex items-center gap-2 border-b pb-2">
-                <div className="rounded-md bg-muted p-1.5">
-                  <Link2 aria-hidden="true" className="size-4 text-muted-foreground" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-medium">{t("editor.tools.connectors")}</h3>
-                  <p className="text-xs text-muted-foreground">{t("editor.tools.connectorsHint")}</p>
-                </div>
-              </div>
-              <ul className="divide-y rounded-lg border">
-                {knownConnectors.map((row) => {
-                  const name = connectorLabel(connectorList ?? [], row.id, t("editor.tools.connectorFallback"));
-                  const on = editor.tools.some((tool) => isConnectorRow(tool) && tool.id === row.id);
-                  return (
-                    <li key={row.id} className="flex items-center gap-3 px-4 py-3">
-                      <div className="rounded-md bg-muted p-2">
-                        <Link2 aria-hidden="true" className="size-4 text-muted-foreground" />
-                      </div>
-                      <p className="min-w-0 flex-1 truncate font-medium">{name}</p>
-                      <Switch checked={on} onCheckedChange={(next) => setConnectorOn(row, next)} aria-label={t("editor.tools.connectorSwitchAria", { name })} />
-                    </li>
-                  );
-                })}
-              </ul>
-              <p className="text-xs text-muted-foreground">{t("editor.tools.connectorsHelp")}</p>
-            </div>
-          )}
-
           {/* Tools */}
           <div className="space-y-3">
-            {groupHeader(<Layers className="size-4 text-muted-foreground" />, t("editor.tools.tools"), t("editor.tools.toolsHint"), enabledTools.length + orphanTools.length, "tools")}
-            {enabledTools.length === 0 && orphanTools.length === 0 ? (
+            {groupHeader(<Layers className="size-4 text-muted-foreground" />, t("editor.tools.tools"), t("editor.tools.toolsHint"), enabledTools.length + orphanTools.length + connectorRows.length, "tools")}
+            {enabledTools.length === 0 && orphanTools.length === 0 && connectorRows.length === 0 ? (
               empty(t("editor.tools.emptyTools"))
             ) : (
               <div className="space-y-2">
                 {enabledTools.map((tool) => (
                   <AgentToolCard key={tool.id} {...cardProps(tool)} />
                 ))}
+                {connectorRows.map((row) => {
+                  const info = (connectorList ?? []).find((c) => c.id === row.id);
+                  const name = connectorLabel(connectorList ?? [], row.id, t("editor.tools.connectorFallback"));
+                  // A row may name some of the connector's tools only (set through the Sidekick).
+                  const chosen = (row.config ?? []).find((c) => c.name === "tools") as { value?: unknown; variable?: unknown } | undefined;
+                  const subset = String(chosen?.value ?? chosen?.variable ?? "").split(",").map((n) => n.trim()).filter(Boolean);
+                  const offered = info ? (subset.length > 0 ? info.tools.filter((tool) => subset.includes(tool.name)).length : info.tools.length) : null;
+                  return (
+                    <div key={row.id} className="flex items-start gap-3 rounded-lg border px-4 py-3">
+                      <div className="rounded-md bg-muted p-2">
+                        <Link2 aria-hidden="true" className="size-4 text-muted-foreground" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-2">
+                          <span className="truncate font-medium">{name}</span>
+                          <Badge variant="secondary">{t("editor.tools.connectorFallback")}</Badge>
+                        </p>
+                        {info?.description && <p className="line-clamp-2 text-sm text-muted-foreground">{info.description}</p>}
+                        <p className="text-sm text-muted-foreground">
+                          {offered === null ? t("editor.tools.connectorUnknown") : t("editor.tools.connectorRowHint", { count: offered })}
+                        </p>
+                      </div>
+                      <Button type="button" variant="ghost" size="icon" className="size-8 shrink-0" aria-label={t("editor.tools.removeAria", { name })} title={t("editor.tools.removeAria", { name })} onClick={() => editor.setTools(editor.tools.filter((tool) => !(isConnectorRow(tool) && tool.id === row.id)))}>
+                        <X aria-hidden="true" className="size-4" />
+                      </Button>
+                    </div>
+                  );
+                })}
                 {orphanTools.map((et) => (
                   <div key={et.id} className="flex items-center gap-3 rounded-lg border border-dashed px-4 py-3">
                     <div className="min-w-0 flex-1">
@@ -252,7 +253,7 @@ export function ToolsSection({ editor, refs }: EditorSectionProps) {
         </>
       )}
 
-      <AddItemsDialog kind="tools" open={picker === "tools"} onOpenChange={(o) => setPicker(o ? "tools" : null)} items={toolCatalogue} enabledIds={enabledIds} onAdd={addTools} loading={refs.toolsLoading} />
+      <AddItemsDialog kind="tools" open={picker === "tools"} onOpenChange={(o) => setPicker(o ? "tools" : null)} items={pickerTools} enabledIds={enabledIds} onAdd={addTools} loading={refs.toolsLoading} />
       <AddItemsDialog kind="agents" open={picker === "agents"} onOpenChange={(o) => setPicker(o ? "agents" : null)} items={agentCatalogue} enabledIds={enabledIds} onAdd={addTools} loading={refs.toolsLoading} />
       <AddItemsDialog kind="skills" open={picker === "skills"} onOpenChange={(o) => setPicker(o ? "skills" : null)} items={refs.skills} enabledIds={enabledSkillIds} onAdd={addSkills} />
     </section>

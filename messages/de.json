@@ -1017,10 +1017,10 @@
         "guide": "Geben Sie dem Agenten eine Aufgabe. Unter Wissen hinterlegen Sie durchsuchbare Daten wie einen Produktkatalog. Ein Skill beschreibt einen wiederholbaren Ablauf und kann Referenzdateien enthalten. Ein Tool führt eine Aktion aus, etwa eine Websuche.",
         "authorSkills": "Skills erstellen und bearbeiten",
         "connectors": "Konnektoren",
-        "connectorsHint": "Externe Dienste, die dieser Agent nutzen kann. Jede Person meldet sich mit dem eigenen Konto an.",
-        "connectorsHelp": "Das Hinzufügen eines Konnektors übernimmt in dieser Version der Sidekick.",
         "connectorFallback": "Konnektor",
-        "connectorSwitchAria": "Konnektor {name} verwenden"
+        "connectorPickerHint": "Konnektor: Jede Person meldet sich mit ihrem eigenen Konto an. {count, plural, one {# geprüftes Tool} other {# geprüfte Tools}}.",
+        "connectorRowHint": "{count, plural, =0 {Derzeit ist keines seiner Tools verfügbar.} one {# geprüftes Tool. Jede Person meldet sich mit ihrem eigenen Konto an.} other {# geprüfte Tools. Jede Person meldet sich mit ihrem eigenen Konto an.}}",
+        "connectorUnknown": "Dieser Konnektor ist nicht mehr vorhanden. Sie können ihn entfernen."
       },
       "unsavedChanges": "Ungespeicherte Änderungen an diesem Agenten",
       "sessionOptimization": {
