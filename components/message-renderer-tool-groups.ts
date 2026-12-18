@@ -72,6 +72,9 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   "tool-sidekick_connector_propose",
   "tool-sidekick_connector_review",
   "tool-sidekick_connector_remove",
+  // Its result names the redirect address and what the connector still waits
+  // for; the person has to read it, so it never folds into a trace.
+  "tool-sidekick_connector_app",
   // A request action that changes data in another system asks on its own card
   // (what it changes, where, with which values). A batch "Allow all" would
   // approve changes nobody read, so these never group.
@@ -249,7 +252,27 @@ const isTraceableToolPart = (part: unknown): boolean => {
     if (showsOwnProgress(part)) return false;
   }
   const state = (part as { state?: unknown }).state;
-  return state !== "approval-requested" && state !== "approval-responded";
+  if (state === "approval-requested" || state === "approval-responded") return false;
+  return !asksThePersonToAct(part);
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  !!value && typeof value === "object" && !Array.isArray(value);
+
+/**
+ * A result the person has to act on or read: a Connect button (`oauth`), a
+ * request for a key or value (`credentialRequest`), or a connector call that
+ * was refused or waits for a review. Inside a closed trace nobody would see it,
+ * so such a call splits the run around itself, like a pending approval does.
+ * The shapes mirror tool-call-group-data.ts and integration-approval.tsx.
+ */
+const CONNECTOR_NOTICE_TYPES = new Set(["connector_refused", "connector_unavailable"]);
+const asksThePersonToAct = (part: unknown): boolean => {
+  const output = (part as { output?: unknown } | null)?.output;
+  if (!isRecord(output)) return false;
+  if (isRecord(output.credentialRequest)) return true;
+  if (isRecord(output.oauth) && typeof output.oauth.authorizationUrl === "string") return true;
+  return typeof output.type === "string" && CONNECTOR_NOTICE_TYPES.has(output.type);
 };
 
 /**

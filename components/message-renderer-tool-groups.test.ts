@@ -412,6 +412,50 @@ describe("traceRenderUnits", () => {
     const parts = [text("hi"), stepStart(), { type: "file", url: "x" } as any];
     expect(shape(trace(parts))).toEqual(["part:text", "part:step-start", "part:file"]);
   });
+
+  // Found in the first real run against HubSpot: the Sidekick saved the app
+  // details and then listed the tools, which answered with a Connect button.
+  // Both folded into a closed "Tool calls · 2" trace and the button was never seen.
+  it("keeps a result with a Connect button out of a trace", () => {
+    const connect = tool("tool-sidekick_connector_tools", {
+      output: { result: "not connected yet", oauth: { authorizationUrl: "https://provider.example/authorize" } },
+    });
+    const parts = [stepStart(), tool("tool-a"), stepStart(), connect, stepStart(), tool("tool-b")];
+    expect(shape(trace(parts))).toEqual([
+      "part:step-start",
+      "part:tool-a",
+      "part:step-start",
+      "part:tool-sidekick_connector_tools",
+      "part:step-start",
+      "part:tool-b",
+    ]);
+  });
+
+  it("keeps a result that asks for a key or value out of a trace", () => {
+    const ask = tool("tool-moco_read", { output: { result: null, credentialRequest: { fields: [] } } });
+    expect(shape(trace([tool("tool-a"), ask]))).toEqual(["part:tool-a", "part:tool-moco_read"]);
+  });
+
+  it.each(["connector_refused", "connector_unavailable"])(
+    "keeps a connector call that answered %s out of a trace",
+    (type) => {
+      const refused = tool("tool-hubspot_create_note", { output: { type, result: "waits for review" } });
+      expect(shape(trace([tool("tool-a"), tool("tool-b"), refused]))).toEqual([
+        "trace:2",
+        "part:tool-hubspot_create_note",
+      ]);
+    },
+  );
+
+  it("keeps the saved app details of a connector out of a trace", () => {
+    const parts = [tool("tool-a"), tool("tool-sidekick_connector_app"), tool("tool-b")];
+    expect(shape(trace(parts))).toEqual(["part:tool-a", "part:tool-sidekick_connector_app", "part:tool-b"]);
+  });
+
+  it("still traces a finished call with an ordinary result", () => {
+    const parts = [tool("tool-a", { output: { result: "ok" } }), tool("tool-b", { output: "text" })];
+    expect(shape(trace(parts))).toEqual(["trace:2"]);
+  });
 });
 
 describe("parse_document grouping", () => {
