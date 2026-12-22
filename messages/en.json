@@ -626,8 +626,10 @@
         "loadingPrompts": "Loading prompts…",
         "manage": "Manage",
         "noPromptsAssigned": "No prompts assigned yet — open Manage to browse and add some.",
+        "noPromptsMatch": "No assigned prompts match “{query}”.",
         "promptsDescription": "{count} prompt(s) assigned to this agent.",
         "promptsTitle": "Prompt templates",
+        "searchPrompts": "Search assigned prompts…",
         "systemDescription": "Set by a developer — read-only here.",
         "systemTitle": "System instructions"
       },
