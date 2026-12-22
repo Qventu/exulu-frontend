@@ -125,8 +125,18 @@ const AppShell = ({
               <AppSidebar user={shellUser} onSendFeedback={openFeedback} />
               <div className="flex min-w-0 flex-1 flex-col md:pt-12">
                 <MobileTopbar user={shellUser} />
-                <div data-shell="workspace" className="min-w-0 flex-1 overflow-auto bg-background md:rounded-tl-2xl md:border-l md:border-t md:border-sidebar-border">
-                  {children}
+                {/* Two boxes on purpose. The card (rounded corner, edge,
+                    background, theme styling) must NOT also be the overflow
+                    box: the document scrolls, so this element is as tall as
+                    the page, and a rounded overflow clip makes the browser
+                    composite the whole card as one surface. Past the GPU's
+                    texture limit (~8000 CSS px at 2x) Chrome stops painting
+                    it — a long agent editor rendered as a blank page. A
+                    square overflow box inside costs nothing. */}
+                <div data-shell="workspace" className="flex min-w-0 flex-1 flex-col bg-background md:rounded-tl-2xl md:border-l md:border-t md:border-sidebar-border">
+                  <div data-shell="workspace-scroll" className="min-w-0 flex-1 overflow-auto">
+                    {children}
+                  </div>
                 </div>
               </div>
               {/* Beside the workspace, inside Apollo and UserContext; its
