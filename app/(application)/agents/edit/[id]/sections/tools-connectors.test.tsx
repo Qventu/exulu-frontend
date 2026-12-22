@@ -95,6 +95,20 @@ describe("connectors in the agent's tools group", () => {
     expect(saved).toEqual([bash, { id: ID1, type: "connector", name: "tracker", config: [] }]);
   });
 
+  // Reported from a live instance with dozens of tools: the connector sat at the very end of the picker and was not found.
+  it("the picker lists connectors before the tools", () => {
+    const many = Array.from({ length: 40 }, (_, i) => ({ id: `t${i}`, name: `tool ${i}`, description: "d", category: "default", type: "function", config: [] }));
+    render(
+      <NextIntlClientProvider locale="en" messages={en}>
+        <ToolsSection agent={{} as any} refs={{ ...refs, tools: many } as any} editor={{ tools: [], skills: [], setTools: vi.fn(), setSkills: vi.fn() } as any} />
+      </NextIntlClientProvider>,
+    );
+    openPicker();
+    const options = screen.getAllByRole("option");
+    expect(options).toHaveLength(41);
+    expect(options[0].textContent).toContain("tracker");
+  });
+
   it("the picker leaves out a connector that is not ready or has no reviewed tool", () => {
     setList(tracker({ ready: false }), tracker({ id: ID2, name: "wiki", tools: [] }));
     mount([bash]);

@@ -22,6 +22,8 @@ export interface ConnectorInfo {
   name: string;
   description: string;
   ready: boolean;
+  /** The setup steps still open, by name (address, app_details, first_sign_in, review); empty when ready. */
+  waitsFor: string[];
   connected: boolean;
   tools: ConnectorTool[];
 }
@@ -43,6 +45,7 @@ export function parseConnectorsResponse(json: unknown): ConnectorInfo[] {
       name: c.name,
       description: typeof c.description === "string" ? c.description : "",
       ready: c.ready === true,
+      waitsFor: (Array.isArray(c.waitsFor) ? c.waitsFor : []).filter((w): w is string => typeof w === "string"),
       connected: c.connected === true,
       tools: (Array.isArray(c.tools) ? c.tools : []).map(parseTool).filter((t): t is ConnectorTool => t !== null),
     });

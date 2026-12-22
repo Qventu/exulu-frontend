@@ -7200,6 +7200,13 @@
     "languageLabel": "Sprache",
     "recommended": "Empfohlen",
     "modelMissingHint": "Wählen Sie ein Modell, um zu beginnen.",
+    "waiting": {
+      "one": "Der Konnektor „{name}“ wartet auf Sie.",
+      "many": "{count} Konnektoren warten auf Sie.",
+      "action": "Anzeigen",
+      "askOne": "Worauf wartet der Konnektor „{name}“? Zeigen Sie mir die Karte, damit ich den Schritt erledigen kann.",
+      "askMany": "Welche Konnektoren warten auf mich? Zeigen Sie mir die Karten nacheinander."
+    },
     "languages": {
       "en": "Englisch",
       "de": "Deutsch"

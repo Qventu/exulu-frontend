@@ -7200,6 +7200,13 @@
     "languageLabel": "Language",
     "recommended": "Recommended",
     "modelMissingHint": "Choose a model to start.",
+    "waiting": {
+      "one": "The connector “{name}” waits for you.",
+      "many": "{count} connectors wait for you.",
+      "action": "Show me",
+      "askOne": "What does the connector “{name}” wait for? Show me the card so I can take the step.",
+      "askMany": "Which connectors wait for me? Show me the cards one after the other."
+    },
     "languages": {
       "en": "English",
       "de": "German"

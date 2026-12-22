@@ -51,6 +51,7 @@ import {
   useSidekickInternals,
   writeStorage,
 } from "./sidekick-provider";
+import { WaitingNotice } from "./waiting-notice";
 
 export function SidekickStart({
   controller,
@@ -182,6 +183,8 @@ export function SidekickStart({
             </p>
           </div>
           {fields}
+          {/* A connector that waits for this super admin; the button fills the composer, the person sends. */}
+          <WaitingNotice onAsk={(text) => controller.seedInput(text)} />
           {modelMissing ? (
             <p className="text-xs text-muted-foreground">
               {t("modelMissingHint")}

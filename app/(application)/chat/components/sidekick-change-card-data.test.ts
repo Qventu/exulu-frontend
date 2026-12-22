@@ -100,6 +100,22 @@ describe("describeChanges: what each change means", () => {
   });
 });
 
+describe("describeChanges: feedback collection", () => {
+  test("shows the switch under the editor's own name, with what it was before", () => {
+    const line = byId(describe_({ feedback: true }, { feedback: false } as AgentBefore))["feedback"];
+    expect(line).toBeDefined();
+    expect(line!.label).toBe("Feedback collection");
+    expect(line!.after).not.toBe(line!.before);
+    const off = byId(describe_({ feedback: false }, { feedback: true } as AgentBefore))["feedback"];
+    expect([off!.after, off!.before]).toEqual([line!.before, line!.after]);
+  });
+
+  test("is counted as shown, so the card can be confirmed", () => {
+    const lines = describe_({ feedback: true }, { feedback: false } as AgentBefore);
+    expect(lines.map((l) => l.id)).toEqual(["feedback"]);
+  });
+});
+
 describe("describeChanges: guest access without a mode", () => {
   test("an update shows the stored mode the backend will apply", () => {
     const line = byId(describe_({ guest_access: { enabled: true } }, { guest_access: false, guest_auth_mode: "public" })).guest_access;
