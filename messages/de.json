@@ -626,8 +626,10 @@
         "loadingPrompts": "Prompts werden geladen…",
         "manage": "Verwalten",
         "noPromptsAssigned": "Noch keine Prompts zugewiesen – über Verwalten können Sie welche hinzufügen.",
+        "noPromptsMatch": "Keine zugewiesenen Prompts passen zu „{query}“.",
         "promptsDescription": "{count} Prompt(s) diesem Agenten zugeordnet.",
         "promptsTitle": "Prompt-Vorlagen",
+        "searchPrompts": "Zugewiesene Prompts durchsuchen…",
         "systemDescription": "Vom Entwickler festgelegt – hier schreibgeschützt.",
         "systemTitle": "Systemanweisungen"
       },
