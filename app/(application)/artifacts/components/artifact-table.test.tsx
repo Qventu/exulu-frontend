@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -273,7 +273,8 @@ describe("ArtifactTable", () => {
       const long = testItem("old", "old.html", { title: "A very long title ".repeat(12).trim(), expired: true });
       renderTable([long]);
       const row = rowOf(long.displayTitle);
-      expect(within(row).getByText(t.expired).className).toContain("shrink-0");
+      // The badge (icon + label) never shrinks; the title beside it does.
+      expect(within(row).getByText(t.expired).parentElement!.className).toContain("shrink-0");
       expect(within(row).getByRole("link").getAttribute("title")).toBe(long.displayTitle);
     });
 
@@ -333,6 +334,17 @@ describe("ArtifactTable", () => {
       expect(within(open).getByRole("button", { name: t.versions })).toBeDefined();
       choose("Tender cockpit", t.hideDetails);
       expect(detail()).toBeNull();
+    });
+
+    it("moves focus into the detail it unfolds, so a screen reader hears what appeared", async () => {
+      renderTable([cockpit]);
+      choose("Tender cockpit", t.showDetails);
+      // The detail is a group named by the artifact's title; focus lands on it instead of back on the menu button.
+      const group = within(detail()!).getByRole("group", { name: "Tender cockpit" });
+      await waitFor(() => expect(document.activeElement).toBe(group));
+      // Folding it again hands focus back to the row's menu button.
+      choose("Tender cockpit", t.hideDetails);
+      await waitFor(() => expect(document.activeElement).toBe(within(rowOf("Tender cockpit")).getByRole("button", { name: `${t.moreActions}: Tender cockpit` })));
     });
 
     it("marks the tag the list is filtered by, and filters by a clicked one", () => {

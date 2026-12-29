@@ -240,23 +240,28 @@ export function ArtifactsClient() {
               </Button>
             ) : null}
           </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
+          {/* Sort and group-by may wrap under each other when the content area
+              is narrow (a tablet, or a small window beside the open sidebar);
+              the group-by label never leaves its select. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
             <ArtifactSortMenu sort={view.sort} onSort={view.toggleSort} legacy={legacy} />
-            <span id="artifact-group-by" className="shrink-0 text-sm text-muted-foreground">
-              {t("groupBy")}
-            </span>
-            <Select value={groupValue} onValueChange={(value) => view.setGroupBy(value as GroupBy)}>
-              <SelectTrigger aria-labelledby="artifact-group-by" className="h-9 w-full md:w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {groupOptions.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {t(GROUP_LABEL[option])}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <div className="flex items-center gap-2 max-md:min-w-56 max-md:flex-1 md:min-w-0">
+              <span id="artifact-group-by" className="shrink-0 text-sm text-muted-foreground">
+                {t("groupBy")}
+              </span>
+              <Select value={groupValue} onValueChange={(value) => view.setGroupBy(value as GroupBy)}>
+                <SelectTrigger aria-labelledby="artifact-group-by" className="h-9 w-full min-w-0 md:w-44">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {groupOptions.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {t(GROUP_LABEL[option])}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       </div>

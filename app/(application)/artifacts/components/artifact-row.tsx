@@ -24,7 +24,7 @@
  * waits for "Replace". Rows the viewer cannot manage refuse the drag.
  */
 
-import { AgentIcon, Copy, Download, FileUp, Globe, Lock, Users } from "@/components/icons";
+import { AgentIcon, Clock, Copy, Download, FileUp, Globe, Lock, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -152,15 +152,37 @@ function Detail({ label, children, className }: { label: string; children: React
   );
 }
 
-function RowDetail({ item, legacy, stale, owner, activeTag, actions }: Pick<ArtifactRowProps, "item" | "legacy" | "stale" | "owner" | "activeTag" | "actions">) {
+/**
+ * The detail is a group named by the artifact's title, and focusable from
+ * script: unfolding it from the menu moves focus here, so a screen reader
+ * announces what appeared instead of landing back on the menu button.
+ */
+function RowDetail({
+  item,
+  legacy,
+  stale,
+  owner,
+  activeTag,
+  actions,
+  groupRef,
+}: Pick<ArtifactRowProps, "item" | "legacy" | "stale" | "owner" | "activeTag" | "actions"> & { groupRef: React.Ref<HTMLDivElement> }) {
   const t = useTranslations("artifacts");
+  const titleId = React.useId();
   const uses = usedByParts(item, (name) => t("usedByAgent", { name }));
   const origin = typeof window !== "undefined" ? window.location.origin : "";
   const modifiedBy = item.updatedByMe ? t("you") : item.updatedBy?.name;
 
   return (
-    <div className="flex flex-col gap-3 px-1 py-1 [overflow-wrap:anywhere]">
-      <p className="font-medium">{item.displayTitle}</p>
+    <div
+      ref={groupRef}
+      role="group"
+      aria-labelledby={titleId}
+      tabIndex={-1}
+      className="flex flex-col gap-3 rounded-sm px-1 py-1 outline-none [overflow-wrap:anywhere] focus-visible:ring-2 focus-visible:ring-ring"
+    >
+      <p id={titleId} className="font-medium">
+        {item.displayTitle}
+      </p>
       {!legacy && (
         <p className="text-sm">
           <span className="text-muted-foreground">{t("usedBy")} </span>
@@ -243,8 +265,22 @@ const draggingFiles = (event: React.DragEvent) => Array.from(event.dataTransfer?
 export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, canFavorite, favorite, onToggleFavorite, selected, onSelect, actions }: ArtifactRowProps) {
   const t = useTranslations("artifacts");
   const router = useRouter();
-  const detailId = React.useId();
   const [expanded, setExpanded] = React.useState(false);
+  const detailRef = React.useRef<HTMLDivElement | null>(null);
+  // Set when the menu has just unfolded the detail: the menu then hands its
+  // focus to the detail instead of back to its own button.
+  const focusDetail = React.useRef(false);
+  const toggleDetails = () => {
+    focusDetail.current = !expanded;
+    setExpanded(!expanded);
+  };
+  const onMenuCloseAutoFocus = (event: Event) => {
+    if (!focusDetail.current) return;
+    focusDetail.current = false;
+    if (!detailRef.current) return;
+    event.preventDefault();
+    detailRef.current.focus();
+  };
   const [dropTarget, setDropTarget] = React.useState(false);
 
   const Icon = KIND_ICON[item.type.kind];
@@ -317,39 +353,49 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
             <span className="library-symbol mr-1 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <Icon aria-hidden="true" className="size-4" />
             </span>
-            <Link
-              href={item.href}
-              title={item.displayTitle}
-              className={cn("min-w-0 truncate rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", !item.expired && "text-foreground")}
-              aria-label={`${t("open")}: ${item.displayTitle}`}
-            >
-              {item.displayTitle}
-            </Link>
-            {dropTarget ? (
-              <Badge className="shrink-0 gap-1">
-                <FileUp aria-hidden="true" className="size-3" />
-                {t("dropToReplace")}
-              </Badge>
-            ) : null}
-            {item.expired ? (
-              <Badge variant="outline" className="shrink-0">
-                {t("expired")}
-              </Badge>
-            ) : null}
-            {firstAgent ? (
-              <span className="library-agent flex shrink-0 items-center gap-1 text-muted-foreground">
-                <Badge variant="outline" className="inline-flex h-5 max-w-40 gap-1 px-1.5 font-normal text-muted-foreground" title={t("usedByAgent", { name: firstAgent })}>
-                  <AgentIcon aria-hidden="true" className="size-3 shrink-0" />
-                  <span className="truncate">{firstAgent}</span>
-                  <span className="sr-only">{t("agentBound")}</span>
-                </Badge>
-                {moreAgents.length > 0 ? (
-                  <span className="text-xs tabular-nums" title={moreAgents.join(", ")}>
-                    {`+${moreAgents.length}`}
-                  </span>
+            {/* The title comes first. This box is one line high and wraps: the
+                agent chip sits beside the title only when both fit whole —
+                otherwise it wraps to a second line, which is clipped away, and
+                the title truncates alone. (The side padding is room for the
+                link's focus ring.) */}
+            <div className="-mx-1 flex h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2 overflow-hidden px-1">
+              <div className="flex h-6 min-w-0 max-w-full items-center gap-2">
+                <Link
+                  href={item.href}
+                  title={item.displayTitle}
+                  className={cn("min-w-0 truncate rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", !item.expired && "text-foreground")}
+                  aria-label={`${t("open")}: ${item.displayTitle}`}
+                >
+                  {item.displayTitle}
+                </Link>
+                {dropTarget ? (
+                  <Badge className="min-w-0 shrink-[100] gap-1">
+                    <FileUp aria-hidden="true" className="size-3 shrink-0" />
+                    <span className="truncate">{t("dropToReplace")}</span>
+                  </Badge>
                 ) : null}
-              </span>
-            ) : null}
+                {item.expired ? (
+                  <Badge variant="outline" className="shrink-0 gap-1" title={t("expired")}>
+                    <Clock aria-hidden="true" className="size-3" />
+                    <span className="library-state-text">{t("expired")}</span>
+                  </Badge>
+                ) : null}
+              </div>
+              {firstAgent ? (
+                <span className="flex h-6 shrink-0 items-center gap-1 text-muted-foreground">
+                  <Badge variant="outline" className="inline-flex h-5 max-w-40 gap-1 px-1.5 font-normal text-muted-foreground" title={t("usedByAgent", { name: firstAgent })}>
+                    <AgentIcon aria-hidden="true" className="size-3 shrink-0" />
+                    <span className="truncate">{firstAgent}</span>
+                    <span className="sr-only">{t("agentBound")}</span>
+                  </Badge>
+                  {moreAgents.length > 0 ? (
+                    <span className="text-xs tabular-nums" title={moreAgents.join(", ")}>
+                      {`+${moreAgents.length}`}
+                    </span>
+                  ) : null}
+                </span>
+              ) : null}
+            </div>
           </div>
         </TableCell>
         <TableCell className="library-owner truncate py-1.5 text-sm">{owner}</TableCell>
@@ -370,7 +416,8 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
               item={item}
               legacy={legacy}
               detailsOpen={expanded}
-              onToggleDetails={() => setExpanded((open) => !open)}
+              onToggleDetails={toggleDetails}
+              onCloseAutoFocus={onMenuCloseAutoFocus}
               agentsLinked={item.agentSlots.length > 0}
               onAgents={canLink ? () => actions.onAgents(item) : undefined}
               onOpenInNewTab={() => actions.onOpenInNewTab(item)}
@@ -388,9 +435,9 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
         </TableCell>
       </TableRow>
       {expanded ? (
-        <TableRow id={detailId} data-artifact-detail className="bg-muted/30 hover:bg-muted/30">
+        <TableRow data-artifact-detail className="bg-muted/30 hover:bg-muted/30">
           <TableCell colSpan={columns} className="py-3">
-            <RowDetail item={item} legacy={legacy} stale={stale} owner={owner} activeTag={activeTag} actions={actions} />
+            <RowDetail groupRef={detailRef} item={item} legacy={legacy} stale={stale} owner={owner} activeTag={activeTag} actions={actions} />
           </TableCell>
         </TableRow>
       ) : null}

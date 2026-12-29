@@ -21,6 +21,8 @@ export interface ArtifactRowMenuProps {
   /** Whether the row's detail is unfolded — the first item folds or unfolds it. */
   detailsOpen: boolean;
   onToggleDetails: () => void;
+  /** Where focus goes when the menu closes; the row sends it to a detail it has just unfolded. */
+  onCloseAutoFocus?: (event: Event) => void;
   /** The agent links dialog. Only passed where linking is allowed (artifact-row.tsx canLink). */
   onAgents?: () => void;
   /** Whether agents are bound already: "Manage agents" instead of "Link agent". */
@@ -45,7 +47,7 @@ export interface ArtifactRowMenuProps {
  * and — for the creator or a super admin — edit details, replace file,
  * versions, move to a collection, sharing, agent links, archive and delete.
  */
-export function ArtifactRowMenu({ item, legacy = false, detailsOpen, onToggleDetails, onAgents, agentsLinked, onOpenInNewTab, onCopyLink, onDownload, onEdit, onReplace, onVersions, onMove, onArchive, onSharing, onDelete }: ArtifactRowMenuProps) {
+export function ArtifactRowMenu({ item, legacy = false, detailsOpen, onToggleDetails, onCloseAutoFocus, onAgents, agentsLinked, onOpenInNewTab, onCopyLink, onDownload, onEdit, onReplace, onVersions, onMove, onArchive, onSharing, onDelete }: ArtifactRowMenuProps) {
   const t = useTranslations("artifacts");
   return (
     <DropdownMenu>
@@ -54,7 +56,7 @@ export function ArtifactRowMenu({ item, legacy = false, detailsOpen, onToggleDet
           <MoreHorizontal aria-hidden="true" className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
+      <DropdownMenuContent align="end" className="w-56" onCloseAutoFocus={onCloseAutoFocus}>
         <DropdownMenuItem onSelect={onToggleDetails}>
           {detailsOpen ? <ChevronUp aria-hidden="true" className="mr-2 size-4" /> : <ChevronDown aria-hidden="true" className="mr-2 size-4" />}
           {detailsOpen ? t("hideDetails") : t("showDetails")}
