@@ -180,6 +180,13 @@ describe("ArtifactPreview", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it("is a low strip that keeps the top of the page", () => {
+    const { container } = renderPreview(make("chart.png", "image/png"));
+    expect((container.firstElementChild as HTMLElement).className).toContain("aspect-[16/7]");
+    // An image is cropped from the bottom, like the scaled app frame.
+    expect((container.querySelector("img") as HTMLImageElement).className).toContain("object-top");
+  });
+
   it("shows a PDF as its kind, without loading anything", () => {
     const { container } = renderPreview(make("deck.pdf", "application/pdf"));
     expect(screen.getByText(enMessages.artifacts.typePdf)).toBeDefined();
