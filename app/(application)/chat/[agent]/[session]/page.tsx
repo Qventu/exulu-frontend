@@ -12,6 +12,7 @@
  * Session/agent-not-found and load errors render the shared EmptyState error
  * variant (item 7). Renders SessionScreen — the decomposed chat surface.
  */
+import { withStoredTime } from "@/lib/message-time";
 import { cookies } from "next/headers";
 
 import { EmptyState } from "@/components/primitives/empty-state";
@@ -152,7 +153,8 @@ export default async function SessionsPage({
     if (messageHistory?.agent_messagesPagination) {
       // Query returns newest-first (DESC); reverse so display order is chronological.
       initialMessages = messageHistory?.agent_messagesPagination?.items
-        ?.map((item: { content: string }) => JSON.parse(item.content))
+        // Each message carries the time its row was stored, for the timestamp in the chat view.
+        ?.map((item: { content: string; createdAt?: string | null }) => withStoredTime(item) ?? JSON.parse(item.content))
         .reverse();
     }
 

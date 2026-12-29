@@ -1,3 +1,4 @@
+import { withStoredTime } from "@/lib/message-time";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { getServerSession } from "next-auth";
@@ -56,7 +57,7 @@ async function loadResumedSession(
       // DESC → reverse to chronological (same as the internal loader).
       initialMessages =
         messageHistory.agent_messagesPagination.items
-          ?.map((item: { content: string }) => JSON.parse(item.content))
+          ?.map((item: { content: string; createdAt?: string | null }) => withStoredTime(item) ?? JSON.parse(item.content))
           .reverse() ?? [];
     }
 
