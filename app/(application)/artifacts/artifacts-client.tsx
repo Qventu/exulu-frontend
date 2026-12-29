@@ -12,7 +12,8 @@
  *    and sorting, all client-side; grouping, sort and collapsed sections are
  *    remembered per browser;
  *  - components/artifact-table.tsx — the table: sections, sortable headers,
- *    selection, dense rows that open on click, the row detail;
+ *    selection, one-line rows that open on click, the row detail;
+ *  - components/sort-menu.tsx — every sort key, also those without a column;
  *  - components/bulk-actions.tsx — the selection bar and its dialogs;
  *  - the dialogs of a single artifact: new, edit details, replace file,
  *    versions, move to collection, sharing, delete.
@@ -59,6 +60,7 @@ import { FavouriteArtifactCards } from "./components/favourite-cards";
 import { ReplaceFileDialog } from "./components/replace-file-dialog";
 import { AgentLinksDialog } from "./components/agent-links-dialog";
 import { SharingDialog } from "./components/sharing-dialog";
+import { ArtifactSortMenu } from "./components/sort-menu";
 import { VersionsDialog } from "./components/versions-dialog";
 import { orderFavouriteArtifacts } from "./favourites";
 import { useFavoriteArtifacts, useSharedArtifacts, type ArtifactListItem } from "./hooks";
@@ -238,22 +240,28 @@ export function ArtifactsClient() {
               </Button>
             ) : null}
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <span id="artifact-group-by" className="shrink-0 text-sm text-muted-foreground">
-              {t("groupBy")}
-            </span>
-            <Select value={groupValue} onValueChange={(value) => view.setGroupBy(value as GroupBy)}>
-              <SelectTrigger aria-labelledby="artifact-group-by" className="h-9 w-full md:w-44">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {groupOptions.map((option) => (
-                  <SelectItem key={option} value={option}>
-                    {t(GROUP_LABEL[option])}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          {/* Sort and group-by may wrap under each other when the content area
+              is narrow (a tablet, or a small window beside the open sidebar);
+              the group-by label never leaves its select. */}
+          <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
+            <ArtifactSortMenu sort={view.sort} onSort={view.toggleSort} legacy={legacy} />
+            <div className="flex items-center gap-2 max-md:min-w-56 max-md:flex-1 md:min-w-0">
+              <span id="artifact-group-by" className="shrink-0 text-sm text-muted-foreground">
+                {t("groupBy")}
+              </span>
+              <Select value={groupValue} onValueChange={(value) => view.setGroupBy(value as GroupBy)}>
+                <SelectTrigger aria-labelledby="artifact-group-by" className="h-9 w-full min-w-0 md:w-44">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {groupOptions.map((option) => (
+                    <SelectItem key={option} value={option}>
+                      {t(GROUP_LABEL[option])}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
           </div>
         </div>
       </div>

@@ -1,51 +1,49 @@
-/* Reserve at least 20rem for the title before admitting another desktop
-   column. Both the header and its cells have the same column class. */
+/* The title keeps its room. A column is admitted only when the name column
+   still gets about 20rem beside it, so the thresholds follow from the column
+   widths in artifact-table.tsx — change a width there and move its threshold
+   here:
+
+     select 2.5 + star 2.75 + actions 6                 = 11.25rem, always there
+     + access 3.5                 → from 34.5rem  (11.25 + 3.5 + 20)
+     + owner 8                    → from 42.5rem  (14.75 + 8 + 20)
+     + last opened / modified 10  → from 52.5rem  (22.75 + 10 + 20)
+
+   As the container narrows the columns leave in the order a reader misses
+   them least: the date, then the owner, then access. Below that the row
+   saves room inside the name cell: "Expired" becomes its icon, the kind icon
+   goes. (The agent chip needs no rule: the name cell drops it whenever it
+   does not fit whole beside the title — artifact-row.tsx.)
+   Both the header and its cells carry the same column class. */
 .imp-library {
   container: library / inline-size;
 }
-@container library (width < 41rem) {
-  .imp-library .library-type,
-  .imp-library .library-tags,
-  .imp-library .library-template {
-    display: none;
-  }
-}
-@container library (width >= 41rem) {
-  .imp-library .library-inline-type {
-    display: none;
-  }
-}
-@container library (width < 51rem) {
+@container library (width < 52.5rem) {
   .imp-library .library-date {
     display: none;
   }
 }
-@container library (width < 61rem) {
-  .imp-library .library-access {
-    display: none;
-  }
-}
-@container library (width >= 61rem) {
-  .imp-library .library-inline-access {
-    display: none;
-  }
-}
-@container library (width < 69rem) {
+@container library (width < 42.5rem) {
   .imp-library .library-owner {
     display: none;
   }
 }
-@container library (width < 84rem) {
-  .imp-library .library-usage {
+@container library (width < 34.5rem) {
+  .imp-library .library-access {
     display: none;
   }
 }
-@container library (width >= 84rem) {
-  .imp-library .compact-sort {
-    display: none;
+@container library (width < 30rem) {
+  /* Visually hidden, still read out: the badge keeps its clock icon. */
+  .imp-library .library-state-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
   }
 }
-@container library (width < 32rem) {
+@container library (width < 28rem) {
   .imp-library .library-symbol {
     display: none;
   }

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -12,9 +12,9 @@ import { testItem } from "../test-item";
 import type { ArtifactRowActions } from "./artifact-row";
 
 /**
- * The table: sections, sortable headers, selection, rows that open on click
- * without swallowing their controls, the template buttons, drag-and-drop
- * replace, tags, the row detail with "Used by".
+ * The table: sections, sortable headers, selection, one-line rows that open
+ * on click without swallowing their controls, the "…" menu (details, agent
+ * linking), the template download, drag-and-drop replace, the row detail.
  */
 
 const nav = vi.hoisted(() => ({ push: vi.fn() }));
@@ -95,6 +95,20 @@ function renderTable(items: ArtifactListItem[], props: Partial<React.ComponentPr
 }
 
 const rowOf = (title: string) => screen.getByRole("link", { name: `${t.open}: ${title}` }).closest("tr") as HTMLTableRowElement;
+/** Opens the row's "…" menu (Radix opens on Enter) and returns it. */
+const openMenu = (title: string) => {
+  fireEvent.keyDown(within(rowOf(title)).getByRole("button", { name: `${t.moreActions}: ${title}` }), { key: "Enter" });
+  return screen.getByRole("menu");
+};
+/** The labels in a row's menu; leaves the menu closed. */
+const menuLabels = (title: string) => {
+  const menu = openMenu(title);
+  const names = within(menu).getAllByRole("menuitem").map((item) => item.textContent);
+  fireEvent.keyDown(menu, { key: "Escape" });
+  return names;
+};
+const choose = (title: string, label: string) => fireEvent.click(within(openMenu(title)).getByRole("menuitem", { name: label }));
+const detail = () => document.querySelector("[data-artifact-detail]") as HTMLElement | null;
 const files = (...names: string[]) => names.map((name) => new File(["x"], name));
 const transfer = (list: File[]) => ({ dataTransfer: { types: ["Files"], files: list, dropEffect: "none" } });
 
@@ -131,25 +145,26 @@ describe("ArtifactTable", () => {
   });
 
   describe("sorting", () => {
-    it("exposes the sort on the headers and reports a click", () => {
-      const sort: SortState = { key: "updatedAt", dir: "desc" };
+    it("exposes the sort on the three visible headers", () => {
+      const sort: SortState = { key: "lastOpenedAt", dir: "desc" };
       const { onSort } = renderTable([cockpit], { sort });
       const header = (name: string) => screen.getByRole("columnheader", { name });
-      expect(header(t.columnModified).getAttribute("aria-sort")).toBe("descending");
-      for (const name of [t.columnName, t.columnType, t.columnOwner, t.columnLastOpened, t.columnOpens]) {
-        expect(header(name).getAttribute("aria-sort")).toBe("none");
-      }
+      expect(header(t.columnLastOpened).getAttribute("aria-sort")).toBe("descending");
+      for (const name of [t.columnName, t.columnOwner]) expect(header(name).getAttribute("aria-sort")).toBe("none");
+      // Type, modified and opens are sorted from the toolbar menu, not from a header.
+      for (const name of [t.columnType, t.columnModified, t.columnOpens]) expect(screen.queryByRole("columnheader", { name })).toBeNull();
       // Access is a column, not a sort.
       expect(header(t.columnAccess).hasAttribute("aria-sort")).toBe(false);
-      fireEvent.click(within(header(t.columnOpens)).getByRole("button"));
-      expect(onSort).toHaveBeenCalledWith("opens");
+      fireEvent.click(within(header(t.columnOwner)).getByRole("button"));
+      expect(onSort).toHaveBeenCalledWith("owner");
     });
 
-    it("has no usage columns on a backend that does not record opens", () => {
-      renderTable([cockpit], { legacy: true });
+    it("shows Last modified instead of Last opened on a legacy backend", () => {
+      const { onSort } = renderTable([cockpit], { legacy: true });
       expect(screen.queryByRole("columnheader", { name: t.columnLastOpened })).toBeNull();
       expect(screen.queryByRole("columnheader", { name: t.columnOpens })).toBeNull();
-      expect(screen.getByRole("columnheader", { name: t.columnModified })).toBeDefined();
+      fireEvent.click(within(screen.getByRole("columnheader", { name: t.columnModified })).getByRole("button"));
+      expect(onSort).toHaveBeenCalledWith("updatedAt");
     });
   });
 
@@ -158,54 +173,41 @@ describe("ArtifactTable", () => {
       renderTable([cockpit]);
       const link = screen.getByRole("link", { name: `${t.open}: Tender cockpit` });
       expect(link.getAttribute("href")).toBe("/artifacts/open/tender-cockpit");
-      fireEvent.click(screen.getByText("Every open tender at a glance"));
+      fireEvent.click(within(rowOf("Tender cockpit")).getByText(t.you));
       expect(nav.push).toHaveBeenCalledWith("/artifacts/open/tender-cockpit");
       // No separate Open button.
       expect(screen.queryByRole("button", { name: t.open })).toBeNull();
     });
 
     it("does not open when a control in the row is used", () => {
-      const { actions, onSelect, onToggleFavorite } = renderTable([cockpit]);
+      const { onSelect, onToggleFavorite } = renderTable([cockpit]);
       const row = rowOf("Tender cockpit");
-      fireEvent.click(within(row).getByRole("button", { name: `${t.copyLink}: Tender cockpit` }));
-      expect(actions.onCopyLink).toHaveBeenCalledWith(cockpit);
       fireEvent.click(within(row).getByRole("checkbox", { name: t.selectArtifact.replace("{name}", "Tender cockpit") }));
       expect(onSelect).toHaveBeenCalledWith("tender-cockpit", true);
       fireEvent.click(within(row).getByRole("button", { name: t.favorite }));
       expect(onToggleFavorite).toHaveBeenCalledWith("tender-cockpit");
-      fireEvent.click(within(row).getByRole("button", { name: t.filterByTag.replace("{tag}", "pitch") }));
-      expect(actions.onTagClick).toHaveBeenCalledWith("pitch");
-      fireEvent.click(within(row).getByRole("button", { name: `${t.showDetails}: Tender cockpit` }));
+      fireEvent.click(within(row).getByRole("button", { name: `${t.moreActions}: Tender cockpit` }));
       // A click in the padding of the checkbox or actions cell is not an open either.
       fireEvent.click(within(row).getByRole("checkbox").closest("td")!);
+      fireEvent.click(row.querySelector("td.library-actions")!);
       expect(nav.push).not.toHaveBeenCalled();
-    });
-
-    it("shows the description on the second line, else a file name only when it says something", () => {
-      renderTable([cockpit, template, foreign]);
-      expect(within(rowOf("Tender cockpit")).getByText("Every open tender at a glance")).toBeDefined();
-      expect(within(rowOf("Tender cockpit")).queryByText("index.html")).toBeNull();
-      expect(within(rowOf("Excel export")).getByText("pitch-matrix.xlsx")).toBeDefined();
-      // q3-deck.pdf only repeats the name.
-      expect(within(rowOf("q3-deck")).queryByText("q3-deck.pdf")).toBeNull();
     });
   });
 
   describe("templates", () => {
-    it("offers Download as the visible action and Replace file to managers", () => {
+    it("offers Download as an icon in the row and Replace file in the menu", () => {
       const { actions } = renderTable([template, foreignTemplate, cockpit]);
       const row = rowOf("Excel export");
-      expect(within(row).getAllByText(t.typeTemplate).length).toBeGreaterThan(0);
       fireEvent.click(within(row).getByRole("button", { name: `${t.download}: Excel export` }));
       expect(actions.onDownload).toHaveBeenCalledWith(template);
-      fireEvent.click(within(row).getByRole("button", { name: `${t.replaceFile}: Excel export` }));
-      expect(actions.onReplace).toHaveBeenCalledWith(template);
+      expect(within(row).queryByRole("button", { name: `${t.replaceFile}: Excel export` })).toBeNull();
       expect(nav.push).not.toHaveBeenCalled();
+      choose("Excel export", t.replaceFile);
+      expect(actions.onReplace).toHaveBeenCalledWith(template);
 
-      const theirs = rowOf("letterhead");
-      expect(within(theirs).getByRole("button", { name: `${t.download}: letterhead` })).toBeDefined();
-      expect(within(theirs).queryByRole("button", { name: `${t.replaceFile}: letterhead` })).toBeNull();
-      // An app has neither button in its row.
+      expect(within(rowOf("letterhead")).getByRole("button", { name: `${t.download}: letterhead` })).toBeDefined();
+      expect(menuLabels("letterhead")).not.toContain(t.replaceFile);
+      // An app has no download in its row.
       expect(within(rowOf("Tender cockpit")).queryByRole("button", { name: `${t.download}: Tender cockpit` })).toBeNull();
     });
   });
@@ -254,79 +256,145 @@ describe("ArtifactTable", () => {
   });
 
   describe("row contents", () => {
-    it("shows at most three tags and the rest as +n", () => {
-      renderTable([cockpit]);
+    it("keeps the row to title, state and the bound agent", () => {
+      renderTable([cockpit, template]);
       const row = rowOf("Tender cockpit");
-      const chips = within(row).getAllByRole("button", { name: /^Filter by tag / });
-      expect(chips.map((chip) => chip.textContent)).toEqual(["pitch", "dashboard", "sales"]);
+      expect(within(row).getByRole("link", { name: `${t.open}: Tender cockpit` }).className).toContain("truncate");
+      expect(within(row).getByText("Pitch agent")).toBeDefined();
+      // Description, tags, versions and the stale note live in the detail.
+      expect(within(row).queryByText("Every open tender at a glance")).toBeNull();
+      expect(within(row).queryByRole("button", { name: /^Filter by tag / })).toBeNull();
+      expect(within(row).queryByRole("button", { name: /older version/ })).toBeNull();
+      expect(within(rowOf("Excel export")).queryByText(t.stale)).toBeNull();
+      expect(within(rowOf("Excel export")).queryByText("pitch-matrix.xlsx")).toBeNull();
+    });
+
+    it("keeps the Expired badge whole next to a long title", () => {
+      const long = testItem("old", "old.html", { title: "A very long title ".repeat(12).trim(), expired: true });
+      renderTable([long]);
+      const row = rowOf(long.displayTitle);
+      // The badge (icon + label) never shrinks; the title beside it does.
+      expect(within(row).getByText(t.expired).parentElement!.className).toContain("shrink-0");
+      expect(within(row).getByRole("link").getAttribute("title")).toBe(long.displayTitle);
+    });
+
+    it("shows the first bound agent and counts the rest", () => {
+      const multi = testItem("multi", "app.html", {
+        agentSlots: [
+          { key: "a", agentName: "Alpha" },
+          { key: "b", agentName: "Beta" },
+          { key: "c", agentName: null },
+        ],
+      });
+      renderTable([multi]);
+      const row = rowOf("multi");
+      expect(within(row).getByText("Alpha")).toBeDefined();
       expect(within(row).getByText("+2")).toBeDefined();
+      expect(within(row).queryByText("Beta")).toBeNull();
     });
 
-    it("marks the tag the list is filtered by", () => {
-      renderTable([cockpit], { activeTag: "dashboard" });
-      const chip = within(rowOf("Tender cockpit")).getByRole("button", { name: t.filterByTag.replace("{tag}", "dashboard") });
-      expect(chip.getAttribute("aria-pressed")).toBe("true");
+    it("shows access as a labelled icon", () => {
+      renderTable([cockpit, testItem("public", "demo.html", { authMode: "public" }), testItem("protected", "demo.html", { authMode: "password" })]);
+      const access = (title: string) => rowOf(title).querySelector("td.library-access") as HTMLElement;
+      const cases = [
+        ["Tender cockpit", t.accessLogin],
+        ["public", t.accessPublic],
+        ["protected", t.accessPassword],
+      ] as const;
+      for (const [title, label] of cases) {
+        expect(within(access(title)).getByText(label).className).toContain("sr-only");
+        expect(access(title).querySelector("[title]")?.getAttribute("title")).toBe(label);
+      }
     });
 
-    it("shows the owner by name, the viewer as You, and who changed it last", () => {
+    it("shows the owner by name and the viewer as You", () => {
       renderTable([cockpit, foreign]);
       expect(within(rowOf("Tender cockpit")).getByText(t.you)).toBeDefined();
-      // Ben changed the cockpit last; he also owns the deck.
-      expect(within(rowOf("Tender cockpit")).getByText("Ben Builder")).toBeDefined();
+      // Who changed it last (Ben) is in the detail, not in the row.
+      expect(within(rowOf("Tender cockpit")).queryByText("Ben Builder")).toBeNull();
       expect(within(rowOf("q3-deck")).getByText("Ben Builder")).toBeDefined();
     });
+  });
 
-    it("offers a direct editor only to managers of login-required apps", () => {
-      const empty = testItem("empty", "upload.htm");
-      const { actions } = renderTable([empty, cockpit, template,
-        testItem("private", "demo.html", { canManage: false }),
-        testItem("public", "demo.html", { authMode: "public" }),
-        testItem("protected", "demo.html", { authMode: "password" }),
-      ]);
-      expect(screen.getAllByRole("button", { name: /Link agent/ })).toHaveLength(1);
-      fireEvent.click(screen.getByRole("button", { name: /Link agent empty/ }));
-      expect(actions.onAgents).toHaveBeenCalledWith(empty);
-      fireEvent.click(screen.getByRole("button", { name: /Manage agents Tender cockpit/ }));
-      expect(actions.onAgents).toHaveBeenCalledWith(cockpit);
-      expect(nav.push).not.toHaveBeenCalled();
-    });
-
-    it("shows the agent bound to an app's slot and the number of older versions", () => {
-      const { actions } = renderTable([cockpit, template]);
-      const row = rowOf("Tender cockpit");
-      expect(within(row).getByText("Pitch agent")).toBeDefined();
-      const versions = within(row).getByRole("button", { name: /2 older versions/ });
-      fireEvent.click(versions);
-      expect(actions.onVersions).toHaveBeenCalledWith(cockpit);
-      expect(within(rowOf("Excel export")).queryByRole("button", { name: /older version/ })).toBeNull();
-    });
-
-    it("hints at artifacts not opened for 90+ days, and only at those", () => {
-      renderTable([cockpit, template]);
-      expect(within(rowOf("Excel export")).getByText(t.stale)).toBeDefined();
-      expect(within(rowOf("Tender cockpit")).queryByText(t.stale)).toBeNull();
-    });
-
-    it("unfolds a detail with what uses the artifact — tools and agents, display only", () => {
+  describe("menu", () => {
+    it("unfolds the detail from the menu and folds it again", () => {
       renderTable([cockpit]);
-      const toggle = screen.getByRole("button", { name: `${t.showDetails}: Tender cockpit` });
-      expect(toggle.getAttribute("aria-expanded")).toBe("false");
-      fireEvent.click(toggle);
-      const detail = document.querySelector("[data-artifact-detail]") as HTMLElement;
-      expect(detail.textContent).toContain(`${t.usedBy} Excel export · Agent: Pitch agent`);
-      expect(screen.getByRole("button", { name: `${t.hideDetails}: Tender cockpit` }).getAttribute("aria-controls")).toBe(detail.id);
+      expect(detail()).toBeNull();
+      choose("Tender cockpit", t.showDetails);
+      const open = detail()!;
+      expect(open.textContent).toContain(`${t.usedBy} Excel export · Agent: Pitch agent`);
       // All five tags are reachable here, and nothing in the detail edits "used by".
-      expect(within(detail).getAllByRole("button", { name: /^Filter by tag / })).toHaveLength(5);
-      expect(within(detail).queryByRole("textbox")).toBeNull();
-      // Created date and file name live here now.
-      expect(within(detail).getByText("index.html")).toBeDefined();
-      expect(within(detail).getByText(t.columnCreated)).toBeDefined();
+      expect(within(open).getAllByRole("button", { name: /^Filter by tag / })).toHaveLength(5);
+      expect(within(open).queryByRole("textbox")).toBeNull();
+      // File name, dates, usage, versions and who changed it last live here.
+      expect(within(open).getByText("index.html")).toBeDefined();
+      expect(within(open).getByText(t.columnCreated)).toBeDefined();
+      expect(within(open).getByText(t.columnOpens)).toBeDefined();
+      expect(open.textContent).toContain("Ben Builder");
+      expect(within(open).getByRole("button", { name: t.versions })).toBeDefined();
+      choose("Tender cockpit", t.hideDetails);
+      expect(detail()).toBeNull();
+    });
+
+    it("moves focus into the detail it unfolds, so a screen reader hears what appeared", async () => {
+      renderTable([cockpit]);
+      choose("Tender cockpit", t.showDetails);
+      // The detail is a group named by the artifact's title; focus lands on it instead of back on the menu button.
+      const group = within(detail()!).getByRole("group", { name: "Tender cockpit" });
+      await waitFor(() => expect(document.activeElement).toBe(group));
+      // Folding it again hands focus back to the row's menu button.
+      choose("Tender cockpit", t.hideDetails);
+      await waitFor(() => expect(document.activeElement).toBe(within(rowOf("Tender cockpit")).getByRole("button", { name: `${t.moreActions}: Tender cockpit` })));
+    });
+
+    it("marks the tag the list is filtered by, and filters by a clicked one", () => {
+      const { actions } = renderTable([cockpit], { activeTag: "dashboard" });
+      choose("Tender cockpit", t.showDetails);
+      const chip = (tag: string) => within(detail()!).getByRole("button", { name: t.filterByTag.replace("{tag}", tag) });
+      expect(chip("dashboard").getAttribute("aria-pressed")).toBe("true");
+      fireEvent.click(chip("pitch"));
+      expect(actions.onTagClick).toHaveBeenCalledWith("pitch");
+    });
+
+    it("hints in the detail at artifacts not opened for 90+ days, and only at those", () => {
+      renderTable([cockpit, template]);
+      choose("Excel export", t.showDetails);
+      expect(within(detail()!).getByText(t.stale)).toBeDefined();
+      choose("Excel export", t.hideDetails);
+      choose("Tender cockpit", t.showDetails);
+      expect(within(detail()!).queryByText(t.stale)).toBeNull();
     });
 
     it("says so when nothing uses the artifact", () => {
       renderTable([foreign]);
-      fireEvent.click(screen.getByRole("button", { name: `${t.showDetails}: q3-deck` }));
+      choose("q3-deck", t.showDetails);
       expect(screen.getByText(t.usedByNone)).toBeDefined();
+    });
+
+    it("offers agent linking only to managers of login-required apps", () => {
+      const empty = testItem("empty", "upload.htm");
+      const { actions } = renderTable([
+        empty,
+        cockpit,
+        template,
+        testItem("private", "demo.html", { canManage: false }),
+        testItem("public", "demo.html", { authMode: "public" }),
+        testItem("protected", "demo.html", { authMode: "password" }),
+        testItem("archived", "demo.html", { archived: true }),
+        testItem("expired", "demo.html", { expired: true }),
+      ]);
+      // No link in the row any more.
+      expect(screen.queryByRole("button", { name: /Link agent|Manage agents/ })).toBeNull();
+      for (const title of ["Excel export", "private", "public", "protected", "archived", "expired"]) {
+        const names = menuLabels(title);
+        expect(names).not.toContain(t.linkAgent);
+        expect(names).not.toContain(t.manageAgents);
+      }
+      choose("empty", t.linkAgent);
+      expect(actions.onAgents).toHaveBeenCalledWith(empty);
+      choose("Tender cockpit", t.manageAgents);
+      expect(actions.onAgents).toHaveBeenCalledWith(cockpit);
+      expect(nav.push).not.toHaveBeenCalled();
     });
   });
 

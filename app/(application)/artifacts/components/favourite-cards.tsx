@@ -65,8 +65,9 @@ function FavouriteCard({ item, canFavorite, onUnfavorite }: CardProps) {
           />
           <span className="min-w-0 flex-1">
             <span
+              title={item.displayTitle}
               className={cn(
-                "line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]",
+                "block truncate text-sm font-medium",
                 !item.expired && "text-foreground",
               )}
             >

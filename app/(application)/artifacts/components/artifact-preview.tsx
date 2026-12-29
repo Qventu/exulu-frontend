@@ -1,7 +1,9 @@
 "use client";
 
 /**
- * ArtifactPreview — the thumbnail on a favourite card.
+ * ArtifactPreview — the thumbnail on a favourite card: a low 16:7 strip that
+ * shows the top of the page, so a row of favourites does not push the list
+ * below the fold.
  *
  *  - app (HTML): the document is fetched through the same-origin content
  *    route (session + share-password cookies ride along, exactly like the
@@ -102,7 +104,7 @@ export function ArtifactPreview({ item, className }: ArtifactPreviewProps) {
         alt=""
         loading="lazy"
         onError={() => setImageFailed(true)}
-        className="h-full w-full object-cover"
+        className="h-full w-full object-cover object-top"
       />
     );
   } else {
@@ -113,7 +115,7 @@ export function ArtifactPreview({ item, className }: ArtifactPreviewProps) {
     <div
       ref={ref}
       className={cn(
-        "aspect-[16/10] w-full overflow-hidden bg-muted/40",
+        "aspect-[16/7] w-full overflow-hidden bg-muted/40",
         className,
       )}
     >

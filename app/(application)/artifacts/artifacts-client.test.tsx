@@ -238,8 +238,11 @@ describe("ArtifactsClient library", () => {
 
   it("filters by a clicked tag and shows the filter as a chip that removes it", () => {
     renderPage();
+    // Tags are in the row detail, which the row's menu unfolds.
     const row = screen.getByRole("link", { name: `${t.open}: Excel export` }).closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: t.filterByTag.replace("{tag}", "excel") }));
+    fireEvent.keyDown(within(row).getByRole("button", { name: `${t.moreActions}: Excel export` }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: t.showDetails }));
+    fireEvent.click(screen.getByRole("button", { name: t.filterByTag.replace("{tag}", "excel") }));
     expect(titles()).toEqual(["Excel export"]);
     fireEvent.click(screen.getByRole("button", { name: t.clearTagFilter.replace("{tag}", "excel") }));
     expect(titles()).toEqual(["Tender cockpit", "Excel export", "q3-deck"]);
@@ -318,6 +321,27 @@ describe("ArtifactsClient library", () => {
     expect(toasts.success).toHaveBeenCalledWith(t.bulkChanged.replace("{changed}", "2").replace("{selected}", "3"), expect.anything());
   });
 
+  const sortTrigger = () => screen.getByRole("button", { name: new RegExp(`^${t.sortMenu}`) });
+  const openSortMenu = () => {
+    fireEvent.keyDown(sortTrigger(), { key: "Enter" });
+    return screen.getByRole("menu");
+  };
+
+  it("sorts by a column that has no header, and says so", () => {
+    data.items = [item("five", "five.html", { opens30d: 5 }), item("forty", "forty.html", { opens30d: 40 }), item("one", "one.html", { opens30d: 1 })];
+    renderPage();
+    expect(titles()).toEqual(["five", "forty", "one"]);
+    // No sort yet: the control names none.
+    expect(sortTrigger().textContent).not.toContain(t.columnOpens);
+    fireEvent.click(within(openSortMenu()).getByRole("menuitem", { name: t.columnOpens }));
+    expect(titles()).toEqual(["one", "five", "forty"]);
+    expect(sortTrigger().textContent).toContain(`${t.columnOpens} ↑`);
+    // The same key again turns the order around.
+    fireEvent.click(within(openSortMenu()).getByRole("menuitem", { name: new RegExp(`^${t.columnOpens.replace(/[()]/g, "\\$&")}`) }));
+    expect(titles()).toEqual(["forty", "five", "one"]);
+    expect(sortTrigger().textContent).toContain(`${t.columnOpens} ↓`);
+  });
+
   it("hides what an older backend cannot do: archive, usage columns, library bulk actions", () => {
     data.legacy = true;
     data.items = [item("mine", "report.html"), item("theirs", "deck.pdf", { mine: false, canManage: false, owner: { id: 9, name: null }, opens30d: null })];
@@ -325,7 +349,13 @@ describe("ArtifactsClient library", () => {
     expect(screen.queryByRole("button", { name: t.filterArchive })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: t.columnLastOpened })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: t.columnOpens })).toBeNull();
+    // The date column falls back to what an older backend does know.
+    expect(screen.getByRole("columnheader", { name: t.columnModified })).toBeDefined();
     expect(screen.queryByText(t.stale)).toBeNull();
+    // Nor does the sort menu offer what is not recorded.
+    const sortOptions = within(openSortMenu()).getAllByRole("menuitem").map((option) => option.textContent);
+    expect(sortOptions).toEqual([t.columnName, t.columnType, t.columnOwner, t.columnModified]);
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     // Owner falls back to the old Mine/Shared wording.
     const theirs = screen.getByRole("link", { name: `${t.open}: theirs` }).closest("tr") as HTMLElement;
     expect(within(theirs).getByText(t.shared)).toBeDefined();
