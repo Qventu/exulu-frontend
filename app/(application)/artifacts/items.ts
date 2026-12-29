@@ -34,7 +34,7 @@ export interface ArtifactListItem {
   name: string;
   /** The display title as stored; null when none was given. */
   title: string | null;
-  /** What the row shows as its main text: the title, else the name. */
+  /** What the row shows as its main text: the title, else the cleaned-up name (fallbackTitle). */
   displayTitle: string;
   description: string | null;
   tags: string[];
@@ -88,6 +88,21 @@ const links = (name: string) => ({
   shareUrl: `/artifacts/${encodeURIComponent(name)}`,
 });
 
+const HTML_EXTENSION = /\.html?$/i;
+const UUID_PREFIX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}[-_]+/i;
+
+/**
+ * What an artifact without a stored title is called in the list: its slug
+ * without the upload's UUID prefix and without `.html`. Nothing is guessed
+ * beyond that — no re-capitalising, no word-splitting — and a strip that
+ * would leave nothing is skipped. Search still matches the full slug.
+ */
+export function fallbackTitle(name: string): string {
+  const keep = (stripped: string, original: string) => (stripped === "" ? original : stripped);
+  const base = keep(name.replace(HTML_EXTENSION, ""), name);
+  return keep(base.replace(UUID_PREFIX, ""), base);
+}
+
 /** A row of GET /shared-artifacts/overview. Shape-checked where a wrong shape would throw while rendering. */
 export function fromOverview(row: ArtifactOverviewItem, viewer: ViewerIdentity, now: Date): ArtifactListItem {
   const filename = displayFilename(row.s3key);
@@ -96,7 +111,7 @@ export function fromOverview(row: ArtifactOverviewItem, viewer: ViewerIdentity, 
     id: row.id,
     name: row.name,
     title,
-    displayTitle: title ?? row.name,
+    displayTitle: title ?? fallbackTitle(row.name),
     description: text(row.description),
     tags: Array.isArray(row.tags) ? row.tags.filter((tag): tag is string => typeof tag === "string" && tag !== "") : [],
     collection: text(row.collection),
@@ -133,7 +148,7 @@ export function fromLegacyRow(row: SharedArtifactRow, viewer: ViewerIdentity, no
     id: row.id,
     name: row.name,
     title: null,
-    displayTitle: row.name,
+    displayTitle: fallbackTitle(row.name),
     description: null,
     tags: [],
     collection: null,
