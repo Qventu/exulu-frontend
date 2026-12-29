@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { NextIntlClientProvider } from "next-intl";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -95,6 +95,67 @@ const column = (shell: Partial<ChatShellContextValue> | null) => (
     </UserContext.Provider>
   </NextIntlClientProvider>
 );
+
+describe("MessageColumn: artifact screenshots", () => {
+  const part = {
+    type: "tool-sidekick_artifact_screenshot",
+    toolCallId: "capture",
+    input: { filename: "report.html", sampleResponses: ["private fixture"] },
+    state: "input-available",
+  };
+  const output = {
+    attached: true, thumbnail: "data:image/jpeg;base64,/9j/AAAA",
+    width: 1200, height: 800, browser: "firefox", result: "Inspect this image",
+  };
+  const view = (parts: unknown[], status = "ready") => (
+    <NextIntlClientProvider locale="en" messages={en}>
+      <UserContext.Provider value={USER as never}>
+        <ChatShellContext.Provider value={{ sidekickSurface: true } as ChatShellContextValue}>
+          <MessageColumn controller={{
+            ...(controller as object), status,
+            messages: [{ id: "m1", role: "assistant", metadata: {}, parts }],
+          } as never} />
+        </ChatShellContext.Provider>
+      </UserContext.Provider>
+    </NextIntlClientProvider>
+  );
+
+  it("shows a progress line, then a thumbnail and an accessible viewer", () => {
+    const { rerender } = render(view([part], "streaming"));
+    expect(screen.getByText("Taking screenshot…")).toBeTruthy();
+    rerender(view([{ ...part, state: "output-available", output }]));
+    expect(screen.queryByText("Taking screenshot…")).toBeNull();
+    expect(screen.getByText("1200 × 800 · Firefox")).toBeTruthy();
+    expect(screen.queryByText(/private fixture|Inspect this image/)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /Enlarge screenshot of report.html/ }));
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    expect(screen.getByAltText("Screenshot of report.html").getAttribute("src")).toBe(output.thumbnail);
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("keeps typed and dynamic captures visible across steps and on replay", () => {
+    const first = { ...part, state: "output-available", output };
+    render(view([
+      first, { ...first, toolCallId: "two" }, { type: "step-start" },
+      { ...first, toolCallId: "three", type: "dynamic-tool", toolName: "sidekick_artifact_screenshot",
+        output: JSON.stringify({ ...output, browser: "chromium" }) },
+      { type: "tool-readFile", toolCallId: "file", state: "output-available", input: {}, output: {} },
+    ]));
+    expect(screen.getAllByRole("button", { name: /Enlarge screenshot/ })).toHaveLength(3);
+    expect(screen.getByText("1200 × 800 · Chromium")).toBeTruthy();
+  });
+
+  it("stops progress on interruption and handles failed or missing previews", () => {
+    const { rerender } = render(view([part]));
+    expect(screen.getByText("Screenshot interrupted.")).toBeTruthy();
+    rerender(view([{ ...part, state: "output-available", output: { result: "No browser installed" } }]));
+    expect(screen.getByText("No browser installed")).toBeTruthy();
+    rerender(view([{ ...part, toolCallId: "another-capture", state: "output-available", output: { ...output, thumbnail: "https://example.org/track.jpg" } }]));
+    expect(screen.getByText("Screenshot taken. Preview unavailable.")).toBeTruthy();
+    expect(document.querySelector('img[src*="track.jpg"]')).toBeNull();
+  });
+});
 
 describe("MessageColumn: Sidekick parts", () => {
   it("in the Sidekick panel, two change calls in a row each get their own card", () => {

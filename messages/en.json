@@ -7293,9 +7293,18 @@
       "connectorAllTools": "{name} (every reviewed tool)",
       "connectorSomeTools": "{name} (only: {tools})"
     },
+    "screenshot": {
+      "title": "Screenshot",
+      "expand": "Enlarge screenshot of {name}, {details}",
+      "alt": "Screenshot of {name}",
+      "failed": "Screenshot unavailable.",
+      "interrupted": "Screenshot interrupted.",
+      "missing": "Screenshot taken. Preview unavailable."
+    },
     "tools": {
       "read": "Looking something up",
       "playbook": "Reading the method",
+      "artifactScreenshot": "Taking screenshot",
       "agentCreate": "Preparing a new agent",
       "agentUpdate": "Preparing a change",
       "evalSetSave": "Saving the test set",

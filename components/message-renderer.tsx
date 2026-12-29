@@ -14,6 +14,8 @@ import { cn } from "@/lib/utils"
 import Image from "next/image"
 import { toast } from "sonner"
 import { ToolIcon } from "./ai-elements/tool-icon"
+import { ArtifactScreenshot } from "./ai-elements/artifact-screenshot"
+import { SIDEKICK_TOOL_NAMES } from "@/lib/sidekick/tool-names"
 import { TodoList } from "./ai-elements/todo-list"
 import { DocumentReading, isDocumentReadingPart, type DocumentReadingPart } from "./ai-elements/document-reading"
 import { FileItem } from "./primitives/file-picker"
@@ -1290,6 +1292,18 @@ const MessageItem = memo(function MessageItem({
                     untypedToolPart,
                     () => computeUntypedToolData(untypedToolPart),
                   );
+
+                  const isScreenshot = part.type === `tool-${SIDEKICK_TOOL_NAMES.artifactScreenshot}` ||
+                    (part.type === "dynamic-tool" && part.toolName === SIDEKICK_TOOL_NAMES.artifactScreenshot)
+                  if (isScreenshot && !["approval-requested", "approval-responded", "output-denied"].includes(data.part.state)) {
+                    return (
+                      <ArtifactScreenshot
+                        key={callId}
+                        part={data.part}
+                        streaming={status !== "ready" && status !== "error" && isLastMessage && message.role === "assistant"}
+                      />
+                    )
+                  }
 
                   // Image generation tool results carry one of two shapes:
                   //  - { type: 'image_generation_widget', ... }: open the

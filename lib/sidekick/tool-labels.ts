@@ -29,6 +29,7 @@ export const sidekickToolLabelKey = (rawToolName: string): string | null =>
  */
 const WORKING_LABEL_KEYS: Record<string, string> = {
   ...LABEL_KEYS,
+  [SIDEKICK_TOOL_NAMES.artifactScreenshot]: "tools.artifactScreenshot",
   // Its header says what it read; while it runs the line says it is reading.
   [SIDEKICK_TOOL_NAMES.settingsRead]: "tools.settingsReadWorking",
   [SIDEKICK_TOOL_NAMES.settingsSet]: "tools.settingsSet",
