@@ -104,9 +104,9 @@ export function ArtifactTable({ sections, collapsed, onToggleSection, sort, onSo
             <SortHeader label={t("columnName")} sortKey="title" sort={sort} onSort={onSort} className="w-full pl-1" />
             <SortHeader label={t("columnOwner")} sortKey="owner" sort={sort} onSort={onSort} className="library-owner w-32" />
             {legacy ? (
-              <SortHeader label={t("columnModified")} sortKey="updatedAt" sort={sort} onSort={onSort} className="library-date w-32" />
+              <SortHeader label={t("columnModified")} sortKey="updatedAt" sort={sort} onSort={onSort} className="library-date w-40" />
             ) : (
-              <SortHeader label={t("columnLastOpened")} sortKey="lastOpenedAt" sort={sort} onSort={onSort} className="library-date w-32" />
+              <SortHeader label={t("columnLastOpened")} sortKey="lastOpenedAt" sort={sort} onSort={onSort} className="library-date w-40" />
             )}
             <TableHead className="library-access w-14">
               <span className="sr-only">{t("columnAccess")}</span>

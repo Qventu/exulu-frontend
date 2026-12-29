@@ -110,7 +110,7 @@ function AccessIcon({ item }: { item: ArtifactListItem }) {
   const t = useTranslations("artifacts");
   const { Icon, labelKey } = accessOf(item);
   return (
-    <span title={t(labelKey)} className="inline-flex text-muted-foreground">
+    <span title={t(labelKey)} className="inline-flex align-middle text-muted-foreground">
       <Icon aria-hidden="true" className="size-4" />
       <span className="sr-only">{t(labelKey)}</span>
     </span>
