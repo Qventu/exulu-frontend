@@ -3,25 +3,28 @@
 /**
  * One artifact in the table, and the detail that unfolds beneath it.
  *
- * The row is dense on purpose: the display title with the description (or a
- * file name that says something) under it, a few chips, and the columns.
- * There is no "Open" button — the whole row opens the artifact. The title
- * is a real link (the keyboard and screen-reader path); the row's own click
- * handler is a pointer convenience on top and steps aside for anything
- * interactive inside the row and for content Radix portals out of it (React
- * bubbles events through portals, the DOM does not — hence `contains`).
+ * People come to this list to open something, so the row is one line: the
+ * kind icon, the title, and only the state that changes what a click means
+ * (expired, the agent an app is bound to), then owner, last opened and
+ * access as an icon. Everything that serves managing — description, file
+ * name, tags, versions, usage, the stale hint — is in the detail, which the
+ * "…" menu unfolds. There is no "Open" button — the whole row opens the
+ * artifact. The title is a real link (the keyboard and screen-reader path);
+ * the row's own click handler is a pointer convenience on top and steps
+ * aside for anything interactive inside the row and for content Radix
+ * portals out of it (React bubbles events through portals, the DOM does not
+ * — hence `contains`).
  *
  * A template is the one exception to "no button": what people do with a
- * template is download it or put a new file behind it, so those two are
- * visible in the row (from `lg`; below that they are in the detail and the
- * menu).
+ * template is download it, so Download is an icon in the row; putting a new
+ * file behind it is in the menu and the detail.
  *
  * Dropping exactly one file on a row the viewer may manage hands the file to
  * the replace dialog — which still shows the type-change warning and still
  * waits for "Replace". Rows the viewer cannot manage refuse the drag.
  */
 
-import { AgentIcon, ChevronDown, Clock, Copy, Download, FileUp, Globe, History, Link2, Lock, Users } from "@/components/icons";
+import { AgentIcon, Copy, Download, FileUp, Globe, Lock, Users } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -35,14 +38,10 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { TableCell, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 
-import { secondLine } from "../artifact-view";
 import { formatDate } from "../format";
 import type { ArtifactListItem } from "../items";
 import { KIND_ICON } from "../kind-icon";
 import { ArtifactRowMenu } from "./row-menu";
-
-/** At most this many tag chips in the row; the rest is "+n" and lives in the detail. */
-export const MAX_ROW_TAGS = 3;
 
 /** Clicks on these never open the artifact. */
 const INTERACTIVE = 'a,button,input,select,textarea,label,[role="checkbox"],[role="menuitem"],[data-row-ignore]';
@@ -86,15 +85,35 @@ export interface ArtifactRowProps {
   actions: ArtifactRowActions;
 }
 
+const ACCESS = {
+  public: { Icon: Globe, labelKey: "accessPublic" },
+  password: { Icon: Lock, labelKey: "accessPassword" },
+  regular: { Icon: Users, labelKey: "accessLogin" },
+} as const;
+
+const accessOf = (item: ArtifactListItem) => (item.authMode === "public" ? ACCESS.public : item.authMode === "password" ? ACCESS.password : ACCESS.regular);
+
+/** The access mode spelled out — in the detail, where there is room for it. */
 function AccessBadge({ item }: { item: ArtifactListItem }) {
   const t = useTranslations("artifacts");
-  const Icon = item.authMode === "public" ? Globe : item.authMode === "password" ? Lock : Users;
-  const label = item.authMode === "public" ? t("accessPublic") : item.authMode === "password" ? t("accessPassword") : t("accessLogin");
+  const { Icon, labelKey } = accessOf(item);
   return (
     <Badge variant="outline" className="max-w-full gap-1 whitespace-normal [overflow-wrap:anywhere]">
       <Icon aria-hidden="true" className="size-3" />
-      {label}
+      {t(labelKey)}
     </Badge>
+  );
+}
+
+/** The access mode in the row: the icon, named by its tooltip and for screen readers. */
+function AccessIcon({ item }: { item: ArtifactListItem }) {
+  const t = useTranslations("artifacts");
+  const { Icon, labelKey } = accessOf(item);
+  return (
+    <span title={t(labelKey)} className="inline-flex text-muted-foreground">
+      <Icon aria-hidden="true" className="size-4" />
+      <span className="sr-only">{t(labelKey)}</span>
+    </span>
   );
 }
 
@@ -231,10 +250,9 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
   const Icon = KIND_ICON[item.type.kind];
   const template = item.type.kind === "template";
   const canLink = item.canManage && item.authMode === "regular" && /\.html?$/i.test(item.filename) && !item.archived && !item.expired;
-  const second = secondLine(item);
-  const shownTags = item.tags.slice(0, MAX_ROW_TAGS);
-  const moreTags = item.tags.length - shownTags.length;
-  const modifiedBy = item.updatedByMe ? t("you") : item.updatedBy?.name;
+  // The agents an app is bound to: the first by name, the rest as a count.
+  const agents = item.type.fileKind === "app" ? item.agentSlots.map((slot) => slot.agentName ?? slot.key) : [];
+  const [firstAgent, ...moreAgents] = agents;
 
   const onRowClick = (event: React.MouseEvent<HTMLTableRowElement>) => {
     if (event.defaultPrevented || event.button !== 0) return;
@@ -295,158 +313,66 @@ export function ArtifactRow({ item, columns, legacy, stale, owner, activeTag, ca
           {canFavorite && <FavoriteToggle pressed={favorite} onToggle={onToggleFavorite} label={favorite ? t("unfavorite") : t("favorite")} />}
         </TableCell>
         <TableCell className="py-1.5 pl-1">
-          <div className="flex min-w-0 items-start gap-3">
-            <span className="library-symbol flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="library-symbol mr-1 flex size-8 shrink-0 items-center justify-center rounded-md bg-muted text-muted-foreground">
               <Icon aria-hidden="true" className="size-4" />
             </span>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-                <Link
-                  href={item.href}
-                  title={item.displayTitle}
-                  className={cn("line-clamp-2 min-w-0 basis-full rounded-sm font-medium [overflow-wrap:anywhere] outline-none focus-visible:ring-2 focus-visible:ring-ring", !item.expired && "text-foreground")}
-                  aria-label={`${t("open")}: ${item.displayTitle}`}
-                >
-                  {item.displayTitle}
-                </Link>
-                {dropTarget ? (
-                  <Badge className="shrink-0 gap-1">
-                    <FileUp aria-hidden="true" className="size-3" />
-                    {t("dropToReplace")}
-                  </Badge>
-                ) : null}
-                {item.expired ? (
-                  <Badge variant="outline" className="shrink-0">
-                    {t("expired")}
-                  </Badge>
-                ) : null}
-                {item.versionCount > 0 ? (
-                  item.canManage ? (
-                    <button
-                      type="button"
-                      onClick={() => actions.onVersions(item)}
-                      title={t("versionsKept", { count: item.versionCount })}
-                      aria-label={`${t("versionsKept", { count: item.versionCount })}: ${item.displayTitle}`}
-                      className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-md border px-1 text-xs tabular-nums text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      <History aria-hidden="true" className="size-3" />
-                      {item.versionCount}
-                    </button>
-                  ) : (
-                    <span title={t("versionsKept", { count: item.versionCount })} className="inline-flex h-5 shrink-0 items-center gap-0.5 rounded-md border px-1 text-xs tabular-nums text-muted-foreground">
-                      <History aria-hidden="true" className="size-3" />
-                      <span aria-hidden="true">{item.versionCount}</span>
-                      <span className="sr-only">{t("versionsKept", { count: item.versionCount })}</span>
-                    </span>
-                  )
-                ) : null}
-                {item.type.fileKind === "app"
-                  ? item.agentSlots.slice(0, 2).map((slot) => (
-                      <Badge key={slot.key} variant="outline" className="inline-flex h-5 max-w-full gap-1 px-1.5 font-normal" title={t("usedByAgent", { name: slot.agentName ?? slot.key })}>
-                        <AgentIcon aria-hidden="true" className="size-3 shrink-0" />
-                        <span className="truncate">{slot.agentName ?? slot.key}</span>
-                        <span className="sr-only">{t("agentBound")}</span>
-                      </Badge>
-                    ))
-                  : null}
-                {canLink && (
-                  <button type="button" onClick={() => actions.onAgents(item)}
-                    className="inline-flex min-h-7 max-w-full items-center gap-1 rounded-md px-1.5 text-xs font-medium text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring md:min-h-6">
-                    <Link2 aria-hidden="true" className="size-3.5 shrink-0" />
-                    <span className="truncate">{item.agentSlots.length ? t("manageAgents") : t("linkAgent")}</span>
-                    <span className="sr-only"> {item.displayTitle}</span>
-                  </button>
-                )}
-                {shownTags.length > 0 ? (
-                  <span className="library-tags flex min-w-0 flex-wrap items-center gap-1">
-                    {shownTags.map((tag) => (
-                      <TagChip key={tag} tag={tag} active={activeTag === tag} onClick={() => actions.onTagClick(tag)} />
-                    ))}
-                    {moreTags > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() => setExpanded(true)}
-                        aria-label={t("moreTags", { count: moreTags })}
-                        className="inline-flex h-5 items-center rounded-md px-1 text-xs text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {`+${moreTags}`}
-                      </button>
-                    ) : null}
-                  </span>
-                ) : null}
-              </div>
-              <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-                {second ? <span className="truncate">{second.text}</span> : null}
-                <span className="library-inline-type truncate">
-                  {t(item.type.labelKey)}
-                </span>
-                <span className="library-inline-access [overflow-wrap:anywhere]">
-                  {t(item.authMode==="public"?"accessPublic":item.authMode==="password"?"accessPassword":"accessLogin")}
-                </span>
-                {stale ? (
-                  <span className="inline-flex max-w-full items-center gap-1">
-                    {second ? <span aria-hidden="true">·</span> : null}
-                    <Clock aria-hidden="true" className="size-3" />
-                    {t("stale")}
-                  </span>
-                ) : null}
-              </div>
-            {template ? (
-              <div className="library-template mt-1 flex flex-wrap items-center gap-1">
-                <Button type="button" size="sm" variant="outline" className="h-8" onClick={() => actions.onDownload(item)} aria-label={`${t("download")}: ${item.displayTitle}`}>
-                  <Download aria-hidden="true" className="mr-1.5 size-4" />
-                  {t("download")}
-                </Button>
-                {item.canManage ? (
-                  <Button type="button" size="sm" variant="ghost" className="h-8" onClick={() => actions.onReplace(item)} aria-label={`${t("replaceFile")}: ${item.displayTitle}`}>
-                    <FileUp aria-hidden="true" className="mr-1.5 size-4" />
-                    {t("replaceFile")}
-                  </Button>
-                ) : null}
-              </div>
+            <Link
+              href={item.href}
+              title={item.displayTitle}
+              className={cn("min-w-0 truncate rounded-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-ring", !item.expired && "text-foreground")}
+              aria-label={`${t("open")}: ${item.displayTitle}`}
+            >
+              {item.displayTitle}
+            </Link>
+            {dropTarget ? (
+              <Badge className="shrink-0 gap-1">
+                <FileUp aria-hidden="true" className="size-3" />
+                {t("dropToReplace")}
+              </Badge>
             ) : null}
-            </div>
+            {item.expired ? (
+              <Badge variant="outline" className="shrink-0">
+                {t("expired")}
+              </Badge>
+            ) : null}
+            {firstAgent ? (
+              <span className="library-agent flex shrink-0 items-center gap-1 text-muted-foreground">
+                <Badge variant="outline" className="inline-flex h-5 max-w-40 gap-1 px-1.5 font-normal text-muted-foreground" title={t("usedByAgent", { name: firstAgent })}>
+                  <AgentIcon aria-hidden="true" className="size-3 shrink-0" />
+                  <span className="truncate">{firstAgent}</span>
+                  <span className="sr-only">{t("agentBound")}</span>
+                </Badge>
+                {moreAgents.length > 0 ? (
+                  <span className="text-xs tabular-nums" title={moreAgents.join(", ")}>
+                    {`+${moreAgents.length}`}
+                  </span>
+                ) : null}
+              </span>
+            ) : null}
           </div>
         </TableCell>
-        <TableCell className="library-type py-1.5">
-          <Badge variant="secondary">{t(item.type.labelKey)}</Badge>
-        </TableCell>
         <TableCell className="library-owner truncate py-1.5 text-sm">{owner}</TableCell>
-        <TableCell className="library-date py-1.5 text-sm">
-          <span className="block whitespace-nowrap tabular-nums text-muted-foreground">{formatDate(item.updatedAt)}</span>
-          {modifiedBy ? <span className="block truncate text-xs text-muted-foreground">{modifiedBy}</span> : null}
+        <TableCell className="library-date truncate whitespace-nowrap py-1.5 text-sm tabular-nums text-muted-foreground">
+          {legacy ? formatDate(item.updatedAt) : item.lastOpenedAt ? <RelativeTime date={item.lastOpenedAt} /> : t("neverOpened")}
         </TableCell>
-        {!legacy && (
-          <>
-            <TableCell className="library-usage truncate py-1.5 text-sm text-muted-foreground">
-              {item.lastOpenedAt ? <RelativeTime date={item.lastOpenedAt} /> : t("neverOpened")}
-            </TableCell>
-            <TableCell className="library-usage truncate py-1.5 text-right text-sm tabular-nums text-muted-foreground">{item.opens30d ?? 0}</TableCell>
-          </>
-        )}
-        <TableCell className="library-access py-1.5">
-          <AccessBadge item={item} />
+        <TableCell className="library-access py-1.5 text-center">
+          <AccessIcon item={item} />
         </TableCell>
         <TableCell data-row-ignore className="library-actions py-1.5 pl-0 pr-2">
           <div className="flex items-center justify-end">
-            <Button type="button" variant="ghost" size="icon" className="hidden md:inline-flex" aria-label={`${t("copyLink")}: ${item.displayTitle}`} title={t("copyLink")} onClick={() => actions.onCopyLink(item)}>
-              <Copy aria-hidden="true" className="size-4" />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-expanded={expanded}
-              aria-controls={expanded ? detailId : undefined}
-              aria-label={`${expanded ? t("hideDetails") : t("showDetails")}: ${item.displayTitle}`}
-              title={expanded ? t("hideDetails") : t("showDetails")}
-              onClick={() => setExpanded((open) => !open)}
-            >
-              <ChevronDown aria-hidden="true" className={cn("size-4 transition-transform duration-200 ease-in-out motion-reduce:transition-none", expanded && "rotate-180")} />
-            </Button>
+            {template ? (
+              <Button type="button" variant="ghost" size="icon" aria-label={`${t("download")}: ${item.displayTitle}`} title={t("download")} onClick={() => actions.onDownload(item)}>
+                <Download aria-hidden="true" className="size-4" />
+              </Button>
+            ) : null}
             <ArtifactRowMenu
               item={item}
               legacy={legacy}
+              detailsOpen={expanded}
+              onToggleDetails={() => setExpanded((open) => !open)}
+              agentsLinked={item.agentSlots.length > 0}
+              onAgents={canLink ? () => actions.onAgents(item) : undefined}
               onOpenInNewTab={() => actions.onOpenInNewTab(item)}
               onCopyLink={() => actions.onCopyLink(item)}
               onDownload={() => actions.onDownload(item)}

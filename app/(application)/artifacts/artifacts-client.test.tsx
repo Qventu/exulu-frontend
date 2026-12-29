@@ -238,8 +238,11 @@ describe("ArtifactsClient library", () => {
 
   it("filters by a clicked tag and shows the filter as a chip that removes it", () => {
     renderPage();
+    // Tags are in the row detail, which the row's menu unfolds.
     const row = screen.getByRole("link", { name: `${t.open}: Excel export` }).closest("tr") as HTMLElement;
-    fireEvent.click(within(row).getByRole("button", { name: t.filterByTag.replace("{tag}", "excel") }));
+    fireEvent.keyDown(within(row).getByRole("button", { name: `${t.moreActions}: Excel export` }), { key: "Enter" });
+    fireEvent.click(screen.getByRole("menuitem", { name: t.showDetails }));
+    fireEvent.click(screen.getByRole("button", { name: t.filterByTag.replace("{tag}", "excel") }));
     expect(titles()).toEqual(["Excel export"]);
     fireEvent.click(screen.getByRole("button", { name: t.clearTagFilter.replace("{tag}", "excel") }));
     expect(titles()).toEqual(["Tender cockpit", "Excel export", "q3-deck"]);
@@ -325,6 +328,8 @@ describe("ArtifactsClient library", () => {
     expect(screen.queryByRole("button", { name: t.filterArchive })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: t.columnLastOpened })).toBeNull();
     expect(screen.queryByRole("columnheader", { name: t.columnOpens })).toBeNull();
+    // The date column falls back to what an older backend does know.
+    expect(screen.getByRole("columnheader", { name: t.columnModified })).toBeDefined();
     expect(screen.queryByText(t.stale)).toBeNull();
     // Owner falls back to the old Mine/Shared wording.
     const theirs = screen.getByRole("link", { name: `${t.open}: theirs` }).closest("tr") as HTMLElement;
