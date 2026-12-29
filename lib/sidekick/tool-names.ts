@@ -8,6 +8,7 @@
 export const SIDEKICK_TOOL_NAMES = {
   read: "sidekick_read",
   playbook: "sidekick_playbook",
+  artifactScreenshot: "sidekick_artifact_screenshot",
   agentCreate: "sidekick_agent_create",
   agentUpdate: "sidekick_agent_update",
   evalSetSave: "sidekick_eval_set_save",

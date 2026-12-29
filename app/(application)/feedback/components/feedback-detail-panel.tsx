@@ -11,6 +11,7 @@
  * from the OverflowMenu.
  */
 
+import { withStoredTime } from "@/lib/message-time";
 import { useMutation, useQuery } from "@apollo/client";
 import { ExternalLink, ThumbsDown, ThumbsUp, Trash2 } from "@/components/icons";
 import { useTranslations } from "next-intl";
@@ -88,13 +89,7 @@ export function FeedbackDetailPanel({
   const messages = React.useMemo(() => {
     const raw = messagesData?.agent_messagesPagination?.items ?? [];
     return raw
-      .map((msg: { content: string }) => {
-        try {
-          return JSON.parse(msg.content);
-        } catch {
-          return null;
-        }
-      })
+      .map((msg: { content: string; createdAt?: string | null }) => withStoredTime(msg))
       .filter(Boolean);
   }, [messagesData]);
 

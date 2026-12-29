@@ -59,6 +59,7 @@ describe("WorkingEdge", () => {
   test.each([
     ["sidekick_read", "Looking something up…"],
     ["sidekick_playbook", "Reading the method…"],
+    ["sidekick_artifact_screenshot", "Taking screenshot…"],
     ["sidekick_agent_create", "Preparing a new agent…"],
     ["sidekick_agent_update", "Preparing a change…"],
     ["some_other_tool", "Working…"],

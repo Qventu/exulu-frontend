@@ -7293,9 +7293,18 @@
       "connectorAllTools": "{name} (jedes geprüfte Tool)",
       "connectorSomeTools": "{name} (nur: {tools})"
     },
+    "screenshot": {
+      "title": "Screenshot",
+      "expand": "Screenshot von {name} vergrößern, {details}",
+      "alt": "Screenshot von {name}",
+      "failed": "Screenshot nicht verfügbar.",
+      "interrupted": "Screenshot abgebrochen.",
+      "missing": "Screenshot erstellt. Vorschau nicht verfügbar."
+    },
     "tools": {
       "read": "Schlägt etwas nach",
       "playbook": "Liest die Methode",
+      "artifactScreenshot": "Erstellt einen Screenshot",
       "agentCreate": "Bereitet einen neuen Agenten vor",
       "agentUpdate": "Bereitet eine Änderung vor",
       "evalSetSave": "Speichert das Test-Set",

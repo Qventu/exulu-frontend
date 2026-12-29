@@ -1,6 +1,7 @@
 "use client"
 
 import { contextDisplayName, SEARCHING_LABEL } from "@/lib/demo/overlays";
+import { MessageTime } from "@/components/message-time"
 import { useLocale, useTranslations } from "next-intl"
 import { DynamicToolUIPart, UIMessage } from "ai"
 import { isDemoMode } from "@/lib/demo/flag"
@@ -13,6 +14,8 @@ import { cn } from "@/lib/utils"
 import Image from "next/image"
 import { toast } from "sonner"
 import { ToolIcon } from "./ai-elements/tool-icon"
+import { ArtifactScreenshot } from "./ai-elements/artifact-screenshot"
+import { SIDEKICK_TOOL_NAMES } from "@/lib/sidekick/tool-names"
 import { TodoList } from "./ai-elements/todo-list"
 import { DocumentReading, isDocumentReadingPart, type DocumentReadingPart } from "./ai-elements/document-reading"
 import { FileItem } from "./primitives/file-picker"
@@ -1290,6 +1293,18 @@ const MessageItem = memo(function MessageItem({
                     () => computeUntypedToolData(untypedToolPart),
                   );
 
+                  const isScreenshot = part.type === `tool-${SIDEKICK_TOOL_NAMES.artifactScreenshot}` ||
+                    (part.type === "dynamic-tool" && part.toolName === SIDEKICK_TOOL_NAMES.artifactScreenshot)
+                  if (isScreenshot && !["approval-requested", "approval-responded", "output-denied"].includes(data.part.state)) {
+                    return (
+                      <ArtifactScreenshot
+                        key={callId}
+                        part={data.part}
+                        streaming={status !== "ready" && status !== "error" && isLastMessage && message.role === "assistant"}
+                      />
+                    )
+                  }
+
                   // Image generation tool results carry one of two shapes:
                   //  - { type: 'image_generation_widget', ... }: open the
                   //    interactive widget (current image_generation tool).
@@ -1445,6 +1460,13 @@ const MessageItem = memo(function MessageItem({
 
               {message.role === 'assistant' && ClaimCheckComponent && agent && (
                 <ClaimCheckComponent message={message} agent={agent} />
+              )}
+
+              {(message.metadata as any)?.type !== 'placeholder' && (
+                <MessageTime
+                  value={messageMetadata?.createdAt}
+                  className={cn("mt-1", message.role === 'user' && "text-right")}
+                />
               )}
 
               {(
