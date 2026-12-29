@@ -16,6 +16,7 @@
  * dependency on route-local extractors.
  */
 
+import { SIDEKICK_TOOL_NAMES } from "@/lib/sidekick/tool-names";
 import { isToolProgressPart } from "./tool-progress";
 
 /**
@@ -49,6 +50,8 @@ export const GROUPING_EXCLUDED_TOOL_TYPES = [
   "tool-skill_update",
   "tool-sidekick_agent_create",
   "tool-sidekick_agent_update",
+  // Each viewport or interaction has a thumbnail of its own.
+  `tool-${SIDEKICK_TOOL_NAMES.artifactScreenshot}`,
   // The Sidekick's eval and routine card (sidekick-op-card.tsx): each call
   // asks on its own (no "allow for this chat"), and its result carries a
   // jump button or a schedule that must stay visible.
@@ -244,6 +247,7 @@ const isStepStart = (part: unknown): boolean =>
 const isTraceableToolPart = (part: unknown): boolean => {
   const type = (part as { type?: unknown } | null)?.type;
   if (typeof type !== "string") return false;
+  if (type === "dynamic-tool" && (part as { toolName?: string }).toolName === SIDEKICK_TOOL_NAMES.artifactScreenshot) return false;
   if (type !== "dynamic-tool") {
     if (!type.startsWith("tool-")) return false;
     const lower = type.toLowerCase();
