@@ -1,6 +1,7 @@
 "use client"
 
 import { contextDisplayName, SEARCHING_LABEL } from "@/lib/demo/overlays";
+import { MessageTime } from "@/components/message-time"
 import { useLocale, useTranslations } from "next-intl"
 import { DynamicToolUIPart, UIMessage } from "ai"
 import { isDemoMode } from "@/lib/demo/flag"
@@ -1445,6 +1446,13 @@ const MessageItem = memo(function MessageItem({
 
               {message.role === 'assistant' && ClaimCheckComponent && agent && (
                 <ClaimCheckComponent message={message} agent={agent} />
+              )}
+
+              {(message.metadata as any)?.type !== 'placeholder' && (
+                <MessageTime
+                  value={messageMetadata?.createdAt}
+                  className={cn("mt-1", message.role === 'user' && "text-right")}
+                />
               )}
 
               {(
