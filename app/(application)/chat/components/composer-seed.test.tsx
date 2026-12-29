@@ -17,7 +17,7 @@
  * HighlightOverlay, all of which render inertly off an empty-knowledge,
  * ok-context, closed-menu controller.
  */
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import * as React from "react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -254,6 +254,38 @@ describe("Composer — pending seed", () => {
     rerender(<Wrapper><Composer controller={next} guestMode /></Wrapper>);
     expect(textarea.value).toBe("My draft\n\nReview this");
     expect(next.sendUserMessage).not.toHaveBeenCalled();
+  });
+
+  test("a file reference goes in at the cursor and the caret carries on after it", async () => {
+    const controller = baseController();
+    const { rerender } = render(<Wrapper><Composer controller={controller} guestMode /></Wrapper>);
+    const textarea = screen.getByLabelText(inputAriaLabel) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "Compare with last year" } });
+    textarea.setSelectionRange(7, 7); // "Compare| with last year"
+    const next = baseController({ pendingInput: { text: "@notes.txt", nonce: 1, append: "inline" } });
+    rerender(<Wrapper><Composer controller={next} guestMode /></Wrapper>);
+    expect(textarea.value).toBe("Compare @notes.txt with last year");
+    expect(next.sendUserMessage).not.toHaveBeenCalled();
+    // After the existing space that now closes the reference.
+    await waitFor(() => expect(textarea.selectionStart).toBe(19));
+    expect(document.activeElement).toBe(textarea);
+  });
+
+  test("a file reference lands at the end of a draft the cursor was left at the end of", () => {
+    const controller = baseController();
+    const { rerender } = render(<Wrapper><Composer controller={controller} guestMode /></Wrapper>);
+    const textarea = screen.getByLabelText(inputAriaLabel) as HTMLTextAreaElement;
+    fireEvent.change(textarea, { target: { value: "Summarise" } });
+    const next = baseController({ pendingInput: { text: "@notes.txt", nonce: 1, append: "inline" } });
+    rerender(<Wrapper><Composer controller={next} guestMode /></Wrapper>);
+    expect(textarea.value).toBe("Summarise @notes.txt ");
+  });
+
+  test("a file reference starts an empty draft without a leading space", () => {
+    const controller = baseController({ pendingInput: { text: "@notes.txt", nonce: 1, append: "inline" } });
+    render(<Wrapper><Composer controller={controller} guestMode /></Wrapper>);
+    const textarea = screen.getByLabelText(inputAriaLabel) as HTMLTextAreaElement;
+    expect(textarea.value).toBe("@notes.txt ");
   });
 
   test("a seed never submits — no send mutation fires", () => {

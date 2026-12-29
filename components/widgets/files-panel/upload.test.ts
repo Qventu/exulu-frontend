@@ -37,7 +37,7 @@ describe("uploadSessionFiles", () => {
     const big = new File([new Uint8Array(1)], "big.bin");
     Object.defineProperty(big, "size", { value: MAX_UPLOAD_BYTES + 1 });
     const result = await uploadSessionFiles("s1", [file("a.txt"), big], t);
-    expect(result).toEqual({ uploaded: 0, failed: 0, rejected: true });
+    expect(result).toEqual({ uploaded: 0, failed: 0, rejected: true, names: [] });
     expect(api.uploadSign).not.toHaveBeenCalled();
     expect(toasts.error).toHaveBeenCalledTimes(1);
   });
@@ -48,7 +48,8 @@ describe("uploadSessionFiles", () => {
       [file("a.txt"), file("b.txt")],
       t,
     );
-    expect(result).toEqual({ uploaded: 2, failed: 0, rejected: false });
+    // `names` are the stored names (the key's last segment), in upload order.
+    expect(result).toEqual({ uploaded: 2, failed: 0, rejected: false, names: ["a.txt", "b.txt"] });
     expect(api.uploadSign.mock.calls.map((c) => c[1])).toEqual([
       "a.txt",
       "b.txt",
@@ -74,7 +75,8 @@ describe("uploadSessionFiles", () => {
       [file("a.txt"), file("b.txt")],
       t,
     );
-    expect(result).toEqual({ uploaded: 1, failed: 1, rejected: false });
+    // Only the file that arrived is named.
+    expect(result).toEqual({ uploaded: 1, failed: 1, rejected: false, names: ["b.txt"] });
     expect(toasts.error).toHaveBeenCalledTimes(1);
   });
 

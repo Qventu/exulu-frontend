@@ -153,6 +153,29 @@ export function filterSuggestions(items: Suggestion[], query: string): Suggestio
 }
 
 /**
+ * Insert ready-made "@" references (a file just dropped or pasted into the
+ * chat) at the caret, without typing a trigger first. Nothing is replaced:
+ * a space is added on either side where the neighbours are not already
+ * blank, and the caret lands after the terminating space, ready to carry on.
+ * Length limits are the caller's concern.
+ */
+export function insertReference(
+  text: string,
+  caret: number,
+  reference: string,
+): { text: string; caret: number } {
+  const at = Math.max(0, Math.min(caret, text.length));
+  const before = text.slice(0, at);
+  const after = text.slice(at);
+  const lead = before !== "" && !isWhitespace(before.at(-1)) ? " " : "";
+  const space = after.startsWith(" ") ? "" : " ";
+  return {
+    text: `${before}${lead}${reference}${space}${after}`,
+    caret: at + lead.length + reference.length + 1,
+  };
+}
+
+/**
  * Replace trigger+query with the full token plus a terminating space and
  * return the new text and caret. Reuses an existing space right after the
  * caret instead of doubling it. Length limits are the caller's concern.

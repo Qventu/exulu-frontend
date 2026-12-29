@@ -26,6 +26,7 @@ vi.mock("@apollo/client", async (orig) => ({
 }));
 
 import type { ChatSessionController } from "../../hooks";
+import { notifySessionFilesChanged } from "@/components/widgets/files-panel/upload";
 import { useComposerAutocomplete } from "./use-composer-autocomplete";
 
 const f = (name: string, key: string) => ({
@@ -119,5 +120,154 @@ describe("useComposerAutocomplete '@' with a project", () => {
     await waitFor(() => expect(result.current.items).toHaveLength(1));
     expect(result.current.items[0].name).toBe("notes.md");
     expect(api.projectList).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * A file dropped or pasted into the chat is referenced in the draft without
+ * the "@" menu ever opening; its token must still be highlighted.
+ */
+describe("useComposerAutocomplete highlight after an upload", () => {
+  it("highlights the reference once the session's folder changes", async () => {
+    const input = "see @notes.md ";
+    const textarea = document.createElement("textarea");
+    textarea.value = input;
+    const { result } = renderHook(
+      () =>
+        useComposerAutocomplete({
+          controller: controller(null),
+          input,
+          setInput: vi.fn(),
+          inputRef: { current: textarea },
+          onExecuteCommand: vi.fn(),
+        }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <NextIntlClientProvider locale="en" messages={enMessages}>
+            {children}
+          </NextIntlClientProvider>
+        ),
+      },
+    );
+    expect(result.current.tokenRanges).toEqual([]);
+    act(() => notifySessionFilesChanged("s1"));
+    await waitFor(() =>
+      expect(result.current.tokenRanges).toEqual([{ start: 4, end: 13, kind: "@" }]),
+    );
+  });
+});
+
+/**
+ * An auto-inserted reference is a live "@" query that still matches its own
+ * file. Left alone, the menu opens over it and Enter picks instead of sends.
+ */
+describe("useComposerAutocomplete settleCaret", () => {
+  const mount = () => {
+    const input = "@notes.md ";
+    const textarea = document.createElement("textarea");
+    textarea.value = input;
+    textarea.setSelectionRange(input.length, input.length);
+    const hook = renderHook(
+      () =>
+        useComposerAutocomplete({
+          controller: controller(null),
+          input,
+          setInput: vi.fn(),
+          inputRef: { current: textarea },
+          onExecuteCommand: vi.fn(),
+        }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <NextIntlClientProvider locale="en" messages={enMessages}>
+            {children}
+          </NextIntlClientProvider>
+        ),
+      },
+    );
+    return { ...hook, input };
+  };
+
+  it("opens the menu over a reference the caret merely lands behind", async () => {
+    const { result } = mount();
+    act(() => result.current.onSelect({} as never));
+    await waitFor(() => expect(result.current.menuOpen).toBe(true));
+  });
+
+  it("keeps the menu shut once the caret is settled there", async () => {
+    const { result, input } = mount();
+    act(() => result.current.settleCaret(input, input.length));
+    await waitFor(() => expect(api.sessionList).toHaveBeenCalled());
+    act(() => result.current.onSelect({} as never));
+    expect(result.current.menuOpen).toBe(false);
+  });
+});
+
+/**
+ * Signed-in guests of an agent that offers files get "@" too. Their
+ * controller has no sandbox flag and no `session`; the composer hands the
+ * hook the files session instead.
+ */
+describe("useComposerAutocomplete '@' in a guest chat", () => {
+  const guestController = {
+    agent: { id: "a1", name: "A", tools: [], skills: [] },
+    maxInputLength: 8000,
+    session: null,
+    disabledTools: [],
+    projectFiles: null,
+  } as unknown as ChatSessionController;
+
+  const mount = (guestFiles: { sessionId: string | null } | undefined, input = "@") => {
+    const textarea = document.createElement("textarea");
+    textarea.value = input;
+    textarea.setSelectionRange(input.length, input.length);
+    const hook = renderHook(
+      () =>
+        useComposerAutocomplete({
+          controller: guestController,
+          input,
+          setInput: vi.fn(),
+          inputRef: { current: textarea },
+          onExecuteCommand: vi.fn(),
+          guestMode: true,
+          guestFiles,
+        }),
+      {
+        wrapper: ({ children }: { children: React.ReactNode }) => (
+          <NextIntlClientProvider locale="en" messages={enMessages}>
+            {children}
+          </NextIntlClientProvider>
+        ),
+      },
+    );
+    act(() => hook.result.current.onSelect({} as never));
+    return hook;
+  };
+
+  it("lists the session's files", async () => {
+    const { result } = mount({ sessionId: "s1" });
+    await waitFor(() => expect(result.current.items).toHaveLength(1));
+    expect(result.current.items[0]).toMatchObject({ name: "notes.md", kind: "file" });
+    expect(api.sessionList).toHaveBeenCalledWith("s1");
+    expect(result.current.menuOpen).toBe(true);
+  });
+
+  it("highlights a reference to one of them", async () => {
+    const { result } = mount({ sessionId: "s1" }, "see @notes.md ");
+    await waitFor(() =>
+      expect(result.current.tokenRanges).toEqual([{ start: 4, end: 13, kind: "@" }]),
+    );
+  });
+
+  it("shows the empty state, without a request, before the session exists", () => {
+    const { result } = mount({ sessionId: null });
+    expect(result.current.kind).toBe("@");
+    expect(result.current.items).toEqual([]);
+    expect(api.sessionList).not.toHaveBeenCalled();
+  });
+
+  it("stays off for guests of an agent without files", () => {
+    const { result } = mount(undefined);
+    expect(result.current.kind).toBeNull();
+    expect(api.sessionList).not.toHaveBeenCalled();
   });
 });

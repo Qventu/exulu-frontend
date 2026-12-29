@@ -45,6 +45,10 @@ import { UserContext } from "@/app/(application)/authenticated";
 import { useChatShell } from "@/app/(application)/chat/components/chat-shell";
 import { Composer } from "@/app/(application)/chat/components/composer";
 import { MessageColumn } from "@/app/(application)/chat/components/message-column";
+import {
+  ChatDropTarget,
+  type ChatDropController,
+} from "@/app/(application)/chat/components/session-files/chat-drop-target";
 import { SidePanel } from "@/components/primitives/side-panel";
 import { LocaleSwitcher } from "@/components/shell/locale-switcher";
 import { SessionFilesContent } from "@/components/widgets/files-panel/panel-content";
@@ -107,6 +111,29 @@ function MobileHistoryTrigger() {
   );
 }
 
+const CONVERSATION_COLUMN = "flex min-h-0 min-w-0 flex-1 flex-col";
+
+/**
+ * The conversation and its composer. Where guests have session files it is
+ * also where a dropped or pasted file lands, as in the internal chat
+ * (ChatDropTarget); everywhere else it is a plain column, so a guest without
+ * files is never shown a drop overlay for something they cannot use.
+ */
+function ConversationColumn({
+  dropController,
+  children,
+}: {
+  dropController: ChatDropController | null;
+  children: React.ReactNode;
+}) {
+  if (!dropController) return <div className={CONVERSATION_COLUMN}>{children}</div>;
+  return (
+    <ChatDropTarget controller={dropController} className={CONVERSATION_COLUMN}>
+      {children}
+    </ChatDropTarget>
+  );
+}
+
 /**
  * The shared chat body. `sessionManager` is present only in authenticated mode
  * (it wraps Apollo hooks) — its presence turns on the server-session transport,
@@ -135,7 +162,7 @@ function PublicChatBody({
   // them — and only when the agent has a file sandbox (the backend reports
   // and enforces both).
   const filesEnabled = authenticated && meta.guest_files_enabled === true;
-  const { controller, clearConversation, filesSessionId } = usePublicChatSession({
+  const { controller, clearConversation, filesSessionId, dropController } = usePublicChatSession({
     agent,
     mode,
     userId,
@@ -197,17 +224,18 @@ function PublicChatBody({
 
         {/* Mirror session-screen.tsx: MessageColumn owns the conversation
             scroll (flex-1), the Composer is bottom chrome in a shrink-0 wrap. */}
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        <ConversationColumn dropController={dropController}>
           {/* guestMode: credential/oauth short-circuits render a sign-in
               notice, never the live form (spec §4). */}
           <MessageColumn controller={controller} guestMode />
           <div className="shrink-0">
             {/* guestMode: no ＋ menu (prompts/knowledge/capabilities are
                 internal-platform surfaces) in ANY public mode. guestFiles puts
-                a single ＋ there instead, which opens the files panel. */}
-            <Composer controller={controller} guestMode guestFiles={filesEnabled} />
+                a single ＋ there instead, which opens the files panel, and
+                turns on "@" for the files of that session. */}
+            <Composer controller={controller} guestMode guestFiles={filesEnabled} guestFilesSessionId={filesSessionId} />
           </div>
-        </div>
+        </ConversationColumn>
       </div>
 
       {/* Session files for signed-in guests: the same panel as the internal

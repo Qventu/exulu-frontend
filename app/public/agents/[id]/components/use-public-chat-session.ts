@@ -36,6 +36,9 @@ import {
 } from "@/lib/public-agents/transcript-store";
 import type { Agent } from "@/types/models/agent";
 
+import type { ChatDropController } from "@/app/(application)/chat/components/session-files/chat-drop-target";
+import { useInputSeed } from "@/app/(application)/chat/use-input-seed";
+
 import type { PublicSessionManager } from "./use-public-session-manager";
 
 export interface UsePublicChatSessionArgs {
@@ -73,6 +76,12 @@ export interface UsePublicChatSessionResult {
    * the id here instead.
    */
   filesSessionId: string | null;
+  /**
+   * For ChatDropTarget: a file dropped or pasted into the conversation lands
+   * in the session's files and is referenced in the composer, as in the
+   * internal chat. Null where guests have no files (see `filesEnabled`).
+   */
+  dropController: ChatDropController | null;
   clearConversation: () => void;
   /** Authenticated only: start a fresh server session (no-op anonymous). */
   startNewSession: () => void;
@@ -210,6 +219,26 @@ export function usePublicChatSession({
     ? sessionManager?.currentSession?.id ?? null
     : null;
 
+  // The composer's seed channel: on this surface only a file dropped or
+  // pasted into the conversation uses it, for its "@" reference.
+  const { pendingInput, seedInput, consumePendingInput } = useInputSeed();
+  const filesOpen = canUseFiles && filesPanelOpen;
+  const dropController = React.useMemo<ChatDropController | null>(
+    () =>
+      canUseFiles && sessionManager
+        ? {
+            // Guests are only offered files when the agent has a sandbox.
+            agent: { sandbox_enabled: true },
+            writeAccess: true,
+            filesPanelOpen: filesOpen,
+            setFilesPanelOpen,
+            ensureSession: () => sessionManager.ensureSession().catch(() => null),
+            seedInput,
+          }
+        : null,
+    [canUseFiles, sessionManager, filesOpen, setFilesPanelOpen, seedInput],
+  );
+
 
   const clearConversation = React.useCallback(() => {
     chat.setMessages([]);
@@ -316,12 +345,12 @@ export function usePublicChatSession({
     // No artifact panel reaches the guest surface (it is an internal
     // /artifacts/open page, not a public route), so nothing ever calls this.
     addSessionFiles: async () => {},
-    // prefill seed channel (task 9) — nothing on the guest surface ever
-    // calls seedInput, so this stays permanently null; Composer reads
-    // pendingInput unconditionally, so the shape still has to be here.
-    pendingInput: null,
-    seedInput: () => {},
-    consumePendingInput: () => {},
+    // prefill seed channel — carries the "@" reference of a file dropped or
+    // pasted into the conversation (dropController above); nothing else on
+    // the guest surface seeds the composer.
+    pendingInput,
+    seedInput,
+    consumePendingInput,
     // memory panel — guests never see it (header chip is gated on a
     // non-null myMemoriesCount, which stays null here)
     memoryPanelOpen: false,
@@ -350,5 +379,5 @@ export function usePublicChatSession({
     claimChecks: {},
   } satisfies ChatSessionController;
 
-  return { controller, filesSessionId, clearConversation, startNewSession, resumeSession };
+  return { controller, filesSessionId, dropController, clearConversation, startNewSession, resumeSession };
 }

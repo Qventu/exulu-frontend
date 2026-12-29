@@ -3,6 +3,7 @@ import {
   detectTrigger,
   filterSuggestions,
   findTokenRanges,
+  insertReference,
   insertToken,
   isAutoHidden,
   parseCompactInput,
@@ -281,5 +282,27 @@ describe("parseCompactInput", () => {
 
   it("rejects the empty string", () => {
     expect(parseCompactInput("")).toEqual({ isCompact: false });
+  });
+});
+
+describe("insertReference", () => {
+  it("starts an empty draft with the reference and a closing space", () => {
+    expect(insertReference("", 0, "@a.txt")).toEqual({ text: "@a.txt ", caret: 7 });
+  });
+
+  it("separates the reference from the word before the caret", () => {
+    expect(insertReference("see", 3, "@a.txt")).toEqual({ text: "see @a.txt ", caret: 11 });
+  });
+
+  it("reuses the blank on either side instead of doubling it", () => {
+    expect(insertReference("see  now", 4, "@a.txt")).toEqual({ text: "see @a.txt now", caret: 11 });
+  });
+
+  it("keeps a reference at the start of a new line on that line", () => {
+    expect(insertReference("one\ntwo", 4, "@a.txt")).toEqual({ text: "one\n@a.txt two", caret: 11 });
+  });
+
+  it("treats a caret past the end as the end", () => {
+    expect(insertReference("see", 99, "@a.txt @b.txt")).toEqual({ text: "see @a.txt @b.txt ", caret: 18 });
   });
 });

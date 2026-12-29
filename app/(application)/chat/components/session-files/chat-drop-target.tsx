@@ -19,6 +19,20 @@
  *  - uploading                  → spinner + "Uploading N files…"
  * In every state the drop is swallowed, so the page never navigates away.
  *
+ * PASTE takes the same path: Cmd/Ctrl+V of a copied file or a screenshot
+ * bubbles up here from the composer and is uploaded like a drop. There is no
+ * overlay to explain a refusal, so a paste the session cannot take says why
+ * in a toast. Two things differ from a drop:
+ *  - a copy out of a spreadsheet or document carries text AND a picture of
+ *    itself; that stays a text paste (see `pastedFiles`).
+ *  - every screenshot arrives as "image.png", and a session folder holds one
+ *    file per name, so those are given a time-stamped name.
+ *
+ * Either way the files that arrived are then referenced in the composer as
+ * "@name" tokens at the cursor: a file handed to the chat is one the user is about to talk
+ * about, and without the reference the agent has to guess which file a
+ * message means. Text only, never sent; the user can delete it.
+ *
  * Wraps the whole quiet column (header, messages, composer) — the composer
  * handles no drops of its own, so there is nothing to collide with. Enter/
  * leave are depth-counted (dragleave fires on every child boundary) and the
@@ -28,6 +42,7 @@
 import { FolderOpen, Loader2, Upload } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
+import { toast } from "sonner";
 
 import { cn } from "@/lib/utils";
 
@@ -38,12 +53,13 @@ import { formatBytes, MAX_UPLOAD_BYTES } from "@/components/widgets/files-panel/
 
 export type ChatDropController = Pick<
   ChatSessionController,
-  | "agent"
-  | "writeAccess"
-  | "filesPanelOpen"
-  | "setFilesPanelOpen"
-  | "ensureSession"
->;
+  "writeAccess" | "filesPanelOpen" | "setFilesPanelOpen" | "seedInput"
+> & {
+  /** Only the sandbox switch is read; the guest chat has no full agent row. */
+  agent: Pick<ChatSessionController["agent"], "sandbox_enabled">;
+  /** Only the id is read, so the guest chat's leaner session fits too. */
+  ensureSession: () => Promise<{ id: string } | null>;
+};
 
 export interface ChatDropTargetProps {
   controller: ChatDropController;
@@ -53,6 +69,42 @@ export interface ChatDropTargetProps {
 
 const carriesFiles = (event: React.DragEvent): boolean =>
   Array.from(event.dataTransfer?.types ?? []).includes("Files");
+
+/**
+ * The files a paste is meant to deliver, or none when it is a text paste.
+ * Office apps and browsers put a rendered picture next to copied text; both
+ * a plain and a rich text flavour next to the file is their signature. A
+ * copied file carries at most its name as plain text, a copied image at most
+ * an html snippet, a screenshot neither.
+ */
+function pastedFiles(clipboard: DataTransfer | null): File[] {
+  const files = Array.from(clipboard?.files ?? []);
+  if (files.length === 0) return [];
+  const types = Array.from(clipboard?.types ?? []);
+  if (types.includes("text/plain") && types.includes("text/html")) return [];
+  return files;
+}
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** Clipboard images are all called "image.<ext>"; make each one its own file. */
+function nameClipboardImages(files: File[]): File[] {
+  const now = new Date();
+  const stamp =
+    `${now.getFullYear()}${two(now.getMonth() + 1)}${two(now.getDate())}` +
+    `-${two(now.getHours())}${two(now.getMinutes())}${two(now.getSeconds())}`;
+  let seen = 0;
+  return files.map((file) => {
+    const generic = /^image\.([a-z0-9]+)$/i.exec(file.name);
+    if (!generic || !file.type.startsWith("image/")) return file;
+    seen += 1;
+    const suffix = seen > 1 ? `-${seen}` : "";
+    return new File([file], `pasted-image-${stamp}${suffix}.${generic[1]}`, {
+      type: file.type,
+      lastModified: file.lastModified,
+    });
+  });
+}
 
 export function ChatDropTarget({
   controller,
@@ -107,7 +159,24 @@ export function ChatDropTarget({
     const dropped = filesFromDrop(event.dataTransfer);
     endDrag();
     if (!enabled) return;
-    const files = await dropped;
+    await addFiles(await dropped);
+  };
+
+  const onPaste = (event: React.ClipboardEvent) => {
+    const files = pastedFiles(event.clipboardData);
+    if (files.length === 0) return;
+    // Swallowed even when refused: the default would type the file's name.
+    event.preventDefault();
+    if (!enabled) {
+      toast.info(
+        sandboxOn ? t("files.dropReadOnly") : t("attach.sessionFilesDisabled"),
+      );
+      return;
+    }
+    void addFiles(nameClipboardImages(files));
+  };
+
+  const addFiles = async (files: File[]) => {
     if (files.length === 0) return;
 
     setUploadingCount(files.length);
@@ -115,7 +184,10 @@ export function ChatDropTarget({
       const session = await controller.ensureSession();
       if (!session) return;
       if (!controller.filesPanelOpen) void controller.setFilesPanelOpen(true);
-      await uploadSessionFiles(session.id, files, t);
+      const { names } = await uploadSessionFiles(session.id, files, t);
+      if (names.length > 0) {
+        controller.seedInput(names.map((name) => `@${name}`).join(" "), "inline");
+      }
     } finally {
       setUploadingCount(0);
     }
@@ -131,6 +203,7 @@ export function ChatDropTarget({
       onDragOver={onDragOver}
       onDragLeave={onDragLeave}
       onDrop={(event) => void onDrop(event)}
+      onPaste={onPaste}
     >
       {children}
       {showOverlay ? (

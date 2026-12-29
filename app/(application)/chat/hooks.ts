@@ -90,6 +90,7 @@ import type { ClaimCheckState } from "./components/claim-check";
 import { createProjectCallIds } from "./lib/create-project";
 import { useChatProjectFiles, type ChatProjectFiles } from "./use-project-files";
 import { useSessionOwners, type SessionOwnerNames } from "./use-session-owners";
+import { useInputSeed, type InputSeedMode, type PendingInput } from "./use-input-seed";
 
 // ---------------------------------------------------------------------------
 // Shared types (binding contracts)
@@ -278,8 +279,12 @@ export interface ChatSessionController {
   // calls `consumePendingInput()` so a later unrelated re-render can never
   // re-apply the same slot. The `?q=`/`?items=` deep link and its guard stay
   // exactly as they are; this is a different channel for a different race.
-  pendingInput: { text: string; nonce: number; append?: boolean } | null;
-  seedInput: (text: string, append?: boolean) => void;
+  //
+  // `append`: true adds the text as its own paragraph under the draft (a
+  // suggested prompt); "inline" inserts it at the cursor (the "@" reference
+  // of a file just dropped or pasted into the chat).
+  pendingInput: PendingInput | null;
+  seedInput: (text: string, append?: InputSeedMode) => void;
   consumePendingInput: () => void;
   // memory panel (memory redesign spec §4.3)
   memoryPanelOpen: boolean;
@@ -1441,22 +1446,9 @@ export function useChatSession({
 
   // --- prefill seed channel (artifact-agent-panel plan, task 9) --------------------
   // See the doc comment on ChatSessionController's `pendingInput` for why
-  // this exists at all. The nonce is the whole point: a plain `{ text }`
-  // re-seeded with the SAME string must still register as a fresh event, so
-  // the composer's effect can be keyed on the nonce rather than diffing text.
-  const [pendingInput, setPendingInput] = React.useState<{
-    text: string;
-    nonce: number;
-    append?: boolean;
-  } | null>(null);
-  const pendingInputNonceRef = React.useRef(0);
-  const seedInput = React.useCallback((text: string, append = false) => {
-    pendingInputNonceRef.current += 1;
-    setPendingInput({ text, nonce: pendingInputNonceRef.current, ...(append && { append }) });
-  }, []);
-  const consumePendingInput = React.useCallback(() => {
-    setPendingInput(null);
-  }, []);
+  // this exists at all; the state lives in use-input-seed.ts so the guest
+  // controller runs the same channel.
+  const { pendingInput, seedInput, consumePendingInput } = useInputSeed();
 
   // --- memory panel (memory redesign spec §4.3) -------------------------------------
   const [memoryPanelOpen, setMemoryPanelOpen] = React.useState(false);

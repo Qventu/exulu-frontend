@@ -71,7 +71,7 @@ import { SavePresetModal } from "./save-preset-modal";
 import { AutocompleteMenu } from "./composer-autocomplete/autocomplete-menu";
 import { HighlightOverlay } from "./composer-autocomplete/highlight-overlay";
 import { useComposerAutocomplete } from "./composer-autocomplete/use-composer-autocomplete";
-import { parseCompactInput } from "./composer-autocomplete/matching";
+import { insertReference, parseCompactInput } from "./composer-autocomplete/matching";
 
 export interface ComposerProps {
   controller: ChatSessionController;
@@ -86,6 +86,11 @@ export interface ComposerProps {
    * (prompts, knowledge, capabilities, compact) stays internal.
    */
   guestFiles?: boolean;
+  /**
+   * With `guestFiles`: the session those files live in, once it exists, so
+   * "@" can list and highlight them (the guest controller has no `session`).
+   */
+  guestFilesSessionId?: string | null;
 }
 
 /** localStorage key for the one-time managed-context hint dismissal (item 72).
@@ -94,7 +99,7 @@ export interface ComposerProps {
 const managedHintKey = (agentId: string) =>
   `chat.managedContextHint.dismissed.${agentId}`;
 
-export function Composer({ controller, guestMode = false, guestFiles = false }: ComposerProps) {
+export function Composer({ controller, guestMode = false, guestFiles = false, guestFilesSessionId = null }: ComposerProps) {
   const t = useTranslations("chat");
   const { user } = useContext(UserContext);
   const configContext = useContext(ConfigContext);
@@ -177,6 +182,10 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
     inputRef,
     onExecuteCommand: handleExecuteCommand,
     guestMode,
+    guestFiles: useMemo(
+      () => (guestMode && guestFiles ? { sessionId: guestFilesSessionId } : undefined),
+      [guestMode, guestFiles, guestFilesSessionId],
+    ),
   });
 
   // Overlay flags (Esc priority chain, item 77).
@@ -362,6 +371,7 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
   // controller's slot returns to null and nothing here can re-apply the same
   // seed on a later, unrelated re-render.
   const lastSeedNonceRef = useRef<number | null>(null);
+  const { settleCaret } = autocomplete;
   useEffect(() => {
     const pending = controller.pendingInput;
     if (!pending) return;
@@ -372,9 +382,33 @@ export function Composer({ controller, guestMode = false, guestFiles = false }: 
     // under the user's identity.
     // An app opened from a conversation may suggest a prompt while the
     // user is drafting. Preserve their words, just like inserting a prompt.
-    setInput((draft) => pending.append && draft ? `${draft}\n\n${pending.text}` : pending.text);
+    if (pending.append === "inline") {
+      // The "@" reference of a file just dropped or pasted: it goes in at
+      // the cursor (the end, when the field was never touched), and the
+      // caret carries on after it. Read now, not when the file was handed
+      // over: the user may have kept typing during the upload. Dropped
+      // rather than truncated when it would not fit.
+      const el = inputRef.current;
+      const cursor = el?.selectionEnd ?? null;
+      let caret: number | null = null;
+      setInput((draft) => {
+        const next = insertReference(draft, cursor ?? draft.length, pending.text);
+        if (next.text.length > controller.maxInputLength) return draft;
+        caret = next.caret;
+        return next.text;
+      });
+      requestAnimationFrame(() => {
+        if (!el) return;
+        el.focus();
+        if (caret === null) return;
+        settleCaret(el.value, caret);
+        el.setSelectionRange(caret, caret);
+      });
+    } else {
+      setInput((draft) => pending.append && draft ? `${draft}\n\n${pending.text}` : pending.text);
+    }
     controller.consumePendingInput();
-  }, [controller]);
+  }, [controller, settleCaret]);
 
   // ── Esc priority chain for composer overlays (item 77) ─────────────────
   // The context modal is deliberately NOT in this chain: it hosts a nested

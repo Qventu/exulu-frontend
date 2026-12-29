@@ -41,7 +41,7 @@ describe("uploadFiles (project scope)", () => {
     const off = subscribeFilesChanged(scope, changed);
     const res = await uploadFiles(scope, [file("a.md")], t);
     off();
-    expect(res).toEqual({ uploaded: 1, failed: 0, rejected: false });
+    expect(res).toEqual({ uploaded: 1, failed: 0, rejected: false, names: ["k"] });
     expect(session.syncToSandbox).not.toHaveBeenCalled();
     expect(changed).toHaveBeenCalledTimes(1);
   });

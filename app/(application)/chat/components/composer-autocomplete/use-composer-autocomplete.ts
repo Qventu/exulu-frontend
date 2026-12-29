@@ -14,6 +14,7 @@ import { useTranslations } from "next-intl";
 import { projectFilesApi } from "@/lib/api/project-files";
 import { withoutConnectorRows } from "@/lib/connectors";
 import { sessionFilesApi, type SessionFile } from "@/lib/api/session-files";
+import { subscribeSessionFilesChanged } from "@/components/widgets/files-panel/upload";
 import type { AgentTool } from "@/types/models/agent";
 
 import { GET_CHAT_TOOL_CATALOG, GET_CHAT_SKILL_CATALOG } from "../../queries";
@@ -55,6 +56,13 @@ export interface UseComposerAutocompleteArgs {
   /** When true (guest/public chat), the "/" command menu is suppressed and
    *  no command rows appear. Defaults to false. */
   guestMode?: boolean;
+  /**
+   * Guest chat with session files: turns "@" on and names the session whose
+   * files it lists (null until the first file or message creates one). The
+   * guest controller carries neither the agent's sandbox flag nor a
+   * `session`, which is what "@" reads in the internal chat.
+   */
+  guestFiles?: { sessionId: string | null };
 }
 
 export interface ComposerAutocomplete {
@@ -68,6 +76,12 @@ export interface ComposerAutocomplete {
   onSelect: (e: React.SyntheticEvent<HTMLTextAreaElement>) => void;
   onBlur: () => void;
   tokenRanges: TokenRange[];
+  /**
+   * For text inserted from outside the menu (a dropped file's "@" reference):
+   * record the new caret and keep the menu shut for the token the caret now
+   * sits behind, exactly as after picking a suggestion.
+   */
+  settleCaret: (text: string, caret: number) => void;
   filesStatus: "ready" | "loading" | "error";
   hasAnyFiles: boolean;
   listboxId: string;
@@ -81,7 +95,10 @@ export function useComposerAutocomplete({
   inputRef,
   onExecuteCommand,
   guestMode = false,
+  guestFiles,
 }: UseComposerAutocompleteArgs): ComposerAutocomplete {
+  const guestFilesOn = !!guestFiles;
+  const guestFilesSessionId = guestFiles?.sessionId ?? null;
   const { agent, maxInputLength } = controller;
 
   const t = useTranslations("chat");
@@ -130,7 +147,7 @@ export function useComposerAutocomplete({
   );
   const skills = React.useMemo(() => agent.skills ?? [], [agent.skills]);
   const slashEnabled = tools.length > 0 || skills.length > 0 || COMMANDS.length > 0;
-  const atEnabled = Boolean(agent.sandbox_enabled);
+  const atEnabled = Boolean(agent.sandbox_enabled) || guestFilesOn;
 
   const trigger = React.useMemo(
     () => detectTrigger(input, caret, { slash: slashEnabled, at: atEnabled }),
@@ -140,6 +157,17 @@ export function useComposerAutocomplete({
   // Escape dismissal is sticky per trigger instance (kind + start index);
   // a new trigger elsewhere gets a fresh key. Stale keys are harmless.
   const [escapedKey, setEscapedKey] = React.useState<string | null>(null);
+
+  // Without this the inserted name is a live "@" query that still matches,
+  // so the menu would open over it and swallow Enter-to-send.
+  const settleCaret = React.useCallback(
+    (text: string, at: number) => {
+      const inserted = detectTrigger(text, at, { slash: slashEnabled, at: atEnabled });
+      if (inserted) setEscapedKey(triggerKey(inserted));
+      setCaret(at);
+    },
+    [slashEnabled, atEnabled],
+  );
 
   // ── "/" source: agent capabilities + lazy description enrichment ─────────
   const [loadToolCatalog, { data: toolCatalog }] =
@@ -198,7 +226,7 @@ export function useComposerAutocomplete({
   const [filesStatus, setFilesStatus] = React.useState<"ready" | "loading" | "error">(
     "ready",
   );
-  const sessionId = controller.session?.id ?? null;
+  const sessionId = controller.session?.id ?? guestFilesSessionId;
   const atOpenKey = trigger?.kind === "@" ? trigger.start : null;
   React.useEffect(() => {
     if (atOpenKey === null) return;
@@ -225,6 +253,26 @@ export function useComposerAutocomplete({
       cancelled = true;
     };
   }, [atOpenKey, sessionId]);
+
+  // A file dropped or pasted into the chat is referenced in the draft at
+  // once (chat-drop-target.tsx), with no "@" menu opened: refresh the names
+  // on every change of the folder so that token is highlighted too.
+  React.useEffect(() => {
+    if (!sessionId) return;
+    let cancelled = false;
+    const off = subscribeSessionFilesChanged(sessionId, () => {
+      sessionFilesApi
+        .list(sessionId)
+        .then((res) => {
+          if (!cancelled) setSessionFiles(res.files);
+        })
+        .catch(() => {});
+    });
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, [sessionId]);
 
   // ── "@" source: the project's shared files (project sessions only) ──────
   // Seeded from the controller's copy, re-fetched per menu open like the
@@ -421,6 +469,7 @@ export function useComposerAutocomplete({
     onSelect,
     onBlur,
     tokenRanges,
+    settleCaret,
     filesStatus,
     hasAnyFiles: (sessionFiles ?? []).length > 0 || projectFiles.length > 0,
     listboxId: LISTBOX_ID,

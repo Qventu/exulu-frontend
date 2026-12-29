@@ -34,6 +34,12 @@ export interface UploadOutcome {
   failed: number;
   /** The batch was refused up front (a file over the cap); nothing ran. */
   rejected: boolean;
+  /**
+   * Stored names of the files that arrived, in upload order. The backend
+   * sanitises a name before storing it, so this is the key's last segment,
+   * which is what the files list and the composer's "@" tokens show.
+   */
+  names: string[];
 }
 
 export interface UploadOptions {
@@ -51,7 +57,7 @@ export async function uploadFiles(
   t: Translate,
   options: UploadOptions = {},
 ): Promise<UploadOutcome> {
-  if (files.length === 0) return { uploaded: 0, failed: 0, rejected: false };
+  if (files.length === 0) return { uploaded: 0, failed: 0, rejected: false, names: [] };
 
   const tooBig = files.find((file) => file.size > MAX_UPLOAD_BYTES);
   if (tooBig) {
@@ -62,12 +68,13 @@ export async function uploadFiles(
         limit: formatBytes(MAX_UPLOAD_BYTES),
       }),
     );
-    return { uploaded: 0, failed: 0, rejected: true };
+    return { uploaded: 0, failed: 0, rejected: true, names: [] };
   }
 
   const adapter = fileScopeAdapter(scope);
   let uploaded = 0;
   let failed = 0;
+  const names: string[] = [];
   for (const file of files) {
     const contentType = file.type || "application/octet-stream";
     try {
@@ -93,6 +100,7 @@ export async function uploadFiles(
       }
       await sessionFilesApi.putToSignedUrl(signed.uploadUrl, file, contentType);
       uploaded += 1;
+      names.push(signed.key.split("/").pop() || file.name);
       if (adapter.afterUpload) {
         try {
           await adapter.afterUpload(signed.key);
@@ -116,7 +124,7 @@ export async function uploadFiles(
   }
 
   notifyFilesChanged(scope);
-  return { uploaded, failed, rejected: false };
+  return { uploaded, failed, rejected: false, names };
 }
 
 /** The session-only entry point the conversation drop target uses. */
