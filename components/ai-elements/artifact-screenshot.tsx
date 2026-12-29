@@ -13,6 +13,7 @@ type Capture = {
   width?: number;
   height?: number;
   browser?: string;
+  renderer?: string;
   result?: string;
 };
 
@@ -45,7 +46,9 @@ export function ArtifactScreenshot({ part, streaming }: { part: DynamicToolUIPar
   if (broken || typeof src !== "string" || src.length > 32768 || !/^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+=*$/.test(src)) {
     return <p className="my-2 text-sm text-muted-foreground">{t("screenshot.missing")}</p>;
   }
-  const engine = output.browser === "firefox" ? "Firefox" : output.browser === "chromium" ? "Chromium" : "";
+  // Keep the labels of older conversations intact.
+  const engine = output.renderer === "canvas" ? "Canvas"
+    : output.browser === "firefox" ? "Firefox" : output.browser === "chromium" ? "Chromium" : "";
   const dimensions = Number.isInteger(output.width) && Number.isInteger(output.height)
     ? `${output.width} × ${output.height}`
     : "";

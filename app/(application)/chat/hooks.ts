@@ -422,6 +422,9 @@ export function useChatSession({
   const configContext = React.useContext(ConfigContext);
   const { user } = React.useContext(UserContext);
   const { locale } = useLanguage();
+  const canCapture = !!configContext?.sidekick?.agentId &&
+    agent.id.toLowerCase() === configContext.sidekick.agentId.toLowerCase() &&
+    typeof document !== "undefined" && typeof MessageChannel !== "undefined";
 
   // --- errors ---------------------------------------------------------------
   const [error, setError] = React.useState<string | null>(null);
@@ -603,11 +606,16 @@ export function useChatSession({
     // main thread; 100ms halves the per-second render budget with no visible
     // loss of streaming smoothness.
     experimental_throttle: 100,
-    async onToolCall({ toolCall }) {
-      // Check if it's a dynamic tool first for proper type narrowing
-      if (toolCall.dynamic) {
-        return;
-      }
+    onData(part) {
+      const session = currentSessionRef.current?.id;
+      const backend = configContext?.backend;
+      if (!canCapture || !session || !backend || part.type !== "data-artifact-capture") return;
+      if (!("transient" in part) || part.transient !== true) return;
+      // Do not block the SDK's stream reader. A lost tab or failed upload
+      // expires on the server so the turn can still finish.
+      void import("@/lib/sidekick/artifact-capture")
+        .then(({ answerArtifactCapture }) => answerArtifactCapture(part.data, session, backend, getToken))
+        .catch(() => {});
     },
     onError: (err) => {
       if (err?.message?.includes(CONTEXT_COMPACTION_REQUIRED)) {
@@ -673,6 +681,7 @@ export function useChatSession({
                 // list here is what makes "Allow for this chat" hold for the
                 // rest of the turn instead of only from the next message on.
                 ...withApprovedTools(body as Record<string, unknown> | undefined, session.id),
+                ...(canCapture ? { artifactCapture: "canvas-v1" } : {}),
                 message: messages[messages.length - 1],
                 id: chatId,
                 session: session.id,
