@@ -597,9 +597,14 @@
         "suggestionsLabel": "Folge-Vorschläge",
         "welcomeDescription": "Wird angezeigt, wenn der Agent erstmals im Chat geladen wird. Bitte auf Englisch schreiben: Das ist der Standard, für Englisch und für jede Sprache ohne eigene Fassung unten.",
         "welcomeLabel": "Willkommensnachricht",
-        "welcomeTranslationsDescription": "Optional. Wer die Oberfläche in einer dieser Sprachen nutzt, sieht diese Fassung statt des Standards.",
+        "welcomeTranslationsDescription": "Optional. Wer eine dieser Sprachen nutzt, sieht diese Fassung der Willkommensnachricht und der Beispielfragen statt des Standards. Eine leer gelassene Sprache wird nicht gespeichert.",
         "welcomeTranslationsLabel": "Sprachversionen",
-        "guideHint": "Verlinken Sie bei geführten Abläufen die aktuelle Anleitung und nennen Sie die verantwortliche Person sowie das Datum des letzten geprüften Durchlaufs in jeder Sprache."
+        "guideHint": "Verlinken Sie bei geführten Abläufen die aktuelle Anleitung und nennen Sie die verantwortliche Person sowie das Datum des letzten geprüften Durchlaufs in jeder Sprache.",
+        "examplesLabel": "Beispielfragen",
+        "examplesDescription": "Bis zu drei Einstiegsfragen, die vor Beginn eines Gesprächs als anklickbare Vorschläge erscheinen. Leer lassen, um keine anzuzeigen. Bitte auf Englisch schreiben: Das ist der Standard für jede Sprache ohne eigene Fassung unten.",
+        "exampleQuestion": "Frage {number}",
+        "addLanguage": "Sprache hinzufügen",
+        "removeLanguage": "{language} entfernen"
       },
       "developer": {
         "curlLabel": "curl",

@@ -1,5 +1,7 @@
 import { type Locale, defaultLocale, locales } from "@/i18n/config";
 
+import { TRANSLATION_LOCALES, isLocaleKey } from "./content-languages";
+
 /**
  * An agent's welcome message in more than one language.
  *
@@ -9,23 +11,23 @@ import { type Locale, defaultLocale, locales } from "@/i18n/config";
  * `welcomemessage` is the DEFAULT. It is written in the interface's default
  * language (English) and shown for that language and for every language that
  * has no version of its own. `welcomemessage_translations` holds the versions
- * for the other interface languages, keyed by locale: `{ "de": "Hallo …" }`.
+ * for other languages, keyed by locale: `{ "de": "Hallo …", "fr": "Bonjour …" }`.
+ *
+ * The versions are not limited to the interface languages: other chat surfaces
+ * read the same column for languages this interface does not offer, so every
+ * stored version has to survive being read and written here.
  */
 
-/** The interface languages a version can be written for: all but the default. */
-export const TRANSLATION_LOCALES: readonly Locale[] = locales.filter(
-  (locale) => locale !== defaultLocale,
-);
+export { TRANSLATION_LOCALES };
 
-export type WelcomeTranslations = Partial<Record<Locale, string>>;
+export type WelcomeTranslations = Record<string, string>;
 
 const isLocale = (value: string): value is Locale =>
   (locales as readonly string[]).includes(value);
 
 /**
  * The stored versions as an object. Accepts the object or its JSON string (json
- * columns arrive as either) and keeps only non-empty text for languages a
- * version can be written for.
+ * columns arrive as either) and keeps the non-empty text of every language.
  */
 export function readWelcomeTranslations(raw: unknown): WelcomeTranslations {
   let value = raw;
@@ -38,9 +40,10 @@ export function readWelcomeTranslations(raw: unknown): WelcomeTranslations {
   }
   if (!value || typeof value !== "object" || Array.isArray(value)) return {};
   const result: WelcomeTranslations = {};
-  for (const locale of TRANSLATION_LOCALES) {
-    const text = (value as Record<string, unknown>)[locale];
-    if (typeof text === "string" && text.trim()) result[locale] = text;
+  for (const [locale, text] of Object.entries(value)) {
+    if (isLocaleKey(locale) && typeof text === "string" && text.trim()) {
+      result[locale] = text;
+    }
   }
   return result;
 }
@@ -50,14 +53,14 @@ export function writeWelcomeTranslations(
   translations: WelcomeTranslations | null | undefined,
 ): WelcomeTranslations | null {
   const result: WelcomeTranslations = {};
-  for (const locale of TRANSLATION_LOCALES) {
-    const text = translations?.[locale]?.trim();
-    if (text) result[locale] = text;
+  for (const [locale, raw] of Object.entries(translations ?? {})) {
+    const text = typeof raw === "string" ? raw.trim() : "";
+    if (isLocaleKey(locale) && text) result[locale] = text;
   }
   return Object.keys(result).length > 0 ? result : null;
 }
 
-/** The text to show a reader in `locale`. */
+/** The text to show a reader of this interface in `locale`. */
 export function resolveWelcomeMessage(
   agent:
     | { welcomemessage?: string | null; welcomemessage_translations?: unknown }

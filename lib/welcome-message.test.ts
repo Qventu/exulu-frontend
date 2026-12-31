@@ -92,7 +92,47 @@ describe("read / write", () => {
     expect(readWelcomeTranslations(JSON.stringify(stored))).toEqual({ de: "Hallo" });
   });
 
-  it("ignores languages the interface does not offer", () => {
-    expect(readWelcomeTranslations({ de: "Hallo", fr: "Bonjour", en: "Hi" })).toEqual({ de: "Hallo" });
+  it("keeps the versions of languages the interface does not offer", () => {
+    // Other chat surfaces read this column in their own languages; the editor
+    // must hand every one of them back on save.
+    const stored = { de: "Hallo", fr: "Bonjour", it: "Ciao" };
+    expect(readWelcomeTranslations(stored)).toEqual(stored);
+    expect(writeWelcomeTranslations(readWelcomeTranslations(stored))).toEqual(stored);
+    expect(
+      writeWelcomeTranslations(readWelcomeTranslations(JSON.stringify(stored))),
+    ).toEqual(stored);
+  });
+
+  it("keeps regional versions and their spelling", () => {
+    expect(readWelcomeTranslations({ "de-CH": "Grüezi" })).toEqual({ "de-CH": "Grüezi" });
+    expect(writeWelcomeTranslations({ "de-CH": " Grüezi " })).toEqual({ "de-CH": "Grüezi" });
+  });
+
+  it("drops keys that are not a language and values that are not text", () => {
+    expect(
+      readWelcomeTranslations({ de: "Hallo", "not a locale": "x", DE: "x", fr: 7, it: null, cs: "  " }),
+    ).toEqual({ de: "Hallo" });
+    expect(writeWelcomeTranslations({ de: "Hallo", "": "x", "x": "y" })).toEqual({ de: "Hallo" });
+  });
+
+  it("drops only the emptied language on write", () => {
+    expect(writeWelcomeTranslations({ de: "Hallo", fr: "", it: "Ciao" })).toEqual({
+      de: "Hallo",
+      it: "Ciao",
+    });
+  });
+});
+
+describe("resolveWelcomeMessage with versions for further languages", () => {
+  const stored = {
+    welcomemessage: "Hello",
+    welcomemessage_translations: { de: "Hallo", fr: "Bonjour" },
+  };
+
+  it("still answers interface languages only", () => {
+    expect(resolveWelcomeMessage(stored, "en")).toBe("Hello");
+    expect(resolveWelcomeMessage(stored, "de")).toBe("Hallo");
+    // French is not an interface language: this app's own chat shows the default.
+    expect(resolveWelcomeMessage(stored, "fr")).toBe("Hello");
   });
 });
