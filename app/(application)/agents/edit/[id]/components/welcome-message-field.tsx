@@ -15,7 +15,7 @@
  * empty is dropped on save.
  */
 
-import { X } from "lucide-react";
+import { X } from "@/components/icons";
 import { useTranslations } from "next-intl";
 import * as React from "react";
 
