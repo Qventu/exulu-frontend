@@ -33,8 +33,8 @@ export function ChatExperienceSection({ editor }: EditorSectionProps) {
 
       <Form {...editor.form}>
         <div className="space-y-3">
-          {/* Welcome message — the default (English) plus an optional
-              version per further interface language. */}
+          {/* Welcome message and example questions — the default (English)
+              plus an optional version per further language. */}
           <FormField
             control={editor.form.control}
             name="welcomemessage"
@@ -43,11 +43,19 @@ export function ChatExperienceSection({ editor }: EditorSectionProps) {
                 control={editor.form.control}
                 name="welcomemessage_translations"
                 render={({ field: translations }) => (
-                  <WelcomeMessageField
-                    value={field.value}
-                    onChange={field.onChange}
-                    translations={translations.value}
-                    onTranslationsChange={translations.onChange}
+                  <FormField
+                    control={editor.form.control}
+                    name="examples"
+                    render={({ field: examples }) => (
+                      <WelcomeMessageField
+                        value={field.value}
+                        onChange={field.onChange}
+                        translations={translations.value}
+                        onTranslationsChange={translations.onChange}
+                        examples={examples.value}
+                        onExamplesChange={examples.onChange}
+                      />
+                    )}
                   />
                 )}
               />

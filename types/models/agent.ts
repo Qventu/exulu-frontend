@@ -25,6 +25,8 @@ export interface Agent {
     welcomemessage?: string;
     /** Further language versions of the welcome message, keyed by locale (lib/welcome-message.ts). */
     welcomemessage_translations?: Record<string, string> | string | null;
+    /** Example questions per language, `default` plus locale keys (lib/agent-examples.ts). */
+    examples?: Record<string, string[]> | string | null;
     defaultagent?: boolean;
     type: "agent";
     name: string;

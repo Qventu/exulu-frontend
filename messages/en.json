@@ -597,9 +597,14 @@
         "suggestionsLabel": "Follow-up suggestions",
         "welcomeDescription": "Shown when the agent is first loaded in chat. Write it in English: it is the default, used for English and for any language without a version below.",
         "welcomeLabel": "Welcome message",
-        "welcomeTranslationsDescription": "Optional. Readers using one of these languages see this version instead of the default.",
+        "welcomeTranslationsDescription": "Optional. Readers using one of these languages see this version of the welcome message and the example questions instead of the default. A language left empty is not saved.",
         "welcomeTranslationsLabel": "Language versions",
-        "guideHint": "For a guided workflow, include a link to the current guide, its owner and the date of the last verified run. Repeat this in each language."
+        "guideHint": "For a guided workflow, include a link to the current guide, its owner and the date of the last verified run. Repeat this in each language.",
+        "examplesLabel": "Example questions",
+        "examplesDescription": "Up to three starter questions, shown as clickable suggestions before a conversation begins. Leave empty to show none. Write them in English: they are the default, used for any language without a version below.",
+        "exampleQuestion": "Question {number}",
+        "addLanguage": "Add language",
+        "removeLanguage": "Remove {language}"
       },
       "developer": {
         "curlLabel": "curl",

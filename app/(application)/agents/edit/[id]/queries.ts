@@ -77,6 +77,7 @@ export const AGENT_EDITOR_FIELDS = `
   instructions
   welcomemessage
   welcomemessage_translations
+  examples
   defaultagent
   description
   active
@@ -357,6 +358,7 @@ export const UPDATE_AGENT_EDITOR = gql`
     $description: String
     $welcomemessage: String
     $welcomemessage_translations: JSON
+    $examples: JSON
     $defaultagent: Boolean
     $memory: String
     $memory_config: JSON
@@ -388,6 +390,7 @@ export const UPDATE_AGENT_EDITOR = gql`
         description: $description
         welcomemessage: $welcomemessage
         welcomemessage_translations: $welcomemessage_translations
+        examples: $examples
         defaultagent: $defaultagent
         memory: $memory
         memory_config: $memory_config

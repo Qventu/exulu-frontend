@@ -23,6 +23,7 @@
  */
 
 import { useMutation, useQuery } from "@apollo/client";
+import { readAgentExamples, writeAgentExamples } from "@/lib/agent-examples";
 import {
   readWelcomeTranslations,
   writeWelcomeTranslations,
@@ -93,6 +94,9 @@ export const agentEditorSchema = z.object({
   // Language versions of the welcome message, keyed by locale. Kept as the
   // raw draft while editing; trimmed and emptied-to-null on save.
   welcomemessage_translations: z.record(z.string(), z.string()).optional(),
+  // Example questions per language (`default` plus locales). Also the raw
+  // draft while editing: three slots each, brought to the contract on save.
+  examples: z.record(z.string(), z.array(z.string())).optional(),
   defaultagent: z.boolean().optional(),
   feedback: z.boolean().optional(),
   suggestions_enabled: z.boolean().optional(),
@@ -261,6 +265,7 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
       welcomemessage_translations: readWelcomeTranslations(
         (agent as any).welcomemessage_translations,
       ),
+      examples: readAgentExamples((agent as any).examples),
       defaultagent: !!(agent as any).defaultagent,
       feedback: !!(agent as any).feedback,
       suggestions_enabled: !!(agent as any).suggestions_enabled,
@@ -397,6 +402,10 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
         const stored = writeWelcomeTranslations(values.welcomemessage_translations);
         return stored ? JSON.stringify(stored) : null;
       })(),
+      examples: (() => {
+        const stored = writeAgentExamples(values.examples);
+        return stored ? JSON.stringify(stored) : null;
+      })(),
       defaultagent: values.defaultagent,
       category: values.category,
       active: values.active,
@@ -500,6 +509,7 @@ export function useAgentEditor(agent: Agent): UseAgentEditor {
       welcomemessage_translations: readWelcomeTranslations(
         (agent as any).welcomemessage_translations,
       ),
+      examples: readAgentExamples((agent as any).examples),
       defaultagent: !!(agent as any).defaultagent,
       feedback: !!(agent as any).feedback,
       suggestions_enabled: !!(agent as any).suggestions_enabled,
